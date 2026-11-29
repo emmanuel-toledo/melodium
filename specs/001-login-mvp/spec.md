@@ -1,6 +1,6 @@
 # Spec 001 — Login
 
-**Status:** Draft
+**Status:** Done
 **Version:** 1.0.0
 
 ## 1. Overview & Goal
@@ -28,6 +28,7 @@ The login screen supports light/dark theme toggle (system default, persisted).
 - FR-8: A theme toggle (light/dark/system) is available globally (RootLayout).
 - FR-9: Theme preference persists in `localStorage` and defaults to system.
 - FR-10: Route `/` (protected) renders "Hola mundo" and a basic logout button.
+  *(Amended: placeholder superseded by Spec `002-home-mvp`; logout behavior preserved.)*
 
 ## 4. Non-Functional Requirements
 - Performance: login screen LCP < 2.5s.
@@ -67,7 +68,7 @@ The login screen supports light/dark theme toggle (system default, persisted).
 
 ## 7. Routing & Guards
 - `/login` (public).
-- `/` (protected) → "Hola mundo" + logout.
+- `/` (protected) → "Hola mundo" + logout *(superseded by Spec `002-home-mvp`)*.
 - Auth state via Firebase `onAuthStateChanged`.
 - Protected route wrapper redirects unauthenticated users to `/login`.
 - Redirects are declarative (no `useEffect`).
