@@ -21,4 +21,5 @@ specs/
 
 ## Status
 
-- `001-login-mvp` — Draft.
+- `001-login-mvp` — Done.
+- `002-home-mvp` — Draft.
