@@ -6,27 +6,75 @@ describe('session.store', () => {
     useSessionStore.setState({
       isAuthenticated: false,
       loading: true,
+      profile: null,
+      signingOut: false,
       logoutRequestId: 0,
     })
   })
 
-  it('empieza sin sesión y en loading', () => {
+  it('starts unauthenticated, loading, without profile, and not signing out', () => {
     const state = useSessionStore.getState()
     expect(state.isAuthenticated).toBe(false)
     expect(state.loading).toBe(true)
+    expect(state.profile).toBeNull()
+    expect(state.signingOut).toBe(false)
     expect(state.logoutRequestId).toBe(0)
   })
 
-  it('setAuthenticated / setLoading actualizan el estado', () => {
-    useSessionStore.getState().setAuthenticated(true)
+  it('FR-11/D2: setSession atomically updates isAuthenticated and profile', () => {
+    const snapshots: Array<{
+      isAuthenticated: boolean
+      profileName: string | null
+    }> = []
+    const unsubscribe = useSessionStore.subscribe((state) => {
+      snapshots.push({
+        isAuthenticated: state.isAuthenticated,
+        profileName: state.profile?.displayName ?? null,
+      })
+    })
+
+    useSessionStore.getState().setSession(true, {
+      displayName: 'Emmanuel Toledo',
+      email: 'emmanuel@example.com',
+      photoURL: 'https://example.com/avatar.jpg',
+    })
     useSessionStore.getState().setLoading(false)
 
-    const state = useSessionStore.getState()
-    expect(state.isAuthenticated).toBe(true)
-    expect(state.loading).toBe(false)
+    unsubscribe()
+
+    expect(snapshots).toHaveLength(2)
+    expect(snapshots[0]).toEqual({
+      isAuthenticated: true,
+      profileName: 'Emmanuel Toledo',
+    })
+    expect(useSessionStore.getState().loading).toBe(false)
   })
 
-  it('requestLogout incrementa el contador que consume la feature auth', () => {
+  it('FR-11/EC-12: setSession(false, null) clears profile and resets signingOut', () => {
+    useSessionStore.getState().setSession(true, {
+      displayName: 'Ana',
+      email: 'ana@example.com',
+      photoURL: null,
+    })
+    useSessionStore.getState().setSigningOut(true)
+
+    useSessionStore.getState().setSession(false, null)
+
+    const state = useSessionStore.getState()
+    expect(state.isAuthenticated).toBe(false)
+    expect(state.profile).toBeNull()
+    expect(state.signingOut).toBe(false)
+  })
+
+  it('FR-10: setSigningOut toggles in-flight logout flag', () => {
+    useSessionStore.getState().setSigningOut(true)
+    expect(useSessionStore.getState().signingOut).toBe(true)
+
+    useSessionStore.getState().setSigningOut(false)
+    expect(useSessionStore.getState().signingOut).toBe(false)
+  })
+
+  it('requestLogout increments the counter consumed by the auth feature', () => {
     useSessionStore.getState().requestLogout()
     useSessionStore.getState().requestLogout()
     expect(useSessionStore.getState().logoutRequestId).toBe(2)

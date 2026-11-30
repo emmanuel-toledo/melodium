@@ -6,9 +6,12 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 /** Theme actually applied to `<html class="dark">`. */
 export type ResolvedTheme = 'light' | 'dark'
 
-interface ThemeState {
+export interface ThemeState {
   theme: ThemePreference
+  /** Ephemeral active theme synced by `initTheme()` (FR-8, D4). */
+  resolvedTheme: ResolvedTheme
   setTheme: (theme: ThemePreference) => void
+  setResolvedTheme: (resolvedTheme: ResolvedTheme) => void
 }
 
 function isThemePreference(value: unknown): value is ThemePreference {
@@ -19,7 +22,9 @@ export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
       theme: 'system',
+      resolvedTheme: 'light',
       setTheme: (theme) => set({ theme }),
+      setResolvedTheme: (resolvedTheme) => set({ resolvedTheme }),
     }),
     {
       name: 'theme',
@@ -53,16 +58,21 @@ export function applyTheme(resolved: ResolvedTheme): void {
 let disposeTheme: (() => void) | null = null
 
 /**
- * Applies the stored theme to `<html>` and keeps it in sync with the store
- * and with `prefers-color-scheme`. Idempotent; returns a cleanup for tests.
- * Runs outside React (no effects).
+ * Applies the stored theme to `<html>` and keeps `resolvedTheme` in sync with
+ * the store and with `prefers-color-scheme`. Idempotent; returns a cleanup for
+ * tests. Runs outside React (no effects, D4).
  */
 export function initTheme(): () => void {
   if (disposeTheme) return disposeTheme
 
   const media = window.matchMedia('(prefers-color-scheme: dark)')
-  const sync = () =>
-    applyTheme(resolveTheme(useThemeStore.getState().theme, media.matches))
+  const sync = () => {
+    const resolved = resolveTheme(useThemeStore.getState().theme, media.matches)
+    applyTheme(resolved)
+    if (useThemeStore.getState().resolvedTheme !== resolved) {
+      useThemeStore.getState().setResolvedTheme(resolved)
+    }
+  }
 
   sync()
   const unsubscribe = useThemeStore.subscribe(sync)

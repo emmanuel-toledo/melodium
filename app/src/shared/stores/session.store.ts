@@ -1,29 +1,44 @@
 import { create } from 'zustand'
+import type { SessionProfile } from '@/shared/interfaces/session.interface'
 
 /**
- * Shared, domain-agnostic session signal (see plan D1/D11/D13).
- * - `auth` feature writes `isAuthenticated` / `loading` and reacts to
- *   `logoutRequestId`.
- * - Any feature may call `requestLogout()` without importing `auth`.
- * User data stays in `features/auth` until the promotion gate is met.
+ * Shared, domain-agnostic session signal (Spec 001 D1/D11 + Spec 002 FR-10/FR-11/D1/D2).
+ * - `auth` writes `isAuthenticated` / `profile` / `loading` / `signingOut` and
+ *   reacts to `logoutRequestId`.
+ * - Any feature may read `profile` / `signingOut` or call `requestLogout()`
+ *   without importing `auth`.
  */
-interface SessionState {
+export interface SessionState {
   isAuthenticated: boolean
   /** true until the first auth state resolution (avoids redirect flash). */
   loading: boolean
+  /** Domain-agnostic display identity for authenticated sessions; null when signed out. */
+  profile: SessionProfile | null
+  /** true while sign-out is in flight; disables logout and module triggers. */
+  signingOut: boolean
   /** Incremented by `requestLogout()`; consumed by the auth feature. */
   logoutRequestId: number
-  setAuthenticated: (isAuthenticated: boolean) => void
+  /** Atomically updates auth status and display profile (D2). */
+  setSession: (isAuthenticated: boolean, profile: SessionProfile | null) => void
   setLoading: (loading: boolean) => void
+  setSigningOut: (signingOut: boolean) => void
   requestLogout: () => void
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
   isAuthenticated: false,
   loading: true,
+  profile: null,
+  signingOut: false,
   logoutRequestId: 0,
-  setAuthenticated: (isAuthenticated) => set({ isAuthenticated }),
+  setSession: (isAuthenticated, profile) =>
+    set({
+      isAuthenticated,
+      profile: isAuthenticated ? profile : null,
+      ...(isAuthenticated ? {} : { signingOut: false }),
+    }),
   setLoading: (loading) => set({ loading }),
+  setSigningOut: (signingOut) => set({ signingOut }),
   requestLogout: () =>
     set((state) => ({ logoutRequestId: state.logoutRequestId + 1 })),
 }))
