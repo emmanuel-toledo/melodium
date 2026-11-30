@@ -9,6 +9,8 @@ describe('app router (composición)', () => {
     useSessionStore.setState({
       isAuthenticated: false,
       loading: false,
+      profile: null,
+      signingOut: false,
       logoutRequestId: 0,
     })
     await router.navigate('/login')
@@ -25,24 +27,38 @@ describe('app router (composición)', () => {
   })
 
   it('AC-5: / con sesión muestra el home sin volver a iniciar sesión', async () => {
-    useSessionStore.setState({ isAuthenticated: true })
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
     await router.navigate('/')
     render(<App />)
 
     expect(
-      await screen.findByRole('heading', { name: 'Hola mundo' }),
+      await screen.findByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
   })
 
   it('FR-3: /login con sesión redirige a /', async () => {
-    useSessionStore.setState({ isAuthenticated: true })
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
     await router.navigate('/login')
     render(<App />)
 
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(
-      await screen.findByRole('heading', { name: 'Hola mundo' }),
+      await screen.findByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeInTheDocument()
   })
 

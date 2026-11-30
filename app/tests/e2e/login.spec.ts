@@ -39,7 +39,7 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     // AC-2: aterriza en /
     await expect(page).toHaveURL(/\/$/)
     await expect(
-      page.getByRole('heading', { name: 'Hola mundo' }),
+      page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
     // FR-3: /login con sesión activa redirige a /
@@ -49,7 +49,7 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     // AC-5: la sesión sobrevive a la recarga
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Hola mundo' }),
+      page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
   })
 
@@ -57,7 +57,7 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     await page.goto('/login')
     await signInWithGoogle(page)
     await expect(
-      page.getByRole('heading', { name: 'Hola mundo' }),
+      page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
     await page.getByRole('button', { name: 'Cerrar sesión' }).click()
