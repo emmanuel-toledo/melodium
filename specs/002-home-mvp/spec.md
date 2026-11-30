@@ -1,6 +1,6 @@
 # Spec 002 — Home
 
-**Status:** Draft
+**Status:** Done
 **Version:** 1.0.0
 **Supersedes:** Spec 001 `FR-10` placeholder (`"Hola mundo"`)
 

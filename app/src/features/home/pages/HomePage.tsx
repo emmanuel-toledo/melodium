@@ -1,49 +1,73 @@
-import { LogOut } from 'lucide-react'
-import { Button } from '@/shared/components/shadcn/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from '@/shared/components/shadcn/ui/card'
+import { useState } from 'react'
+import { toast } from 'sonner'
 import { useSessionStore } from '@/shared/stores/session.store'
+import { HomeAccountCard } from '../components/HomeAccountCard'
+import { HomeModuleCard } from '../components/HomeModuleCard'
+import { HomeWelcomeHeader } from '../components/HomeWelcomeHeader'
+import type { HomeModuleItem } from '../interfaces/home.interface'
+import { HOME_COPY, HOME_MODULES } from '../utils/homeModules'
 
 export function HomePage() {
-  // FR-10 / plan D11: logout vía session.store compartido (sin importar `auth`).
+  const profile = useSessionStore((state) => state.profile)
+  const signingOut = useSessionStore((state) => state.signingOut)
   const requestLogout = useSessionStore((state) => state.requestLogout)
 
+  const [heroModule, ...upcomingModules] = HOME_MODULES
+  const [now] = useState(() => new Date())
+
+  const handleSelectModule = (item: HomeModuleItem) => {
+    toast.info(item.toastMessage, { id: item.toastId })
+  }
+
   return (
-    <div className="flex min-h-[calc(100svh-9rem)] items-center justify-center px-4 py-12">
-      <section
-        aria-labelledby="home-title"
-        className="flex w-full max-w-md flex-col items-center text-center"
-      >
-        <Card className="w-full shadow-xl shadow-primary/10">
-          <CardHeader>
-            <h1
-              id="home-title"
-              className="font-heading text-3xl font-semibold tracking-tight"
-            >
-              Hola mundo
-            </h1>
-            <CardDescription>
-              Bienvenido a Melodium. Tu cuaderno de acordes ya está listo.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <p
-              aria-hidden="true"
-              className="rounded-lg bg-muted px-4 py-3 font-mono text-sm font-semibold text-primary"
-            >
-              Am · G · C · F
-            </p>
-            <Button type="button" variant="outline" onClick={requestLogout}>
-              <LogOut data-icon="inline-start" />
-              Cerrar sesión
-            </Button>
-          </CardContent>
-        </Card>
-      </section>
+    <div className="relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-72"
+        style={{
+          backgroundImage:
+            'radial-gradient(60% 70% at 50% 0%, oklch(0.541 0.245 276.9 / 0.1), transparent 75%)',
+        }}
+      />
+
+      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:py-10">
+        <HomeWelcomeHeader
+          date={now}
+          displayName={profile?.displayName ?? null}
+        />
+
+        <section aria-labelledby="home-bento-heading">
+          <h2 id="home-bento-heading" className="sr-only">
+            {HOME_COPY.bentoHeading}
+          </h2>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <HomeModuleCard
+              item={heroModule}
+              disabled={signingOut}
+              onSelect={handleSelectModule}
+              className="sm:col-span-2 lg:col-span-4"
+            />
+
+            <HomeAccountCard
+              profile={profile}
+              signingOut={signingOut}
+              onLogout={requestLogout}
+              className="sm:col-span-2 lg:col-span-2"
+            />
+
+            {upcomingModules.map((module) => (
+              <HomeModuleCard
+                key={module.id}
+                item={module}
+                disabled={signingOut}
+                onSelect={handleSelectModule}
+                className="sm:col-span-1 lg:col-span-3"
+              />
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

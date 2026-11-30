@@ -37,6 +37,8 @@ describe('LoginPage', () => {
     useSessionStore.setState({
       isAuthenticated: false,
       loading: false,
+      profile: null,
+      signingOut: false,
       logoutRequestId: 0,
     })
   })
@@ -48,7 +50,7 @@ describe('LoginPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Melodium' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Tu cuaderno de acordes, siempre contigo.'),
+      screen.getByText('Tu espacio de composición musical, siempre contigo.'),
     ).toBeInTheDocument()
   })
 

@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { subscribeAuthMock, signOutUserMock, unsubscribeMock } = vi.hoisted(
-  () => ({
+const { subscribeAuthMock, signOutUserMock, unsubscribeMock, toastErrorMock } =
+  vi.hoisted(() => ({
     subscribeAuthMock: vi.fn(),
     signOutUserMock: vi.fn(),
     unsubscribeMock: vi.fn(),
-  }),
-)
+    toastErrorMock: vi.fn(),
+  }))
 
 vi.mock('@/features/auth/apis/services/auth.service', () => ({
   subscribeAuth: subscribeAuthMock,
   signOutUser: signOutUserMock,
+}))
+
+vi.mock('sonner', () => ({
+  toast: {
+    error: toastErrorMock,
+  },
 }))
 
 import { initAuthSession } from '@/features/auth/utils/initAuthSession'
@@ -19,7 +25,7 @@ import { useSessionStore } from '@/shared/stores/session.store'
 
 let lastDispose: (() => void) | null = null
 
-/** Arranca la sesión (y guarda el dispose para limpiar entre tests). */
+/** Starts auth wiring and stores cleanup handle for test teardown. */
 function start(options?: Parameters<typeof initAuthSession>[0]) {
   const dispose = initAuthSession(options)
   lastDispose = dispose
@@ -40,11 +46,13 @@ describe('initAuthSession', () => {
     useSessionStore.setState({
       isAuthenticated: false,
       loading: true,
+      profile: null,
+      signingOut: false,
       logoutRequestId: 0,
     })
   })
 
-  it('se suscribe a la auth state y es idempotente', () => {
+  it('subscribes to auth state and is idempotent', () => {
     const dispose = start()
     const disposeAgain = initAuthSession()
 
@@ -52,8 +60,29 @@ describe('initAuthSession', () => {
     expect(disposeAgain).toBe(dispose)
   })
 
-  it('FR-6/AC-5: sincroniza el usuario con los stores al iniciar sesión', () => {
+  it('FR-11/D2: atomically syncs auth user and shared SessionProfile on sign-in', () => {
     start()
+
+    authListener()({
+      uid: 'u1',
+      displayName: 'Ana García',
+      email: 'ana@example.com',
+      photoURL: 'https://example.com/ana.jpg',
+    })
+
+    expect(useAuthStore.getState().user?.uid).toBe('u1')
+    expect(useSessionStore.getState().isAuthenticated).toBe(true)
+    expect(useSessionStore.getState().profile).toEqual({
+      displayName: 'Ana García',
+      email: 'ana@example.com',
+      photoURL: 'https://example.com/ana.jpg',
+    })
+    expect(useSessionStore.getState().loading).toBe(false)
+  })
+
+  it('FR-10/EC-12: clears profile, resets signingOut, and invokes onSignOut when session ends', () => {
+    const onSignOut = vi.fn()
+    start({ onSignOut })
 
     authListener()({
       uid: 'u1',
@@ -61,31 +90,18 @@ describe('initAuthSession', () => {
       email: 'ana@example.com',
       photoURL: null,
     })
+    useSessionStore.getState().setSigningOut(true)
 
-    expect(useAuthStore.getState().user?.uid).toBe('u1')
-    expect(useSessionStore.getState().isAuthenticated).toBe(true)
-    expect(useSessionStore.getState().loading).toBe(false)
-  })
-
-  it('FR-2: al cerrar la sesión limpia stores y dispara onSignOut', () => {
-    const onSignOut = vi.fn()
-    start({ onSignOut })
-
-    authListener()({
-      uid: 'u1',
-      displayName: null,
-      email: null,
-      photoURL: null,
-    })
     authListener()(null)
 
     expect(useAuthStore.getState().user).toBeNull()
     expect(useSessionStore.getState().isAuthenticated).toBe(false)
-    // D14: la caché se limpia cuando termina una sesión activa.
+    expect(useSessionStore.getState().profile).toBeNull()
+    expect(useSessionStore.getState().signingOut).toBe(false)
     expect(onSignOut).toHaveBeenCalledTimes(1)
   })
 
-  it('no dispara onSignOut si nunca hubo sesión', () => {
+  it('does not invoke onSignOut if there was never an active session', () => {
     const onSignOut = vi.fn()
     start({ onSignOut })
 
@@ -93,27 +109,46 @@ describe('initAuthSession', () => {
 
     expect(onSignOut).not.toHaveBeenCalled()
     expect(useSessionStore.getState().loading).toBe(false)
+    expect(useSessionStore.getState().profile).toBeNull()
   })
 
-  it('D11: requestLogout del session store ejecuta el signOut', () => {
+  it('FR-10/EC-9: requestLogout sets signingOut and guards against duplicate in-flight calls', async () => {
+    let resolveSignOut!: () => void
+    signOutUserMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSignOut = resolve
+        }),
+    )
     start()
 
     useSessionStore.getState().requestLogout()
+    useSessionStore.getState().requestLogout()
 
-    return vi
-      .waitFor(() => expect(signOutUserMock).toHaveBeenCalledTimes(1))
+    expect(useSessionStore.getState().signingOut).toBe(true)
+    expect(signOutUserMock).toHaveBeenCalledTimes(1)
+
+    resolveSignOut()
+    await Promise.resolve()
   })
 
-  it('D14: un fallo de signOut no rompe el flujo', async () => {
+  it('FR-10/EC-10: signOut failure resets signingOut and shows Spanish error toast', async () => {
     signOutUserMock.mockRejectedValue(new Error('offline'))
     start()
 
     useSessionStore.getState().requestLogout()
 
-    await vi.waitFor(() => expect(signOutUserMock).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => {
+      expect(signOutUserMock).toHaveBeenCalledTimes(1)
+      expect(useSessionStore.getState().signingOut).toBe(false)
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        'No se pudo cerrar sesión. Intenta de nuevo.',
+        { id: 'auth-logout-error' },
+      )
+    })
   })
 
-  it('el dispose cancela las suscripciones', () => {
+  it('dispose unsubscribes auth and store listeners', () => {
     const dispose = start()
     dispose()
 

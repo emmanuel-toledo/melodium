@@ -1,19 +1,23 @@
+import { toast } from 'sonner'
+import type { SessionProfile } from '@/shared/interfaces/session.interface'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { signOutUser, subscribeAuth } from '../apis/services/auth.service'
 import { useAuthStore } from '../stores/auth.store'
 
+const LOGOUT_ERROR_TOAST_ID = 'auth-logout-error'
+const LOGOUT_ERROR_MESSAGE = 'No se pudo cerrar sesión. Intenta de nuevo.'
+
 let dispose: (() => void) | null = null
 
 interface InitAuthSessionOptions {
-  /** Called when an active session ends (logout or expiry) — used to clear caches. */
+  /** Called when an active session ends (logout or expiry) — clears caches/toasts. */
   onSignOut?: () => void
 }
 
 /**
  * Wires Firebase auth to the stores, outside React (no effects):
- * - `onAuthStateChanged` → `auth.store` + `session.store` (FR-6, AC-5).
- * - `session.store.requestLogout()` → `signOut` (plan D11: features ask the
- *   shared session store to log out; the auth feature performs it).
+ * - `onAuthStateChanged` → `auth.store` + atomic `session.store.setSession` (FR-11, D2).
+ * - `session.store.requestLogout()` → guarded `signOut` with error feedback (FR-10, D6).
  *
  * Idempotent: returns the existing cleanup if already initialized.
  */
@@ -28,19 +32,30 @@ export function initAuthSession(
     const sessionEnded = hadUser && user === null
     hadUser = user !== null
 
+    const profile: SessionProfile | null = user
+      ? {
+          displayName: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL,
+        }
+      : null
+
     useAuthStore.getState().setUser(user)
-    useSessionStore.getState().setAuthenticated(user !== null)
+    useSessionStore.getState().setSession(user !== null, profile)
     useSessionStore.getState().setLoading(false)
 
     if (sessionEnded) options.onSignOut?.()
   })
 
   const unsubscribeLogout = useSessionStore.subscribe((state, previous) => {
-    if (state.logoutRequestId > previous.logoutRequestId) {
-      // La limpieza de caché (onSignOut) ocurre al confirmarse el cambio de
-      // estado de auth; aquí solo se pide el cierre de sesión.
-      void signOutUser().catch(() => undefined)
-    }
+    if (state.logoutRequestId <= previous.logoutRequestId) return
+    if (state.signingOut) return
+
+    useSessionStore.getState().setSigningOut(true)
+    void signOutUser().catch(() => {
+      useSessionStore.getState().setSigningOut(false)
+      toast.error(LOGOUT_ERROR_MESSAGE, { id: LOGOUT_ERROR_TOAST_ID })
+    })
   })
 
   dispose = () => {

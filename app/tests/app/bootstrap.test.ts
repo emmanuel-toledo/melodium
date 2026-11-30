@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { initThemeMock, initAuthSessionMock, disposeAuthMock } = vi.hoisted(
-  () => ({
-    initThemeMock: vi.fn(() => vi.fn()),
-    initAuthSessionMock: vi.fn(),
-    disposeAuthMock: vi.fn(),
-  }),
-)
+const {
+  initThemeMock,
+  initAuthSessionMock,
+  disposeAuthMock,
+  toastDismissMock,
+} = vi.hoisted(() => ({
+  initThemeMock: vi.fn(() => vi.fn()),
+  initAuthSessionMock: vi.fn(),
+  disposeAuthMock: vi.fn(),
+  toastDismissMock: vi.fn(),
+}))
 
 vi.mock('@/shared/stores/theme.store', () => ({
   initTheme: initThemeMock,
@@ -16,7 +20,13 @@ vi.mock('@/features/auth', () => ({
   initAuthSession: initAuthSessionMock,
 }))
 
-/** Importa una instancia fresca (bootstrap es idempotente por módulo). */
+vi.mock('sonner', () => ({
+  toast: {
+    dismiss: toastDismissMock,
+  },
+}))
+
+/** Imports a fresh module instance (bootstrap is module-level idempotent). */
 async function loadBootstrap() {
   vi.resetModules()
   const [{ bootstrapApp }, { queryClient }] = await Promise.all([
@@ -32,7 +42,7 @@ describe('bootstrapApp', () => {
     initAuthSessionMock.mockReturnValue(disposeAuthMock)
   })
 
-  it('inicializa tema y auth una sola vez (idempotente)', async () => {
+  it('initializes theme and auth once (idempotent)', async () => {
     const { bootstrapApp } = await loadBootstrap()
 
     bootstrapApp()
@@ -42,7 +52,7 @@ describe('bootstrapApp', () => {
     expect(initAuthSessionMock).toHaveBeenCalledTimes(1)
   })
 
-  it('D14: registra un onSignOut que limpia la caché de React Query', async () => {
+  it('FR-10/EC-11/EC-12: onSignOut clears React Query cache and dismisses active toasts', async () => {
     const { bootstrapApp, queryClient } = await loadBootstrap()
     const clearSpy = vi.spyOn(queryClient, 'clear')
 
@@ -56,6 +66,7 @@ describe('bootstrapApp', () => {
     onSignOut()
 
     expect(clearSpy).toHaveBeenCalledTimes(1)
+    expect(toastDismissMock).toHaveBeenCalledTimes(1)
     clearSpy.mockRestore()
   })
 })

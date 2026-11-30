@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test'
+
+interface EmulatorAccount {
+  email: string
+  displayName?: string
+  photoUrl?: string
+}
+
+async function signInWithEmulator(
+  page: Page,
+  account: EmulatorAccount,
+): Promise<void> {
+  const popupPromise = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Continuar con Google' }).click()
+  const popup = await popupPromise
+  await popup.waitForLoadState()
+  await popup.locator('#add-account-button').click()
+  await popup.locator('#email-input').fill(account.email)
+
+  if (account.displayName !== undefined) {
+    const nameInput = popup.locator('#display-name-input')
+    if (await nameInput.isVisible()) {
+      await nameInput.fill(account.displayName)
+    }
+  }
+  if (account.photoUrl !== undefined) {
+    const photoInput = popup.locator('#photo-url-input')
+    if (await photoInput.isVisible()) {
+      await photoInput.fill(account.photoUrl)
+    }
+  }
+
+  await popup.locator('#sign-in').click()
+  await popup.waitForEvent('close')
+}
+
+test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
+  test('AC-1..AC-6: renders Home Bento Grid with full profile and module toasts without navigation', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, {
+      email: 'emmanuel.home@example.com',
+      displayName: 'Emmanuel Toledo',
+    })
+
+    await expect(page).toHaveURL(/\/$/)
+
+    // AC-1 / AC-2 / AC-3: date, personalized greeting, description
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /^(Buenos días|Buenas tardes|Buenas noches), Emmanuel$/,
+      }),
+    ).toBeVisible()
+    await expect(
+      page.getByText(
+        'Tu espacio para centralizar, escribir y organizar tus composiciones musicales en un solo lugar.',
+      ),
+    ).toBeVisible()
+
+    // AC-4: 6 Bento Grid cards
+    const chordSheets = page.getByRole('button', { name: /Hojas de acordes/ })
+    const tabs = page.getByRole('button', { name: /Tablaturas/ })
+    await expect(chordSheets).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Mis composiciones/ }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: /Repertorios/ })).toBeVisible()
+    await expect(tabs).toBeVisible()
+    await expect(page.getByRole('button', { name: /Partituras/ })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
+    ).toBeVisible()
+
+    // AC-6: Account info
+    await expect(page.getByText('Emmanuel Toledo')).toBeVisible()
+    await expect(page.getByText('emmanuel.home@example.com')).toBeVisible()
+    await expect(page.getByText('Cuenta de Google')).toBeVisible()
+
+    // AC-5: Clicking module cards shows Spanish toasts without navigation or duplicate stacking
+    await chordSheets.click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(
+      page.getByText(
+        'Hojas de acordes será el primer módulo disponible en Melodium.',
+      ),
+    ).toBeVisible()
+
+    await tabs.click()
+    await tabs.click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(
+      page.getByText('Tablaturas estarán disponibles próximamente.'),
+    ).toHaveCount(1)
+
+    // Manual closeButton dismissal (AC-8)
+    await page
+      .getByRole('button', { name: 'Cerrar notificación' })
+      .first()
+      .click()
+  })
+
+  test('EC-1/EC-2: renders clean fallbacks when account has no displayName or photoURL', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, {
+      email: 'minimal.musician@example.com',
+    })
+
+    await expect(page).toHaveURL(/\/$/)
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /^(Buenos días|Buenas tardes|Buenas noches)$/,
+      }),
+    ).toBeVisible()
+    await expect(page.getByText('minimal.musician', { exact: true })).toBeVisible()
+    await expect(page.getByText('minimal.musician@example.com')).toBeVisible()
+    await expect(page.locator('img')).toHaveCount(0)
+  })
+
+  test('AC-7/AC-8/EC-11: syncs theme to Home & toasts, and sign-out dismisses active toasts', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, {
+      email: 'theme.logout@example.com',
+      displayName: 'Sofía Morales',
+    })
+
+    await expect(page).toHaveURL(/\/$/)
+
+    // Toggle theme: system → light → dark
+    const toggle = page.getByRole('button', { name: /cambiar tema/i })
+    await toggle.click()
+    await toggle.click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+
+    // Trigger toast and verify dark theme sync on toaster
+    await page.getByRole('button', { name: /Partituras/ }).click()
+    const toastMsg = page.getByText(
+      'Partituras estarán disponibles próximamente.',
+    )
+    await expect(toastMsg).toBeVisible()
+    await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
+      'data-sonner-theme',
+      'dark',
+    )
+
+    // Sign out immediately: redirects to /login and dismisses active Home toast
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(toastMsg).not.toBeVisible()
+  })
+})
