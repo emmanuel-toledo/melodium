@@ -22,4 +22,5 @@ specs/
 ## Status
 
 - `001-login-mvp` — Done.
-- `002-home-mvp` — Draft.
+- `002-home-mvp` — Done.
+- `003-chord-sheets-mvp` — Draft.
