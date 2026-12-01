@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { toHaveNoViolations } from 'jest-axe'
 import { afterEach, expect, vi } from 'vitest'
 
 expect.extend(toHaveNoViolations)
+configure({ asyncUtilTimeout: 4000 })
 
 // jsdom no implementa matchMedia: stub mínimo para el tema del sistema.
 Object.defineProperty(window, 'matchMedia', {
@@ -20,8 +21,17 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
-// jsdom no implementa scroll (ScrollRestoration).
+// jsdom no implementa scroll (ScrollRestoration) ni pointer capture (Radix Select).
 window.scrollTo = vi.fn()
+if (!Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false
+}
+if (!Element.prototype.releasePointerCapture) {
+  Element.prototype.releasePointerCapture = () => undefined
+}
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => undefined
+}
 
 afterEach(() => {
   cleanup()

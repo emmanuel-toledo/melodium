@@ -1,4 +1,7 @@
-import type { HomeModuleItem } from '../interfaces/home.interface'
+import type {
+  HomeNavModuleItem,
+  HomeUpcomingModuleItem,
+} from '../interfaces/home.interface'
 
 export const HOME_COPY = {
   description:
@@ -11,20 +14,19 @@ export const HOME_COPY = {
   fallbackAccountName: 'Músico',
 } as const
 
-export const HOME_MODULES: readonly HomeModuleItem[] = [
-  {
-    id: 'chord-sheets',
-    toastId: 'home-module-chord-sheets',
-    title: 'Hojas de acordes',
-    description:
-      'Escribe y organiza tus canciones con acordes, letras y estructura.',
-    badgeLabel: 'Próximo lanzamiento',
-    toastMessage:
-      'Hojas de acordes será el primer módulo disponible en Melodium.',
-    variant: 'hero',
-    icon: 'music',
-    decorativePreview: 'Am · G · C · F',
-  },
+export const HOME_HERO_MODULE: HomeNavModuleItem = {
+  id: 'chord-sheets',
+  to: '/chord-sheets',
+  title: 'Hojas de acordes',
+  description:
+    'Escribe y organiza tus canciones con acordes, letras y estructura.',
+  badgeLabel: 'Disponible',
+  variant: 'hero',
+  icon: 'music',
+  decorativePreview: 'Am · G · C · F',
+}
+
+export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
   {
     id: 'compositions',
     toastId: 'home-module-compositions',
@@ -69,4 +71,9 @@ export const HOME_MODULES: readonly HomeModuleItem[] = [
     variant: 'upcoming',
     icon: 'file-music',
   },
+] as const
+
+export const HOME_MODULES = [
+  HOME_HERO_MODULE,
+  ...HOME_UPCOMING_MODULES,
 ] as const

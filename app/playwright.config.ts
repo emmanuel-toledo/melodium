@@ -20,8 +20,8 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'pnpm exec firebase emulators:start --only auth --project melodium-development',
-      url: 'http://localhost:9099',
+        'pnpm exec firebase emulators:start --only auth,firestore --project melodium-development',
+      url: 'http://127.0.0.1:4000',
       reuseExistingServer: true,
       timeout: 120_000,
     },

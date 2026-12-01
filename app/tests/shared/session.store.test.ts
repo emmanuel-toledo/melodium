@@ -34,6 +34,7 @@ describe('session.store', () => {
     })
 
     useSessionStore.getState().setSession(true, {
+      id: 'user-1',
       displayName: 'Emmanuel Toledo',
       email: 'emmanuel@example.com',
       photoURL: 'https://example.com/avatar.jpg',
@@ -52,6 +53,7 @@ describe('session.store', () => {
 
   it('FR-11/EC-12: setSession(false, null) clears profile and resets signingOut', () => {
     useSessionStore.getState().setSession(true, {
+      id: 'user-2',
       displayName: 'Ana',
       email: 'ana@example.com',
       photoURL: null,

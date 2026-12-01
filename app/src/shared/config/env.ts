@@ -36,6 +36,14 @@ const firebaseConfig: FirebaseConfig = {
   appId: required('VITE_FIREBASE_APP_ID', raw.VITE_FIREBASE_APP_ID),
 }
 
+function parsePort(value: string | undefined, fallback: number): number {
+  if (!value) return fallback
+  const parsed = Number.parseInt(value, 10)
+  return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535
+    ? parsed
+    : fallback
+}
+
 export const env = {
   /** Public Firebase web app config (safe to expose in the client bundle). */
   firebase: firebaseConfig,
@@ -43,4 +51,12 @@ export const env = {
   useFirebaseEmulator: raw.VITE_USE_FIREBASE_EMULATOR === 'true',
   /** Auth emulator URL; overridable for Docker (host.docker.internal:9099). */
   firebaseEmulatorUrl: raw.VITE_FIREBASE_EMULATOR_URL ?? 'http://localhost:9099',
+  /** Firestore emulator host; overridable for Docker. */
+  firebaseFirestoreEmulatorHost:
+    raw.VITE_FIREBASE_FIRESTORE_EMULATOR_HOST ?? '127.0.0.1',
+  /** Firestore emulator port; overridable for Docker. */
+  firebaseFirestoreEmulatorPort: parsePort(
+    raw.VITE_FIREBASE_FIRESTORE_EMULATOR_PORT,
+    8080,
+  ),
 } as const

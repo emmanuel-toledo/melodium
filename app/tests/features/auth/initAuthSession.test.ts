@@ -73,6 +73,7 @@ describe('initAuthSession', () => {
     expect(useAuthStore.getState().user?.uid).toBe('u1')
     expect(useSessionStore.getState().isAuthenticated).toBe(true)
     expect(useSessionStore.getState().profile).toEqual({
+      id: 'u1',
       displayName: 'Ana García',
       email: 'ana@example.com',
       photoURL: 'https://example.com/ana.jpg',

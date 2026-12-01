@@ -4,18 +4,21 @@ import { useSessionStore } from '@/shared/stores/session.store'
 import { HomeAccountCard } from '../components/HomeAccountCard'
 import { HomeModuleCard } from '../components/HomeModuleCard'
 import { HomeWelcomeHeader } from '../components/HomeWelcomeHeader'
-import type { HomeModuleItem } from '../interfaces/home.interface'
-import { HOME_COPY, HOME_MODULES } from '../utils/homeModules'
+import type { HomeUpcomingModuleItem } from '../interfaces/home.interface'
+import {
+  HOME_COPY,
+  HOME_HERO_MODULE,
+  HOME_UPCOMING_MODULES,
+} from '../utils/homeModules'
 
 export function HomePage() {
   const profile = useSessionStore((state) => state.profile)
   const signingOut = useSessionStore((state) => state.signingOut)
   const requestLogout = useSessionStore((state) => state.requestLogout)
 
-  const [heroModule, ...upcomingModules] = HOME_MODULES
   const [now] = useState(() => new Date())
 
-  const handleSelectModule = (item: HomeModuleItem) => {
+  const handleSelectUpcomingModule = (item: HomeUpcomingModuleItem) => {
     toast.info(item.toastMessage, { id: item.toastId })
   }
 
@@ -43,9 +46,8 @@ export function HomePage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
             <HomeModuleCard
-              item={heroModule}
+              item={HOME_HERO_MODULE}
               disabled={signingOut}
-              onSelect={handleSelectModule}
               className="sm:col-span-2 lg:col-span-4"
             />
 
@@ -56,12 +58,12 @@ export function HomePage() {
               className="sm:col-span-2 lg:col-span-2"
             />
 
-            {upcomingModules.map((module) => (
+            {HOME_UPCOMING_MODULES.map((module) => (
               <HomeModuleCard
                 key={module.id}
                 item={module}
                 disabled={signingOut}
-                onSelect={handleSelectModule}
+                onSelect={handleSelectUpcomingModule}
                 className="sm:col-span-1 lg:col-span-3"
               />
             ))}

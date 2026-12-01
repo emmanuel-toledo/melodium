@@ -1,6 +1,7 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { toastInfoMock } = vi.hoisted(() => ({
@@ -16,6 +17,14 @@ vi.mock('sonner', () => ({
 import { HomePage } from '@/features/home/pages/HomePage'
 import { useSessionStore } from '@/shared/stores/session.store'
 
+function renderHomePage() {
+  return render(
+    <MemoryRouter>
+      <HomePage />
+    </MemoryRouter>,
+  )
+}
+
 describe('HomePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -23,6 +32,7 @@ describe('HomePage', () => {
       isAuthenticated: true,
       loading: false,
       profile: {
+        id: 'user-1',
         displayName: 'Emmanuel Toledo',
         email: 'emmanuel@example.com',
         photoURL: null,
@@ -40,7 +50,7 @@ describe('HomePage', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 10, 28, 15, 30))
 
-    render(<HomePage />)
+    renderHomePage()
 
     expect(screen.getByText('Sábado 28 de noviembre')).toBeInTheDocument()
     expect(
@@ -53,8 +63,8 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
-  it('FR-5/FR-6/D7: renders all 6 Bento cards with valid HTML5 semantics and Hero differentiation', () => {
-    render(<HomePage />)
+  it('Spec 003 FR-2: renders Hojas de acordes as Link to /chord-sheets with "Disponible" badge and 4 upcoming buttons', () => {
+    renderHomePage()
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Módulos y cuenta' }),
@@ -63,39 +73,37 @@ describe('HomePage', () => {
       screen.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeInTheDocument()
 
-    const moduleButtons = [
-      screen.getByRole('button', { name: /Hojas de acordes/ }),
+    const heroLink = screen.getByRole('link', { name: /Hojas de acordes/ })
+    expect(heroLink).toHaveAttribute('href', '/chord-sheets')
+    expect(heroLink.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
+
+    const upcomingButtons = [
       screen.getByRole('button', { name: /Mis composiciones/ }),
       screen.getByRole('button', { name: /Repertorios/ }),
       screen.getByRole('button', { name: /Tablaturas/ }),
       screen.getByRole('button', { name: /Partituras/ }),
     ]
 
-    expect(moduleButtons).toHaveLength(5)
-    for (const button of moduleButtons) {
+    expect(upcomingButtons).toHaveLength(4)
+    for (const button of upcomingButtons) {
       expect(button.tagName).toBe('BUTTON')
       expect(button).toHaveAttribute('type', 'button')
       expect(button.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
     }
 
-    expect(screen.getByText('Próximo lanzamiento')).toBeInTheDocument()
+    expect(screen.getByText('Disponible')).toBeInTheDocument()
     expect(screen.getAllByText('Próximamente')).toHaveLength(4)
 
     const chordPreview = screen.getByText('Am · G · C · F')
     expect(chordPreview).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('FR-7/EC-5/EC-13: fires per-module Spanish toasts without navigation and keeps keyboard focus', async () => {
+  it('Spec 002 FR-7 / Spec 003 FR-2: fires per-module Spanish toasts for upcoming cards without navigation and keeps focus', async () => {
     const user = userEvent.setup()
     const initialPath = window.location.pathname
-    render(<HomePage />)
+    renderHomePage()
 
     const expected: Array<[RegExp, string, string]> = [
-      [
-        /Hojas de acordes/,
-        'Hojas de acordes será el primer módulo disponible en Melodium.',
-        'home-module-chord-sheets',
-      ],
       [
         /Mis composiciones/,
         'Mis composiciones estarán disponibles próximamente.',
@@ -124,7 +132,6 @@ describe('HomePage', () => {
       expect(toastInfoMock).toHaveBeenCalledWith(message, { id })
     }
 
-    // Keyboard activation keeps focus on the activated card button
     const tabsButton = screen.getByRole('button', { name: /Tablaturas/ })
     tabsButton.focus()
     await user.keyboard('{Enter}')
@@ -132,9 +139,9 @@ describe('HomePage', () => {
     expect(window.location.pathname).toBe(initialPath)
   })
 
-  it('FR-10/EC-9: requests logout and disables all module cards + logout button while signingOut', async () => {
+  it('FR-10/EC-9 & Spec 003 FR-2: requests logout and disables Hero link, upcoming cards, and logout while signingOut', async () => {
     const user = userEvent.setup()
-    const { rerender } = render(<HomePage />)
+    const { rerender } = renderHomePage()
 
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(useSessionStore.getState().logoutRequestId).toBe(1)
@@ -142,12 +149,26 @@ describe('HomePage', () => {
     act(() => {
       useSessionStore.setState({ signingOut: true })
     })
-    rerender(<HomePage />)
+    rerender(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    )
 
     expect(
       screen.getByRole('button', { name: /Cerrando sesión…/ }),
     ).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Hojas de acordes/ })).toBeDisabled()
+
+    const heroLink = screen.getByRole('link', { name: /Hojas de acordes/ })
+    expect(heroLink).toHaveAttribute('aria-disabled', 'true')
+    expect(heroLink).toHaveAttribute('tabindex', '-1')
+    const clickEvent = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(heroLink, clickEvent)
+    expect(clickEvent.defaultPrevented).toBe(true)
+
     expect(
       screen.getByRole('button', { name: /Mis composiciones/ }),
     ).toBeDisabled()
@@ -161,7 +182,7 @@ describe('HomePage', () => {
     vi.setSystemTime(new Date(2026, 10, 28, 9, 0))
     useSessionStore.setState({ profile: null })
 
-    render(<HomePage />)
+    renderHomePage()
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Buenos días' }),
@@ -170,7 +191,7 @@ describe('HomePage', () => {
   })
 
   it('AC-9: has zero axe accessibility violations', async () => {
-    const { container } = render(<HomePage />)
+    const { container } = renderHomePage()
     expect(await axe(container)).toHaveNoViolations()
   })
 })

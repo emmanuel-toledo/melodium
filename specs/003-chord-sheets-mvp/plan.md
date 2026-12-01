@@ -30,7 +30,9 @@ firestore.rules                                          # [MODIFY] Strict defau
 specs/002-home-mvp/spec.md                               # [MODIFY] Amends FR-5/FR-6/FR-7/AC-4/AC-5 noting Hojas de acordes superseded by Spec 003 (FR-2, Constitution §4)
 app/.env.example                                         # [MODIFY] Documents optional VITE_FIREBASE_FIRESTORE_EMULATOR_HOST / PORT (FR-15)
 app/package.json                                         # [MODIFY] Adds @hookform/resolvers, nuqs (runtime), @firebase/rules-unit-testing (dev) + test:rules script (FR-4, FR-7, FR-8)
-app/vite.config.ts                                       # [MODIFY] Excludes tests/rules/** from default jsdom Vitest run and src/shared/components/shadcn/ui/** from coverage (FR-4, D20)
+app/tsconfig.test.json                                   # [MODIFY] Adds Node type definitions for Firestore rules unit tests (FR-4)
+app/vite.config.ts                                       # [MODIFY] Excludes tests/rules/** from default jsdom Vitest run and src/shared/components/shadcn/ui/** from coverage; sets testTimeout/maxWorkers for stable parallel coverage (FR-4, D20)
+app/vitest.rules.config.ts                               # [NEW] Dedicated Node-environment Vitest config for tests/rules/firestore.rules.test.ts (FR-4, D6)
 app/playwright.config.ts                                 # [MODIFY] Starts Firebase Emulators with --only auth,firestore and verifies readiness of both Auth (9099) and Firestore (8080) (FR-4, FR-15)
 
 app/src/
@@ -51,7 +53,8 @@ app/src/
 │   │   └── apiError.interface.ts                        # [NEW] Normalized ApiError contract & isApiError type guard per react-data (FR-14, FR-15)
 │   ├── apis/
 │   │   └── firebase/
-│   │       ├── client.ts                                # [MODIFY] Wires connectFirestoreEmulator(db, host, port) when env.useFirebaseEmulator is true (FR-15)
+│   │       ├── client.ts                                # [MODIFY] Exports singleton firebaseApp & auth (Auth emulator wiring preserved; Firestore isolated for bundle splitting) (FR-15)
+│   │       ├── firestore.ts                             # [NEW] Exports singleton db + wires connectFirestoreEmulator(db, host, port) when env.useFirebaseEmulator is true, keeping firebase/firestore out of initial JS bundle (FR-15, Constitution §6)
 │   │       └── firestoreErrors.ts                       # [NEW] Pure mapFirestoreError(error) → ApiError with Spanish user-facing fallbacks (FR-14, FR-15, EC-16, EC-18, EC-22)
 │   └── components/
 │       └── shadcn/
@@ -353,7 +356,7 @@ service cloud.firestore {
 2. **24-key diatonic + cadence scoring:**
    - Scores all 12 major keys (`I +3`, `ii +1.5`, `iii +1`, `IV +2`, `V +2.5` [+0.5 if dominant 7th], `vi +1.5`, `vii° +1`) and 12 minor keys (`i +3`, `ii° +1`, `III +1.5`, `iv +2`, `v +1.5`, harmonic-minor `V +2.5` [+0.5 if dominant 7th], `VI +1.5`, `VII +1.5`).
    - Out-of-key chords apply `-1.0` penalty.
-   - Relative major/minor disambiguation: adds `+2.5` if the **first** extracted chord matches the candidate tonic (`I`/`i`) and `+3.0` if the **last** extracted chord matches the candidate tonic.
+   - Relative major/minor disambiguation: adds `+3.0` if the **first** extracted chord matches the candidate tonic (`I`/`i`) and `+2.5` if the **last** extracted chord matches the candidate tonic.
 3. **Confidence, performance & determinism:**
    - Returns `null` if `< 2` chord occurrences were extracted, if `< 50%` of occurrences are diatonic to the top candidate, or if the top score `<= 0`.
    - Ties break deterministically: first-chord tonic match → last-chord tonic match → canonical `MUSICAL_KEYS` order.
@@ -369,7 +372,7 @@ service cloud.firestore {
 | D2 | List query & filter/sort execution | Owner-scoped equality query (`where('authorId', '==', uid)` + `where('type', '==', 'chord-sheet')`); filter (`q`, `key` including `'none'`) & sort client-side in pure utilities | Multiple Firestore `orderBy` composite indexes + server prefix queries | Avoids Firestore's lack of case-/diacritic-insensitive substring search, removes composite-index deployment failure modes, provides instant zero-read filter/sort switching, and gives true Spanish locale collation. | FR-5, FR-6, EC-3, EC-5 |
 | D3 | Cross-feature user identity | Promote domain-agnostic `id: string` onto `SessionProfile` (`shared/interfaces/session.interface.ts`) | Import `useAuthStore` from `@/features/auth` inside `features/chord-sheets` | Preserves zero cross-feature imports and satisfies `react-shared` Promotion Gate (written by `auth`, read by `chord-sheets` and future composition modules; zero Firebase types in `shared`). | FR-16, Constitution §3 |
 | D4 | SDK error normalization | `ApiError` + `isApiError` in `shared/interfaces/apiError.interface.ts` + `mapFirestoreError` in `shared/apis/firebase/firestoreErrors.ts` | Catch raw `FirestoreError` directly in React components | Complies with `react-data` (UI/hooks consume `ApiError` only), centralizes Spanish errors, and lets Detail/Edit cleanly separate `403`/`404` from transient `503`/`0` network failures. | FR-14, FR-15, EC-18, EC-22 |
-| D5 | Local & E2E Firestore emulation | Wire `connectFirestoreEmulator` in `shared/apis/firebase/client.ts` (gated by `env.useFirebaseEmulator`) + update `playwright.config.ts` to `--only auth,firestore` waiting on both ports `9099` and `8080` | Mock Firestore via MSW, or check only Auth port `9099` in Playwright | Complies with `react-data`, validates real `firestore.rules` + cross-user isolation end-to-end, and prevents cold-start race flakiness before Firestore emulator binds port `8080`. | FR-4, FR-15, AC-11 |
+| D5 | Local & E2E Firestore emulation & bundle split | Isolate `db` + `connectFirestoreEmulator` in `shared/apis/firebase/firestore.ts` (gated by `env.useFirebaseEmulator`) + update `playwright.config.ts` to `--only auth,firestore` waiting on both Auth (`9099`) and Firestore (`8080`) | Co-locate `firebase/firestore` in initial `client.ts` (bloating entry bundle > 300KB gzipped), mock Firestore via MSW, or check only port `9099` | Complies with `react-data`, keeps initial entry JS `< 200KB` gzipped (Constitution §6), validates real `firestore.rules` + cross-user isolation end-to-end, and prevents cold-start race flakiness. | FR-4, FR-15, AC-11 |
 | D6 | Firestore Security Rules design | Explicit default-deny + shared `isValidChordSheet(data)` validator (incl. `data.name == data.name.trim()`) used identically on `create` and `update`, `resource.data.type == 'chord-sheet'` on `update`, immutable `authorId`/`type`/`createdAt`, `request.time` timestamps, tested with `@firebase/rules-unit-testing` | Permissive Spec 001 rule or divergent create/update rules | Closes every `firebase-security-rules-auditor` vector (update bypass, authority spoofing, storage abuse, untrimmed smuggling, missing type checks) and scores `5/5 (Secure)`. | FR-4, AC-11, EC-7, EC-9 |
 | D7 | Unauthorized vs missing vs network-error UX | Render identical neutral Spanish `ChordSheetNotFound` view for `403`/`404`/wrong-`type`, and a distinct retryable `Alert` for transient `503`/`0` network errors | Show distinct "Sin permisos" vs "No existe" screens, or treat offline errors as not-found | Prevents document ID enumeration across users while never misleading offline users into thinking their chord sheet disappeared. | FR-10, FR-11, FR-14, EC-16, EC-22 |
 | D8 | URL search param state & filter retention | `nuqs` (`NuqsAdapter` wrapping `<RootLayout />` in `app.router.tsx`) with `history: 'replace'`, debounced `q` updates (`limitUrlUpdates: debounce(200)`), `clearFilters` resetting only `q`+`key` (keeping `sort`), and router state `{ fromSearch }` so Detail's back link restores active filters | Local `useState` filters, unbounded `replaceState` on every keystroke, or bare `/chord-sheets` back link | Complies with `react-routing` & `react-stack`, avoids Safari/Firefox `replaceState` rate-limit errors, preserves back-button sanity, and keeps active filters intact when inspecting a sheet. | FR-6, FR-7, FR-10, EC-4, EC-30 |
@@ -410,7 +413,7 @@ service cloud.firestore {
 | **FR-12** (Permanent delete with `AlertDialog` from list & detail + cache cleanup + empty-library transition + toast) | `DeleteChordSheetDialog.tsx`, `ChordSheetsListPage.tsx`, `ChordSheetDetailPage.tsx`, `chordSheet.mutations.ts`, `alert-dialog.tsx` | D17, D18 | `ChordSheetsListPage.test.tsx`, `ChordSheetDetailPage.test.tsx`, `chordSheet.mutations.test.ts`, `chord-sheets.spec.ts` |
 | **FR-13** (Unsaved-changes guard via `useBlocker` + synchronous `allowNavigationRef` bypass + `!isAuthenticated` release + `useBeforeUnload`) | `useUnsavedChanges.ts`, `UnsavedChangesDialog.tsx`, `ChordSheetForm.tsx` | D14, D18 | `useUnsavedChanges.test.tsx`, `ChordSheetForm.test.tsx`, `chord-sheets.spec.ts` |
 | **FR-14** (Non-enumerable neutral not-found / permission-denied / wrong-type state + `queryClient` 4xx no-retry) | `ChordSheetNotFound.tsx`, `ChordSheetDetailPage.tsx`, `ChordSheetEditPage.tsx`, `firestoreErrors.ts`, `queryClient.ts` | D4, D7, D22 | `queryClient.test.ts`, `firestoreErrors.test.ts`, `ChordSheetDetailPage.test.tsx`, `ChordSheetEditPage.test.tsx`, `chord-sheets.spec.ts` |
-| **FR-15** (Normalized `ApiError` + `connectFirestoreEmulator` wiring + dual-port Playwright readiness) | `apiError.interface.ts`, `firestoreErrors.ts`, `client.ts`, `env.ts`, `playwright.config.ts` | D4, D5 | `firestoreErrors.test.ts`, `chordSheet.service.test.ts`, `chord-sheets.spec.ts` |
+| **FR-15** (Normalized `ApiError` + `connectFirestoreEmulator` wiring + dual-port Playwright readiness) | `apiError.interface.ts`, `firestoreErrors.ts`, `client.ts`, `firestore.ts`, `env.ts`, `playwright.config.ts` | D4, D5 | `firebase.client.test.ts`, `firestoreErrors.test.ts`, `chordSheet.service.test.ts`, `chord-sheets.spec.ts` |
 | **FR-16** (Shared `SessionProfile.id` promotion gate, zero cross-feature imports) | `session.interface.ts`, `initAuthSession.ts`, `chordSheet.queries.ts` | D3 | `session.store.test.ts`, `initAuthSession.test.ts`, `pnpm lint` + `pnpm typecheck` |
 | **FR-17** (Dual `light` / `dark` / `system` theme parity) | All `features/chord-sheets/` UI + `shadcn/ui` primitives | D18 | `ChordSheetsListPage.test.tsx`, `ChordSheetDetailPage.test.tsx`, `chord-sheets.spec.ts` |
 | **NFR — WCAG 2.2** (`2.1.2` Tab no trap, `2.4.11` `scroll-mt-20`, `2.5.8` targets, `1.4.10` `320px` reflow, `16px` mobile inputs, `setFocus`, `AlertDialog` trap/Escape/restore) | All `features/chord-sheets/components/` & `pages/` | D13, D14, D15, D16, D18 | `jest-axe` across all page/form tests + `chord-sheets.spec.ts` (`320px` reflow) |
@@ -443,7 +446,7 @@ All unit and integration tests live under `app/tests/` mirroring `app/src/` (`re
 
 ### 6.2 Firestore Security Rules Tests (`tests/rules/firestore.rules.test.ts`)
 
-Run via `firebase emulators:exec --only firestore "vitest run --environment node tests/rules/firestore.rules.test.ts"`:
+Run via `firebase emulators:exec --only firestore --project melodium-development "vitest run --config vitest.rules.config.ts"`:
 - Denies all unauthenticated reads/writes on `compositions` and any other path.
 - Allows author to create, get, list (owner-scoped), update, and delete valid `chord-sheet` documents.
 - Denies User B from reading (get or list), updating, or deleting User A's documents.
@@ -477,16 +480,17 @@ Run via `firebase emulators:exec --only firestore "vitest run --environment node
 ## 7. Files to Create / Modify
 
 ### Create
-- **Shared:** `app/src/shared/interfaces/apiError.interface.ts`, `app/src/shared/apis/firebase/firestoreErrors.ts`, `app/src/shared/components/shadcn/ui/{alert-dialog,input,label,select,skeleton,textarea}.tsx`
+- **Config:** `app/vitest.rules.config.ts`
+- **Shared:** `app/src/shared/interfaces/apiError.interface.ts`, `app/src/shared/apis/firebase/firestore.ts`, `app/src/shared/apis/firebase/firestoreErrors.ts`, `app/src/shared/components/shadcn/ui/{alert-dialog,input,label,select,skeleton,textarea}.tsx`
 - **Feature `chord-sheets`:** `app/src/features/chord-sheets/index.ts`, `routes/chordSheets.routes.tsx`, `layouts/ChordSheetsLayout.tsx`, `types/{chordSheet.type.ts,chordSheet.form.type.ts}`, `interfaces/chordSheet.interface.ts`, `utils/{chordSheetConstants.ts,chordSheet.schema.ts,detectMusicalKey.ts,filterAndSortChordSheets.ts,formatChordSheet.ts}`, `apis/services/chordSheet.service.ts`, `apis/queries/chordSheet.queries.ts`, `apis/mutations/chordSheet.mutations.ts`, `hooks/{useChordSheetFilters.ts,useUnsavedChanges.ts}`, `components/{ChordSheetToolbar,ChordSheetCard,ChordSheetEmptyState,ChordSheetForm,KeyDetectionBanner,KeyDetectionDialog,DeleteChordSheetDialog,UnsavedChangesDialog,ChordSheetNotFound}.tsx`, `pages/{ChordSheetsListPage,ChordSheetCreatePage,ChordSheetDetailPage,ChordSheetEditPage}.tsx`
 - **Tests:** `app/tests/app/queryClient.test.ts`, `app/tests/shared/firestoreErrors.test.ts`, `app/tests/features/chord-sheets/{chordSheet.schema,detectMusicalKey,filterAndSortChordSheets,formatChordSheet,chordSheet.service,chordSheet.queries,chordSheet.mutations}.test.ts`, `app/tests/features/chord-sheets/{useUnsavedChanges,ChordSheetForm,ChordSheetsListPage,ChordSheetDetailPage,ChordSheetCreatePage,ChordSheetEditPage}.test.tsx`, `app/tests/rules/firestore.rules.test.ts`, `app/tests/e2e/chord-sheets.spec.ts`
 
 ### Modify
-- **Root / Specs / Config:** `firestore.rules`, `specs/002-home-mvp/spec.md`, `app/.env.example`, `app/package.json`, `app/vite.config.ts`, `app/playwright.config.ts`
+- **Root / Specs / Config:** `firestore.rules`, `specs/002-home-mvp/spec.md`, `app/.env.example`, `app/package.json`, `app/tsconfig.test.json`, `app/vite.config.ts`, `app/playwright.config.ts`
 - **App / Routes:** `app/src/app/queryClient.ts`, `app/src/routes/app.router.tsx`, `app/src/routes/protected.router.tsx`
 - **Shared:** `app/src/shared/config/env.ts`, `app/src/shared/interfaces/session.interface.ts`, `app/src/shared/apis/firebase/client.ts`
 - **Features:** `app/src/features/auth/utils/initAuthSession.ts`, `app/src/features/home/interfaces/home.interface.ts`, `app/src/features/home/utils/homeModules.ts`, `app/src/features/home/components/HomeModuleCard.tsx`, `app/src/features/home/pages/HomePage.tsx`
-- **Tests:** `app/tests/shared/session.store.test.ts`, `app/tests/app/router.test.tsx`, `app/tests/features/auth/initAuthSession.test.ts`, `app/tests/features/home/{HomeAccountCard,HomePage}.test.tsx`, `app/tests/e2e/home.spec.ts`
+- **Tests:** `app/tests/setup.ts`, `app/tests/shared/firebase.client.test.ts`, `app/tests/shared/session.store.test.ts`, `app/tests/app/router.test.tsx`, `app/tests/features/auth/initAuthSession.test.ts`, `app/tests/features/home/{HomeAccountCard,HomePage}.test.tsx`, `app/tests/e2e/home.spec.ts`
 
 ### Unchanged (explicitly verified)
 - `app/src/app/App.tsx`, `app/src/app/bootstrap.ts`, `app/src/app/layouts/RootLayout.tsx`

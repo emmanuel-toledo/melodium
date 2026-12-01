@@ -54,7 +54,7 @@ user on `/`.
 - FR-5: Render a responsive 6-card Bento Grid containing 5 module cards (titled
   as modules with brief action-oriented descriptions) and 1 functional account
   card:
-  1. **Hojas de acordes** *(Featured Hero card)* — `"Escribe y organiza tus canciones con acordes, letras y estructura."` — Badge: `"Próximo lanzamiento"`.
+  1. **Hojas de acordes** *(Featured Hero card)* — `"Escribe y organiza tus canciones con acordes, letras y estructura."` — Badge: `"Próximo lanzamiento"`. *(Amended: badge `"Disponible"` and `<Link to="/chord-sheets">` navigation superseded by Spec `003-chord-sheets-mvp` `FR-2`.)*
   2. **Mi cuenta** *(Active functional card)* — Displays Google avatar (or
      initials/icon fallback), full name (or fallback), `email`, `"Cuenta de Google"`
      indicator, and immediate `"Cerrar sesión"` button.
@@ -66,7 +66,7 @@ user on `/`.
   Hero card of the Bento Grid using a filled brand violet gradient surface with
   constant white text in both light and dark themes (matching the brand panel of
   `LoginPage`), larger desktop column span, a high-contrast
-  `"Próximo lanzamiento"` badge, and the decorative monospace chord progression
+  `"Próximo lanzamiento"` badge *(amended to `"Disponible"` by Spec `003-chord-sheets-mvp` `FR-2`)*, and the decorative monospace chord progression
   `"Am · G · C · F"` marked `aria-hidden="true"`. The other 4 module cards share
   a consistent theme-adapted surface and neutral `"Próximamente"` badge
   treatment.
@@ -76,7 +76,7 @@ user on `/`.
   **unique stable `id` per module** so repeated rapid clicks on the same module
   update that module's toast without stacking duplicates:
   - **Hojas de acordes** (`home-module-chord-sheets`):
-    `"Hojas de acordes será el primer módulo disponible en Melodium."`
+    `"Hojas de acordes será el primer módulo disponible en Melodium."` *(Amended: superseded by Spec `003-chord-sheets-mvp` `FR-2`, now navigates directly to `/chord-sheets`.)*
   - **Mis composiciones** (`home-module-compositions`):
     `"Mis composiciones estarán disponibles próximamente."`
   - **Repertorios** (`home-module-setlists`):
@@ -281,11 +281,11 @@ session profile contract and signing-out signal are promoted to `shared`:
   `Mis composiciones`, `Repertorios`, `Tablaturas`, `Partituras`) with
   **Hojas de acordes** visually highlighted as a filled violet gradient Hero
   card (`"Próximo lanzamiento"`, monospace `"Am · G · C · F"` decorative motif)
-  and the other 4 module cards badged `"Próximamente"`.
+  and the other 4 module cards badged `"Próximamente"`. *(Amended: **Hojas de acordes** badge updated to `"Disponible"` by Spec `003-chord-sheets-mvp` `AC-1`.)*
 - AC-5: Clicking or keyboard-activating any of the 5 module cards keeps the user
   on `/` (no navigation), keeps focus on the activated button, and displays the
   exact grammatically correct Spanish Sonner toast (`FR-7`) with a unique stable
-  `id` per module (repeated clicks on the same module update rather than stack).
+  `id` per module (repeated clicks on the same module update rather than stack). *(Amended: **Hojas de acordes** now navigates to `/chord-sheets` per Spec `003-chord-sheets-mvp` `AC-1`; the other 4 upcoming cards retain this toast behavior.)*
 - AC-6: **Mi cuenta** displays the resolved name (full `displayName`, email
   local-part fallback, or `"Músico"`), `email`, `"Cuenta de Google"` indicator,
   and avatar (falling back to up to 2 uppercase initials or generic user icon

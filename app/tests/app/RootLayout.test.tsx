@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RootLayout } from '@/app/layouts/RootLayout'
 
 function renderLayout(initialPath = '/') {
@@ -22,6 +22,10 @@ function renderLayout(initialPath = '/') {
 }
 
 describe('RootLayout', () => {
+  beforeEach(() => {
+    vi.mocked(window.scrollTo).mockClear()
+  })
+
   it('define los landmarks de nivel superior', () => {
     renderLayout()
 
@@ -48,8 +52,22 @@ describe('RootLayout', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
-  it('enfoca <main> tras navegar a otra ruta', async () => {
+  it('enfoca <main> y mueve el scroll al top al navegar hacia adelante y atrás (POP)', async () => {
+    const scrollToSpy = vi.mocked(window.scrollTo)
     const router = renderLayout('/')
+
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+    scrollToSpy.mockClear()
+
+    // Simulate scrolling down on `/` before navigating forward
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 640,
+    })
 
     await act(async () => {
       await router.navigate('/acordes')
@@ -59,5 +77,30 @@ describe('RootLayout', () => {
     expect(
       screen.getByRole('heading', { name: 'Acordes' }),
     ).toBeInTheDocument()
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+
+    // Navigating back (POP) must also jump to top and never restore 640
+    scrollToSpy.mockClear()
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
+    expect(scrollToSpy).not.toHaveBeenCalledWith(0, 640)
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 0,
+    })
   })
 })
