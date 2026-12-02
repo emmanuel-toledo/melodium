@@ -619,4 +619,317 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
       content: '[C7] ',
     })
   })
+
+  it('FR-24 / AC-20..AC-22 (v1.5.0): quick sections, Write/Read switch with disabled sidebar insert, visual transposition syncing sidebar & hiding FR-9 banner, hovercard + click modal synced voicing, and confirmed ApplyTranspositionDialog', async () => {
+    const user = userEvent.setup()
+    const { container } = renderForm({
+      mode: 'edit',
+      defaultValues: {
+        name: 'Canción en Mi menor',
+        instrument: 'guitar',
+        key: 'Em',
+        tempo: '120',
+        capo: '0',
+        content: '[Em]Me quieren agitar\n[G]   [C13b9]',
+      },
+    })
+
+    // Save button starts disabled in Edit (!isDirty)
+    const saveButton = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.editSubmit,
+    })
+    expect(saveButton).toBeDisabled()
+
+    // Quick section in Edit before touching cursor appends cleanly at end (EC-41) and marks isDirty
+    await user.click(
+      screen.getByRole('button', { name: 'Insertar sección Coro' }),
+    )
+    const textarea = screen.getByLabelText(/Contenido/) as HTMLTextAreaElement
+    expect(textarea.value).toBe('[Em]Me quieren agitar\n[G]   [C13b9]\n\n[Coro]\n')
+    expect(saveButton).toBeEnabled()
+
+    // Switch to Read mode: disables "+ Insertar" in left sidebar, preserves value via Controller
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    expect(
+      screen.getByText(CHORD_SHEET_COPY.readModeInsertDisabledHint),
+    ).toBeInTheDocument()
+    const leftAside = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+    expect(
+      within(leftAside).getByRole('button', { name: 'Insertar acorde Em' }),
+    ).toBeDisabled()
+
+    // Visual transpose +2 semitones: updates reader & temporarily syncs left sidebar ("Vista transpuesta (+2 st)")
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    expect(screen.getByText('+2 st')).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="transpose-key-preview"]'),
+    ).toHaveTextContent('EmF#m')
+    expect(
+      within(leftAside).getByText('Vista transpuesta (+2 st)'),
+    ).toBeInTheDocument()
+    expect(
+      within(leftAside).getByRole('heading', { name: /^A$/ }),
+    ).toBeInTheDocument()
+
+    // Hover transposed chord "A" (original "G") → shows non-blocking hovercard with Original: G, Escape dismisses (WCAG 1.4.13)
+    const readerABtn = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.readerChordAriaLabel('A'),
+    })
+    fireEvent.pointerEnter(readerABtn, { pointerType: 'mouse' })
+    const hoverCard = screen.getByRole('tooltip')
+    expect(hoverCard).toHaveAttribute('data-chord', 'A')
+    expect(within(hoverCard).getByText('Original: G')).toBeInTheDocument()
+    fireEvent.keyDown(
+      screen.getByRole('region', { name: CHORD_SHEET_COPY.readerAriaLabel }),
+      { key: 'Escape' },
+    )
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    // Click transposed chord "A" → opens centered Dialog modal, cycle voicing 1/3 -> 2/3, verify sidebar syncs!
+    await user.click(readerABtn)
+    const modal = await screen.findByRole('dialog')
+    expect(within(modal).getByText('Original: G')).toBeInTheDocument()
+    await user.click(
+      within(modal).getByRole('button', { name: 'Siguiente posición de A' }),
+    )
+    expect(within(modal).getByText('2/3')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+
+    // Left sidebar card for "A" now reflects synced voicing 2/3!
+    const sidebarACard = within(leftAside)
+      .getByRole('heading', { name: /^A$/ })
+      .closest('article[data-slot="chord-diagram-card"]')
+    expect(sidebarACard).not.toBeNull()
+    expect(within(sidebarACard as HTMLElement).getByText('2/3')).toBeInTheDocument()
+
+    // Click exotic chord D13b9 (transposed from C13b9) → shows calm "Diagrama no disponible" fallback (EC-33/EC-46)
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.readerChordAriaLabel('D13b9'),
+      }),
+    )
+    const exoticModal = await screen.findByRole('dialog')
+    expect(
+      within(exoticModal).getByText(CHORD_SHEET_COPY.diagramUnavailable),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+
+    // Switch back to Write and return to Read → +2 offset persists while underlying content stays Em / G
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    expect(screen.getByText('Lectura: +2 st')).toBeInTheDocument()
+    expect((screen.getByLabelText(/Contenido/) as HTMLTextAreaElement).value).toContain(
+      '[Em]Me quieren agitar',
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    expect(screen.getByText('+2 st')).toBeInTheDocument()
+
+    // Apply transposition via AlertDialog → rewrites content, updates Tonalidad Em -> F#m, resets to 0
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeApplyLabel,
+      }),
+    )
+    const applyDialog = await screen.findByRole('alertdialog')
+    expect(
+      within(applyDialog).getByText(
+        'La tonalidad también se actualizará de Em a F#m.',
+      ),
+    ).toBeInTheDocument()
+    await user.click(
+      within(applyDialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeApplyConfirmAction,
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        CHORD_SHEET_COPY.toastTranspositionApplied('+2'),
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('0 st')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    expect((screen.getByLabelText(/Contenido/) as HTMLTextAreaElement).value).toBe(
+      '[F#m]Me quieren agitar\n[A]   [D13b9]\n\n[Coro]\n',
+    )
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('F#m')
+  })
+
+  it('FR-24 / EC-42 / EC-45: auto-switches to Write on blank content validation error, hides FR-9 banner during visual transposition, and prompts Aplicar y guardar vs Guardar tono original on submit', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+
+    await user.type(screen.getByLabelText(/Nombre/), 'Tema Transpuesto')
+
+    // Switch to Read while content is blank and submit → auto-switches back to Write & focuses Textarea (EC-42)
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.validation.contentRequired),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/Contenido/)).toBeInTheDocument()
+
+    // Enter chords in Em (Tonalidad unset) → FR-9 banner suggests Em
+    fireEvent.change(screen.getByLabelText(/Contenido/), {
+      target: { value: '[Em]   [Bm]   [Am]   [Em]\nLetra de prueba' },
+    })
+    expect(
+      await screen.findByText('Tonalidad detectada: Em'),
+    ).toBeInTheDocument()
+
+    // Switch to Read and preview +2 semitones → FR-9 banner hides to avoid contradicting F#m preview
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    expect(
+      screen.queryByText('Tonalidad detectada: Em'),
+    ).not.toBeInTheDocument()
+
+    // Click Save with unapplied +2 → opens 3-action dialog; test Cancel, then Guardar tono original, then Aplicar y guardar
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    const submitDialog = await screen.findByRole('alertdialog')
+    expect(
+      within(submitDialog).getByText(
+        CHORD_SHEET_COPY.transposeSubmitDialogTitle,
+      ),
+    ).toBeInTheDocument()
+
+    // Cancel returns without submitting
+    await user.click(
+      within(submitDialog).getByRole('button', { name: CHORD_SHEET_COPY.cancel }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // Submit again → choose "Aplicar y guardar" → chains cleanly into KeyDetectionDialog for F#m!
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    const submitDialog2 = await screen.findByRole('alertdialog')
+    await user.click(
+      within(submitDialog2).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeSubmitApplyAndSave,
+      }),
+    )
+
+    const keyDialog = await screen.findByRole('alertdialog')
+    expect(
+      within(keyDialog).getByText('Tonalidad detectada: F#m'),
+    ).toBeInTheDocument()
+    await user.click(
+      within(keyDialog).getByRole('button', { name: 'Usar F#m y guardar' }),
+    )
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Tema Transpuesto',
+      key: 'F#m',
+      content: '[F#m]   [C#m]   [Bm]   [F#m]\nLetra de prueba',
+    })
+  })
+
+  it('FR-24 / EC-41 / EC-45: supports Guardar tono original on pending transposition submit and shows limit toast when section insertion exceeds 50k chars', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm({
+      defaultValues: {
+        name: 'Tono Original',
+        instrument: 'guitar',
+        key: 'Em',
+        tempo: '',
+        capo: '0',
+        content: '[Em]   [G]\nLetra',
+      },
+    })
+
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+
+    const submitDialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(submitDialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeSubmitKeepOriginal,
+      }),
+    )
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Tono Original',
+      key: 'Em',
+      content: '[Em]   [G]\nLetra',
+    })
+
+    // Return to Write, fill near 50,000 chars, and attempt inserting a section → limit toast
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    fireEvent.change(screen.getByLabelText(/Contenido/), {
+      target: { value: 'a'.repeat(49_998) },
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Insertar sección Outro' }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastContentLimitReached),
+    ).toBeInTheDocument()
+  })
 })

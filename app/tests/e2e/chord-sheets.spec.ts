@@ -363,13 +363,54 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     ).toBeVisible()
   })
 
-  test('AC-14..AC-19 (v1.4.1): edge-to-edge 3-panel animated collapsible studio (paired toggles, left tabbed chords, expanding center canvas, right metadata, localStorage persistence, validation auto-expand), lg/tablet adaptation, Detail FR-23, and 320px mobile dual-Sheet flow', async ({
+  test('AC-14..AC-19 (v1.4.2): uniform edge-to-edge top header across routes, 3-panel animated collapsible studio (paired toggles, left tabbed chords, expanding center canvas, right metadata, localStorage persistence, validation auto-expand), lg/tablet adaptation, Detail FR-23, and 320px mobile dual-Sheet flow', async ({
     page,
   }) => {
+    const measureTopHeader = async () => {
+      const inner = page.locator('[data-slot="app-header-inner"]')
+      const brand = page.getByRole('banner').getByRole('link', { name: 'Melodium' })
+      const themeToggle = page
+        .getByRole('banner')
+        .getByRole('button', { name: /cambiar tema/i })
+      const [innerBox, brandBox, toggleBox] = await Promise.all([
+        inner.boundingBox(),
+        brand.boundingBox(),
+        themeToggle.boundingBox(),
+      ])
+      expect(innerBox).not.toBeNull()
+      expect(brandBox).not.toBeNull()
+      expect(toggleBox).not.toBeNull()
+      return {
+        x: Math.round(innerBox!.x),
+        width: Math.round(innerBox!.width),
+        height: Math.round(innerBox!.height),
+        brandX: Math.round(brandBox!.x),
+        toggleRight: Math.round(toggleBox!.x + toggleBox!.width),
+      }
+    }
+
     await page.setViewportSize({ width: 1920, height: 1080 })
     await page.goto('/login')
+    const loginHeader = await measureTopHeader()
+    expect(loginHeader.x).toBe(0)
+    expect(loginHeader.width).toBe(1920)
+    expect(loginHeader.height).toBe(56)
+
     await signInWithEmulator(page, 'musico.acordes@example.com', 'Diego')
+    await expect(page).toHaveURL(/\/$/)
+    const homeHeader = await measureTopHeader()
+    expect(homeHeader).toEqual(loginHeader)
+
+    await page.goto('/chord-sheets')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hojas de acordes' }),
+    ).toBeVisible()
+    const listHeader = await measureTopHeader()
+    expect(listHeader).toEqual(loginHeader)
+
     await page.goto('/chord-sheets/new')
+    const studioHeader = await measureTopHeader()
+    expect(studioHeader).toEqual(loginHeader)
 
     // Studio mode hides global footer and renders 3 horizontal columns edge-to-edge across full 1920px viewport
     await expect(page.getByRole('contentinfo')).toHaveCount(0)
@@ -508,6 +549,7 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Acústica con Capo' }),
     ).toBeVisible()
+    expect(await measureTopHeader()).toEqual(loginHeader)
     await expect(
       page.getByRole('complementary', { name: 'Herramientas de acordes' }),
     ).toHaveCount(0)
@@ -648,5 +690,143 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(chordsDrawer).not.toBeVisible()
     await expect(page.getByLabel(/Contenido/)).toBeFocused()
     await expect(page.getByLabel(/Contenido/)).toHaveValue('[G] [D] [C] [Em] ')
+  })
+
+  test('AC-20..AC-22 (v1.5.0): quick structure sections, monospace hybrid ChordPro reader, visual transposition syncing sidebar & hiding FR-9 banner, desktop hovercard + synced click modal, submit-with-pending-transposition Aplicar y guardar, and 320px mobile tap modal with zero overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.lector@example.com', 'Valeria')
+    await page.goto('/chord-sheets/new')
+
+    await page.getByLabel(/Nombre/).fill('Lector Interactivo')
+
+    // Insert [Intro] via quick-action section button, then write hybrid inline & space-aligned chords
+    await page.getByRole('button', { name: 'Insertar sección Intro' }).click()
+    const contentInput = page.getByLabel(/Contenido/)
+    await expect(contentInput).toHaveValue('[Intro]\n')
+    await contentInput.fill(
+      '[Intro]\n[Em]   [Bm]   [Am]   [Em]\n\n[Verso]\n[Em]Me quieren agi[Bm]tar\n[Am]Soy como una [G]roca',
+    )
+    await page.getByRole('button', { name: 'Insertar sección Coro' }).click()
+    await expect(contentInput).toHaveValue(/\[Coro\]\n$/)
+
+    // FR-9 inline banner suggests Em before visual transposition
+    await expect(page.getByText('Tonalidad detectada: Em')).toBeVisible()
+
+    // Switch to Read mode: section buttons hidden, monospace reader visible, left sidebar "+ Insertar" disabled
+    await page.locator('[data-slot="view-mode-read"]').click()
+    await expect(
+      page.locator('[data-slot="section-quick-actions"]'),
+    ).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="chord-sheet-reader"]'),
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-slot="sidebar-read-mode-hint"]'),
+    ).toBeVisible()
+
+    // Switch left panel to "En esta hoja" and verify "+ Insertar" is disabled in Read mode
+    const chordsSidebar = page.getByRole('complementary', {
+      name: 'Herramientas de acordes',
+    })
+    await chordsSidebar.getByRole('tab', { name: /En esta hoja/ }).click()
+    await expect(
+      chordsSidebar.getByRole('button', { name: 'Insertar acorde Em' }),
+    ).toBeDisabled()
+
+    // Transpose +2 visually: F#m/C#m/Bm/A rendered, sidebar synced ("Vista transpuesta (+2 st)"), FR-9 banner hidden
+    const transposeUp = page.getByRole('button', { name: 'Subir un semitono' })
+    await transposeUp.click()
+    await transposeUp.click()
+    await expect(page.locator('[data-slot="transpose-offset-value"]')).toHaveText(
+      '+2 st',
+    )
+    await expect(page.getByText('Tonalidad detectada: Em')).toHaveCount(0)
+    await expect(
+      chordsSidebar.locator('[data-slot="used-chords-transpose-notice"]'),
+    ).toHaveText('Vista transpuesta (+2 st)')
+
+    // Desktop mouse hover on transposed chord "A" (original "G") → floating hovercard visible, Escape dismisses (WCAG 1.4.13)
+    const readerAButton = page
+      .locator('[data-slot="reader-chord-button"][data-chord="A"]')
+      .first()
+    await readerAButton.hover()
+    const hoverCard = page.locator('[data-slot="chord-preview-hover-card"]')
+    await expect(hoverCard).toBeVisible()
+    await expect(hoverCard.getByText('Original: G')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(hoverCard).toHaveCount(0)
+
+    // Click transposed chord "A" → centered Dialog opens, cycle voicing 1/3 -> 2/3, close, verify sidebar reflects 2/3!
+    await readerAButton.click()
+    const chordModal = page.locator('[data-slot="chord-diagram-modal"]')
+    await expect(chordModal).toBeVisible()
+    await expect(chordModal.getByText('Original: G')).toBeVisible()
+    await chordModal
+      .getByRole('button', { name: 'Siguiente posición de A' })
+      .click()
+    await expect(chordModal.getByText('2/3')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(chordModal).not.toBeVisible()
+
+    const sidebarACard = chordsSidebar
+      .getByRole('heading', { name: 'A', exact: true })
+      .locator('xpath=ancestor::article[@data-slot="chord-diagram-card"]')
+    await expect(sidebarACard.getByText('2/3')).toBeVisible()
+
+    // Click Save with unapplied +2 → prompts "Aplicar y guardar" → chains to KeyDetectionDialog (F#m) → saves transposed!
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    const pendingDialog = page.getByRole('alertdialog')
+    await expect(pendingDialog).toBeVisible()
+    await expect(
+      pendingDialog.getByText('Tienes una transposición visual sin aplicar'),
+    ).toBeVisible()
+    await pendingDialog
+      .getByRole('button', { name: 'Aplicar y guardar' })
+      .click()
+
+    const keyDialog = page.getByRole('alertdialog')
+    await expect(keyDialog).toBeVisible()
+    await keyDialog.getByRole('button', { name: 'Usar F#m y guardar' }).click()
+
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(page.getByText('Tonalidad: F#m')).toBeVisible()
+    await expect(page.getByLabel('Contenido de la hoja de acordes')).toContainText(
+      '[F#m]Me quieren agi[C#m]tar',
+    )
+
+    // Mobile 320x640 check in Edit: scrollable section bar + Read tap modal with zero horizontal page overflow
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    await page.setViewportSize({ width: 320, height: 640 })
+
+    const writeMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(writeMobileOverflow).toBe(false)
+
+    await page.locator('[data-slot="view-mode-read"]').click()
+    const readMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(readMobileOverflow).toBe(false)
+
+    await page
+      .locator('[data-slot="reader-chord-button"][data-chord="F#m"]')
+      .first()
+      .click()
+    await expect(
+      page.locator('[data-slot="chord-diagram-modal"]'),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(
+      page.locator('[data-slot="chord-diagram-modal"]'),
+    ).not.toBeVisible()
   })
 })

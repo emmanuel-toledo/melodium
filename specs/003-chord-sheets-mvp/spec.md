@@ -1,7 +1,7 @@
 # Spec 003 — Chord Sheets CRUD MVP
 
 **Status:** Draft
-**Version:** 1.4.1
+**Version:** 1.5.0
 **Supersedes:** Spec 002 `FR-5`, `FR-6`, `FR-7`, `AC-4`, `AC-5` for the **Hojas de acordes** Hero card only (activates navigation to `/chord-sheets` with `"Disponible"` badge; the other 4 upcoming cards remain unchanged; `specs/002-home-mvp/spec.md` will be amended in lockstep per Constitution §4).
 
 ## 1. Overview & Goal
@@ -81,16 +81,16 @@ sheet contains no bracketed chords.
 ## 3. Functional Requirements
 - **FR-1 (Protected route tree & feature layout):** Add a protected feature
   route tree under `/chord-sheets` registered in `protected.router.tsx`
-  (`RequireAuth`), rendering inside `RootLayout` (preserving the global
-  sticky translucent header, `ThemeToggle`, skip link, `<main>` with
-  zero-`useEffect` scroll-to-top on every route change, and global dual-theme
-  ambient gradient in `index.css`; List fits within `max-w-5xl` with global
-  footer, Detail uses `max-w-6xl` when showing its sticky chords sidebar or
-  `max-w-4xl` in clean single-column reading mode per `FR-23` with global
-  footer, and Create/Edit declare route metadata `handle: { layoutMode: 'studio' }`
-  so `RootLayout` expands the header to full viewport width (`w-full`, edge-to-edge),
-  locks desktop height to `lg:h-dvh lg:overflow-hidden` for independent panel
-  scrolling, and omits the global footer per `FR-18`):
+  (`RequireAuth`), rendering inside `RootLayout` (preserving the uniform
+  full-viewport edge-to-edge sticky translucent header `w-full h-14 px-4 sm:px-5`,
+  `ThemeToggle`, skip link, `<main>` with zero-`useEffect` scroll-to-top on
+  every route change, and global dual-theme ambient gradient in `index.css`;
+  List fits within `max-w-5xl` with global footer, Detail uses `max-w-6xl` when
+  showing its sticky chords sidebar or `max-w-4xl` in clean single-column
+  reading mode per `FR-23` with global footer, and Create/Edit declare route
+  metadata `handle: { layoutMode: 'studio' }` so `RootLayout` locks desktop
+  height to `lg:h-dvh lg:overflow-hidden` for independent panel scrolling and
+  omits the global footer per `FR-18`):
   - `/chord-sheets` — List page (`ChordSheetsListPage`)
   - `/chord-sheets/new` — Create page (`ChordSheetCreatePage`)
   - `/chord-sheets/:chordSheetId` — Read-only detail page (`ChordSheetDetailPage`)
@@ -661,6 +661,69 @@ sheet contains no bracketed chords.
     (`FR-20`), slash/unavailable fallbacks, and local voicing cycling
     (`< 1/N >`) shared between desktop and mobile views and reset cleanly per
     sheet via keyed render (zero `useEffect`).
+- **FR-24 (Custom decoupled chord-sheet content editor, monospace hybrid ChordPro reader, visual/applied transposition & callback-driven chord previews — Create & Edit only, v1.5.0):**
+  - The center studio canvas renders a dedicated custom component
+    (`ChordSheetContentEditor` composing pure `ChordSheetReader`) strictly
+    decoupled from chord catalogs, stores, or modal data sources: it accepts
+    raw content, view mode, transposition offset, and interaction callbacks
+    (`onChordHover`, `onChordHoverEnd`, `onChordClick`), delegating diagram
+    lookup and overlay rendering entirely to the parent (`ChordSheetForm`),
+    keeping `ChordSheetReader` ready for future Detail reuse without changes.
+  - **Quick-action song structure buttons (Write view only):**
+    - Renders a single-row compact horizontal scrollable toolbar (`overflow-x-auto`
+      on narrow mobile widths) with 7 buttons: `Intro`, `Verso`, `Pre-Coro`,
+      `Coro`, `Puente`, `Solo`, `Outro`.
+    - Clicking any section inserts `[<Section>]` at the active cursor position
+      (or appends at the end when the user has not interacted with `Contenido`
+      yet, matching `EC-34`), adding clean stanza line breaks and placing the
+      caret on the new line underneath, marking `isDirty: true` and enforcing
+      the `50,000`-character limit without silent truncation.
+  - **Write & Read views (`Escritura` | `Lectura`):**
+    - Defaults to `Escritura` on both Create and Edit; switching views never
+      marks the form dirty (`isDirty` unchanged) and preserves form value and
+      cursor position cleanly via RHF `<Controller name="content" />`.
+    - While in `Lectura`, `+ Insertar` buttons in the left chord panel are
+      disabled (while tab switching, filtering, and voicing cycling remain
+      interactive).
+    - `ChordSheetReader` renders in **monospace typography (`font-mono`)** per
+      Constitution §2, highlighting section headers (`[Intro]`, `[Coro]`, etc.)
+      with semantic accent styling and generous spacing, rendering lines with
+      mixed chords & lyrics (`[Em]Me quieren [Bm]agitar`) in **hybrid ChordPro
+      format** (each interactive chord button floating directly above its exact
+      starting syllable) and chord-only lines (`[Am]   [G]`) as compact
+      clickable chips preserving horizontal spacing above space-aligned lyrics.
+  - **Visual & applied semitone transposition (`-11` to `+11`, canonical `#`):**
+    - Available in `Lectura` (`−`, current offset pill + live key preview
+      `Em → F#m` when `Tonalidad` is set, `+`, `"Restablecer"`, and
+      `"Aplicar transposición"`), disabled cleanly when the sheet has `0` valid
+      bracketed chords.
+    - Preview changes (`semitones ≠ 0`) never mutate the underlying content or
+      `isDirty`, persist across `Lectura ↔ Escritura` toggles, temporarily sync
+      transposed chords into the left `"Acordes en esta hoja"` panel (with a
+      `"Vista transpuesta (+N st)"` badge), and temporarily hide `FR-9`'s
+      `KeyDetectionBanner` to prevent visual key contradiction.
+    - Confirming `"Aplicar transposición"` via `AlertDialog` rewrites every
+      valid `[Chord]` token in `content` (leaving section headers and lyrics
+      untouched, enforcing the `50,000`-char bound), updates `Tonalidad` when
+      previously selected (`Em → F#m`), resets visual offset to `0`, and marks
+      the form dirty (`isDirty: true`) for explicit save.
+    - Clicking `"Guardar hoja de acordes"` / `"Guardar cambios"` while an
+      unapplied visual transposition (`semitones ≠ 0` with valid chords) is
+      active opens a 3-action `AlertDialog` (`"Aplicar y guardar"`,
+      `"Guardar tono original"`, `"Cancelar"`), chaining cleanly with
+      `KeyDetectionDialog` (`FR-9`) when applicable.
+  - **Callback-driven chord previews (`Hover` & `Click/Tap`):**
+    - Desktop mouse hover (`pointerType === 'mouse'`) triggers a single
+      parent-owned, viewport-clamped, non-focusable floating preview card
+      (`ChordPreviewHoverCard`, WCAG 3.2.1 & 1.4.13 — dismissible via `Escape`,
+      scroll, or pointer leave) showing the chord diagram in exact order
+      `visual transposition → diagram resolution → active capo`.
+    - Clicking/tapping (or keyboard `Enter`/`Space` on) any chord opens a
+      single parent-owned centered `Dialog` (`ChordDiagramModal` using
+      `shared/components/shadcn/ui/dialog.tsx` on existing `radix-ui`) with an
+      interactive `< 1/N >` voicing cycler synchronized with the left chord
+      panel (`voicingBySymbol`), original-chord badge when transposed, capo
+      context, and calm `"Diagrama no disponible"` fallback (`EC-33`).
 
 ## 4. Non-Functional Requirements
 - **Performance:**
@@ -718,15 +781,15 @@ sheet contains no bracketed chords.
     in `app/vite.config.ts` as third-party generated UI primitives).
 
 ## 5. UI/UX
-- **Layout alignment:** All routes render inside `RootLayout` (preserving the
-  sticky translucent header, `ThemeToggle`, global dual-theme ambient radial
-  gradient, and scroll-to-top route transitions) with consistent
-  back-navigation links (`"Volver al inicio"`, `"Volver a hojas de acordes"`).
-  List stays within `max-w-5xl` and Detail within
-  `max-w-4xl`/`max-w-6xl` with global footer; Create and Edit opt into
-  `handle: { layoutMode: 'studio' }` expanding to full viewport width (`w-full`
-  edge-to-edge), locking desktop height to `lg:h-dvh`, and omitting the global
-  footer to maximize workspace ergonomics (`FR-18`).
+- **Layout alignment:** All routes render inside `RootLayout` with a uniform
+  full-viewport edge-to-edge sticky translucent header (`w-full h-14 px-4 sm:px-5`,
+  preserving brand and `ThemeToggle` coordinates without horizontal shift across
+  routes), global dual-theme ambient radial gradient, scroll-to-top route
+  transitions, and consistent back-navigation links (`"Volver al inicio"`,
+  `"Volver a hojas de acordes"`). List content stays within `max-w-5xl` and
+  Detail within `max-w-4xl`/`max-w-6xl` with global footer; Create and Edit opt
+  into `handle: { layoutMode: 'studio' }` locking desktop height to `lg:h-dvh`
+  and omitting the global footer to maximize workspace ergonomics (`FR-18`).
 - **Home Hero card (`/`) update:**
   - **Hojas de acordes** retains its filled brand violet gradient, white text,
     and decorative `"Am · G · C · F"` motif, updates its badge to
@@ -995,6 +1058,33 @@ all layers → shared
   `"Ver diagramas"`) that expands into a horizontal snap-carousel of SVG
   diagrams with zero page-level horizontal overflow; sheets with `0` bracketed
   chords omit the sidebar, toggle, and mobile bar cleanly and pass `jest-axe`.
+- **AC-20 (v1.5.0 — Quick structure sections & monospace hybrid Write/Read views):**
+  On Create and Edit, the center canvas defaults to `Escritura` displaying the 7
+  quick-action section buttons (`Intro`, `Verso`, `Pre-Coro`, `Coro`, `Puente`,
+  `Solo`, `Outro`) in a mobile-safe horizontally scrollable row; clicking a
+  section inserts `[<Section>]` with clean line breaks and marks `isDirty: true`.
+  Switching to `Lectura` hides section buttons, disables `+ Insertar` in the
+  left chord panel, preserves content via `<Controller>` without dirtying, and
+  renders monospace (`font-mono`) formatted sections, elevated chords above
+  syllables (`[Em]Me quieren [Bm]agitar`), and space-aligned chord lines with
+  zero `jest-axe` violations and zero `320px` page overflow.
+- **AC-21 (v1.5.0 — Visual & applied transposition `-11..+11` with submit guard):**
+  In `Lectura`, stepping semitones (`-11..+11`) updates displayed chords and
+  temporarily syncs `"Acordes en esta hoja"` (`"Vista transpuesta (+N st)"`)
+  while hiding `KeyDetectionBanner` (`FR-9`), keeping `isDirty` unchanged, and
+  retaining the offset across `Lectura ↔ Escritura` toggles; controls disable
+  cleanly on chordless sheets. Confirming `"Aplicar transposición"` rewrites
+  chords in `content`, updates `Tonalidad` if set (`Em → F#m`), resets offset to
+  `0`, and marks `isDirty: true`; submitting with an unapplied visual
+  transposition prompts `"Aplicar y guardar"` / `"Guardar tono original"` /
+  `"Cancelar"`.
+- **AC-22 (v1.5.0 — Decoupled hover preview & click modal with shared voicings):**
+  `ChordSheetContentEditor` and `ChordSheetReader` emit `onChordHover`,
+  `onChordHoverEnd`, and `onChordClick` without importing chord catalogs;
+  desktop mouse hover displays a non-blocking, viewport-clamped, `Escape`-dismissible
+  diagram preview reflecting transposition + capo, and clicking/tapping opens
+  the centered `ChordDiagramModal` (`Dialog`) whose `< 1/N >` voicing cycler
+  stays synchronized with `"Acordes en esta hoja"` and `"Biblioteca de acordes"`.
 
 ## 8. Test Plan
 - **Unit & Component Tests (Vitest + RTL + `jest-axe`):**
@@ -1376,3 +1466,31 @@ all layers → shared
   while closed, and submitting with a metadata error automatically opens the
   right panel/drawer and focuses the first invalid field; corrupt `localStorage`
   panel preferences fall back cleanly to defaults without throwing.
+- **EC-41 (v1.5.0):** Clicking a quick section button (`+ Intro`, `+ Coro`)
+  before focusing `Contenido` (including in Edit mode) appends cleanly at the
+  end with stanza separation (matching `EC-34`); clicking when inserting would
+  exceed `50,000` chars aborts safely with the Spanish limit toast.
+- **EC-42 (v1.5.0):** Switching `Escritura ↔ Lectura` preserves the exact
+  `Contenido` text via RHF `<Controller>` and `lastSelectionRef` without marking
+  the form dirty; attempting to submit with blank `Contenido` while in `Lectura`
+  auto-switches to `Escritura` and focuses the `<Textarea>`.
+- **EC-43 (v1.5.0):** Opening `Lectura` on a lyric-only or section-only sheet
+  (`0` valid bracketed chords) disables transposition controls cleanly with an
+  informative cue so `Tonalidad` can never be mutated without chords.
+- **EC-44 (v1.5.0):** Applying transposition on a sheet near `50,000` characters
+  where natural-to-sharp expansion (`[A]` → `[A#]`) exceeds `50,000` chars
+  aborts cleanly with the Spanish limit toast and preserves original content;
+  re-transposing flats (`[Bb]` +1 → `[B]`, then -1 → `[A#]`) normalizes to
+  canonical `#` notation.
+- **EC-45 (v1.5.0):** Submitting a dirty sheet while an unapplied visual
+  transposition (`semitones ≠ 0`) is active opens the confirmation dialog
+  (`"Aplicar y guardar"` / `"Guardar tono original"` / `"Cancelar"`); selecting
+  `"Aplicar y guardar"` rewrites chords + `Tonalidad` (or feeds the transposed
+  content into `FR-9` `KeyDetectionDialog` if `Tonalidad` was empty).
+- **EC-46 (v1.5.0):** Hovering a chord near any viewport edge clamps
+  `ChordPreviewHoverCard` inside the viewport without stealing focus
+  (WCAG 3.2.1), dismisses immediately on `Escape` (WCAG 1.4.13), scroll, or
+  opening `ChordDiagramModal`; clicking a slash chord (`[D/F#]`) or exotic chord
+  (`[C13b9]`) applies `transposition → resolution → capo` cleanly (showing
+  `"Digitación base"` / `"Diagrama no disponible"` as appropriate) and restores
+  focus to the clicked chord button on close.

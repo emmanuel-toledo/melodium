@@ -109,18 +109,52 @@ describe('RootLayout', () => {
     })
   })
 
-  it('activa el modo estudio (sin footer y header de ancho completo sin max-w-5xl) en rutas con handle.layoutMode="studio"', () => {
-    renderLayout('/estudio')
+  it('renderiza el header superior edge-to-edge (w-full h-14 px-4 sm:px-5) en todas las rutas estándar y de estudio', async () => {
+    const router = renderLayout('/')
 
-    expect(screen.getByRole('banner')).toBeInTheDocument()
+    const defaultBanner = screen.getByRole('banner')
+    const defaultHeaderInner = defaultBanner.querySelector(
+      '[data-slot="app-header-inner"]',
+    )
+    expect(defaultHeaderInner).toHaveClass(
+      'flex',
+      'h-14',
+      'w-full',
+      'items-center',
+      'justify-between',
+      'px-4',
+      'sm:px-5',
+    )
+    expect(defaultBanner.querySelector('.max-w-5xl')).toBeNull()
+    expect(defaultBanner.querySelector('.max-w-\\[1600px\\]')).toBeNull()
+    expect(
+      document.querySelector('[data-layout-mode="default"]'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+
+    await act(async () => {
+      await router.navigate('/estudio')
+    })
+
+    const studioBanner = screen.getByRole('banner')
+    const studioHeaderInner = studioBanner.querySelector(
+      '[data-slot="app-header-inner"]',
+    )
+    expect(studioHeaderInner).toHaveClass(
+      'flex',
+      'h-14',
+      'w-full',
+      'items-center',
+      'justify-between',
+      'px-4',
+      'sm:px-5',
+    )
+    expect(studioBanner.querySelector('.max-w-5xl')).toBeNull()
+    expect(studioBanner.querySelector('.max-w-\\[1600px\\]')).toBeNull()
     expect(screen.getByRole('main')).toBeInTheDocument()
     expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
     expect(
       document.querySelector('[data-layout-mode="studio"]'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('banner').querySelector('.max-w-5xl')).toBeNull()
-    expect(
-      screen.getByRole('banner').querySelector('.max-w-\\[1600px\\]'),
-    ).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
-import { useId, useState } from 'react'
-import { Guitar, Search, X } from 'lucide-react'
-import { Badge } from '@/shared/components/shadcn/ui/badge'
-import { Input } from '@/shared/components/shadcn/ui/input'
+import { useId, useState } from "react";
+import { Guitar, Search, X } from "lucide-react";
+import { Badge } from "@/shared/components/shadcn/ui/badge";
+import { Input } from "@/shared/components/shadcn/ui/input";
 import {
   Select,
   SelectContent,
@@ -9,46 +9,46 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/shared/components/shadcn/ui/select'
-import { cn } from '@/shared/utils/cn'
+} from "@/shared/components/shadcn/ui/select";
+import { cn } from "@/shared/utils/cn";
 import type {
   ChordLibraryFilterState,
   ChordQualityFilter,
   ChordRootFilter,
-} from '../interfaces/chordDiagram.interface'
-import type { InstrumentId } from '../types/chordSheet.type'
+} from "../interfaces/chordDiagram.interface";
+import type { InstrumentId } from "../types/chordSheet.type";
 import {
   CHORD_LIBRARY_BATCH_SIZE,
   CHORD_SHEET_COPY,
   MAJOR_MUSICAL_KEYS,
-} from '../utils/chordSheetConstants'
-import { formatInstrument } from '../utils/formatChordSheet'
+} from "../utils/chordSheetConstants";
+import { formatInstrument } from "../utils/formatChordSheet";
 import {
   CHORD_CATALOG_BY_INSTRUMENT,
   CHORD_QUALITIES,
   DEFAULT_CHORD_LIBRARY_FILTERS,
   filterChordLibrary,
-} from '../utils/guitarChords'
-import { ChordDiagramCard } from './ChordDiagramCard'
+} from "../utils/guitarChords";
+import { ChordDiagramCard } from "./ChordDiagramCard";
 
 export interface ChordLibraryPanelProps {
-  instrument: InstrumentId
-  capo: number
-  voicingBySymbol: Readonly<Record<string, number>>
-  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
-  onInsertChord: (symbol: string) => void
-  disabled?: boolean
-  variant?: 'desktop' | 'studio' | 'drawer'
-  filters?: ChordLibraryFilterState
-  onFiltersChange?: (next: ChordLibraryFilterState) => void
-  visibleCount?: number
-  onVisibleCountChange?: (next: number) => void
+  instrument: InstrumentId;
+  capo: number;
+  voicingBySymbol: Readonly<Record<string, number>>;
+  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void;
+  onInsertChord: (symbol: string) => void;
+  disabled?: boolean;
+  variant?: "desktop" | "studio" | "drawer";
+  filters?: ChordLibraryFilterState;
+  onFiltersChange?: (next: ChordLibraryFilterState) => void;
+  visibleCount?: number;
+  onVisibleCountChange?: (next: number) => void;
 }
 
 const ROOT_FILTER_OPTIONS: readonly ChordRootFilter[] = [
-  'all',
+  "all",
   ...MAJOR_MUSICAL_KEYS,
-]
+];
 
 /**
  * Searchable, filterable chord library panel keyed by instrument with 24-card
@@ -62,58 +62,58 @@ export function ChordLibraryPanel({
   onVoicingChange,
   onInsertChord,
   disabled = false,
-  variant = 'desktop',
+  variant = "desktop",
   filters: controlledFilters,
   onFiltersChange,
   visibleCount: controlledVisibleCount,
   onVisibleCountChange,
 }: ChordLibraryPanelProps) {
-  const headingId = useId()
-  const searchId = useId()
-  const qualityId = useId()
+  const headingId = useId();
+  const searchId = useId();
+  const qualityId = useId();
 
   const [internalFilters, setInternalFilters] =
-    useState<ChordLibraryFilterState>(DEFAULT_CHORD_LIBRARY_FILTERS)
+    useState<ChordLibraryFilterState>(DEFAULT_CHORD_LIBRARY_FILTERS);
   const [internalVisibleCount, setInternalVisibleCount] = useState<number>(
     CHORD_LIBRARY_BATCH_SIZE,
-  )
+  );
 
-  const filters = controlledFilters ?? internalFilters
-  const setFilters = onFiltersChange ?? setInternalFilters
-  const visibleCount = controlledVisibleCount ?? internalVisibleCount
-  const setVisibleCount = onVisibleCountChange ?? setInternalVisibleCount
+  const filters = controlledFilters ?? internalFilters;
+  const setFilters = onFiltersChange ?? setInternalFilters;
+  const visibleCount = controlledVisibleCount ?? internalVisibleCount;
+  const setVisibleCount = onVisibleCountChange ?? setInternalVisibleCount;
 
-  const isEmbedded = variant === 'drawer' || variant === 'studio'
-  const catalog = CHORD_CATALOG_BY_INSTRUMENT[instrument]
+  const isEmbedded = variant === "drawer" || variant === "studio";
+  const catalog = CHORD_CATALOG_BY_INSTRUMENT[instrument];
   const isFiltered =
     filters.query.trim().length > 0 ||
-    filters.root !== 'all' ||
-    filters.quality !== 'all'
+    filters.root !== "all" ||
+    filters.quality !== "all";
 
-  const filteredChords = filterChordLibrary(catalog, filters)
+  const filteredChords = filterChordLibrary(catalog, filters);
   const displayedChords = isFiltered
     ? filteredChords
-    : filteredChords.slice(0, visibleCount)
-  const remainingCount = filteredChords.length - displayedChords.length
-  const hasMore = !isFiltered && remainingCount > 0
+    : filteredChords.slice(0, visibleCount);
+  const remainingCount = filteredChords.length - displayedChords.length;
+  const hasMore = !isFiltered && remainingCount > 0;
 
   const handleResetFilters = () => {
-    setFilters(DEFAULT_CHORD_LIBRARY_FILTERS)
-    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE)
-  }
+    setFilters(DEFAULT_CHORD_LIBRARY_FILTERS);
+    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE);
+  };
 
   const handleShowMore = () => {
-    setVisibleCount(visibleCount + CHORD_LIBRARY_BATCH_SIZE)
-  }
+    setVisibleCount(visibleCount + CHORD_LIBRARY_BATCH_SIZE);
+  };
 
   const statusText =
     filteredChords.length === 0
-      ? '0 acordes'
+      ? "0 acordes"
       : displayedChords.length < filteredChords.length
         ? `Mostrando ${displayedChords.length} de ${filteredChords.length} acordes`
         : filteredChords.length === 1
-          ? '1 acorde'
-          : `${filteredChords.length} acordes`
+          ? "1 acorde"
+          : `${filteredChords.length} acordes`;
 
   return (
     <section
@@ -121,14 +121,14 @@ export function ChordLibraryPanel({
       aria-label={isEmbedded ? CHORD_SHEET_COPY.chordLibraryTitle : undefined}
       data-slot="chord-library-panel"
       className={cn(
-        'flex flex-col gap-3',
+        "flex flex-col gap-4",
         isEmbedded
-          ? 'min-h-0 flex-1'
-          : 'rounded-2xl border border-border bg-card p-6',
+          ? "min-h-0 flex-1"
+          : "rounded-2xl border border-border bg-card p-6",
       )}
     >
       {!isEmbedded && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id={headingId}
@@ -138,7 +138,7 @@ export function ChordLibraryPanel({
             </h2>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary" className="gap-1">
+              <Badge variant="secondary" className="gap-1 p-3">
                 <Guitar aria-hidden="true" className="size-3" />
                 {formatInstrument(instrument)}
               </Badge>
@@ -160,7 +160,7 @@ export function ChordLibraryPanel({
 
       {isEmbedded && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <Badge variant="secondary" className="gap-1">
+          <Badge variant="secondary" className="gap-1 p-3">
             <Guitar aria-hidden="true" className="size-3" />
             {formatInstrument(instrument)}
           </Badge>
@@ -178,33 +178,38 @@ export function ChordLibraryPanel({
       )}
 
       {/* Local library filters */}
-      <div className="flex flex-col gap-2.5">
-        <div className="relative flex items-center">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
-          />
-          <Input
-            id={searchId}
-            type="search"
-            value={filters.query}
-            onChange={(event) =>
-              setFilters({ ...filters, query: event.target.value })
-            }
-            placeholder={CHORD_SHEET_COPY.chordLibrarySearchPlaceholder}
-            aria-label={CHORD_SHEET_COPY.chordLibrarySearchLabel}
-            className="h-9 pr-8 pl-8 text-base md:text-xs"
-          />
-          {filters.query.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setFilters({ ...filters, query: '' })}
-              aria-label={CHORD_SHEET_COPY.clearSearchLabel}
-              className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          )}
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1">
+          <div className="relative flex items-center">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
+            />
+            <Input
+              id={searchId}
+              type="search"
+              value={filters.query}
+              onChange={(event) =>
+                setFilters({ ...filters, query: event.target.value })
+              }
+              placeholder={CHORD_SHEET_COPY.chordLibrarySearchPlaceholder}
+              aria-label={CHORD_SHEET_COPY.chordLibrarySearchLabel}
+              className="h-9 pr-8 pl-8 text-base md:text-xs"
+            />
+          </div>
+
+          <div className="relative flex items-center flex-row flex-wrap">
+            {filters.query.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, query: "" })}
+                aria-label={CHORD_SHEET_COPY.clearSearchLabel}
+                className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div
@@ -213,11 +218,11 @@ export function ChordLibraryPanel({
           className="flex flex-wrap gap-1"
         >
           {ROOT_FILTER_OPTIONS.map((rootOption) => {
-            const isActive = filters.root === rootOption
+            const isActive = filters.root === rootOption;
             const label =
-              rootOption === 'all'
+              rootOption === "all"
                 ? CHORD_SHEET_COPY.chordLibraryAllRoots
-                : rootOption
+                : rootOption;
 
             return (
               <button
@@ -226,16 +231,16 @@ export function ChordLibraryPanel({
                 aria-pressed={isActive}
                 onClick={() => setFilters({ ...filters, root: rootOption })}
                 className={cn(
-                  'inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
-                  rootOption !== 'all' && 'font-mono',
+                  "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                  rootOption !== "all" && "font-mono",
                   isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-secondary/75 text-secondary-foreground hover:bg-secondary',
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary/75 text-secondary-foreground hover:bg-secondary",
                 )}
               >
                 {label}
               </button>
-            )
+            );
           })}
         </div>
 
@@ -299,8 +304,8 @@ export function ChordLibraryPanel({
       ) : (
         <div
           className={cn(
-            'studio-scroll flex flex-col gap-3 overflow-y-auto pr-1',
-            isEmbedded ? 'min-h-0 flex-1' : 'max-h-[28rem]',
+            "studio-scroll flex flex-col gap-3 overflow-y-auto pr-1",
+            isEmbedded ? "min-h-0 flex-1" : "max-h-[28rem]",
           )}
         >
           <div className="grid grid-cols-2 gap-2.5">
@@ -332,5 +337,5 @@ export function ChordLibraryPanel({
         </div>
       )}
     </section>
-  )
+  );
 }

@@ -111,6 +111,15 @@ function extractChordEntries(content: string): ExtractedChordEntry[] {
 }
 
 /**
+ * Returns `true` when `rawToken` (without outer square brackets) matches a valid
+ * case-sensitive American chord symbol (shared single source of truth across
+ * key detection, used-chords extraction, reader parsing, and transposition).
+ */
+export function isValidChordToken(rawToken: string): boolean {
+  return parseChordToken(rawToken) !== null
+}
+
+/**
  * Pure bracketed chord-token extractor (`[Am]`, `[G]`, etc.) shared by
  * `detectMusicalKey` and `extractUsedChords` (Spec 003 FR-9, FR-21, D27, D31).
  */

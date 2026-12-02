@@ -3,11 +3,14 @@ import { Badge } from '@/shared/components/shadcn/ui/badge'
 import { cn } from '@/shared/utils/cn'
 import type { UsedChordItem } from '../interfaces/chordDiagram.interface'
 import { CHORD_SHEET_COPY } from '../utils/chordSheetConstants'
+import { formatSemitoneOffset } from '../utils/chordSheetContent'
 import { ChordDiagramCard } from './ChordDiagramCard'
 
 export interface UsedChordsPanelProps {
   usedChords: readonly UsedChordItem[]
   capo: number
+  /** Non-zero when displaying temporarily transposed chords from Read preview (Spec 003 v1.5.0). */
+  transposeSemitones?: number
   voicingBySymbol: Readonly<Record<string, number>>
   onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
   /** Omitted in read-only views (Detail page) to hide `Insertar` actions. */
@@ -23,6 +26,7 @@ export interface UsedChordsPanelProps {
 export function UsedChordsPanel({
   usedChords,
   capo,
+  transposeSemitones = 0,
   voicingBySymbol,
   onVoicingChange,
   onInsertChord,
@@ -80,6 +84,19 @@ export function UsedChordsPanel({
           <Badge variant="default" className="text-[11px]">
             {CHORD_SHEET_COPY.capoBarLabel(capo)}
           </Badge>
+        </div>
+      )}
+
+      {isEmbedded && transposeSemitones !== 0 && usedChords.length > 0 && (
+        <div
+          data-slot="used-chords-transpose-notice"
+          className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/8 px-3 py-1.5 text-xs font-medium text-primary"
+        >
+          <span>
+            {CHORD_SHEET_COPY.transposeSidebarNotice(
+              formatSemitoneOffset(transposeSemitones),
+            )}
+          </span>
         </div>
       )}
 

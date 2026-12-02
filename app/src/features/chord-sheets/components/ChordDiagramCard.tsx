@@ -69,13 +69,14 @@ export function ChordDiagramCard({
     onVoicingChange((safeVoicingIndex + 1) % voicingCount)
   }
 
-  const hasFooter = voicingCount > 1 || onInsert !== undefined
+  const showVoicingControls = voicingCount > 1 && onVoicingChange !== undefined
+  const hasFooter = showVoicingControls || onInsert !== undefined
 
   return (
     <article
       data-slot="chord-diagram-card"
       className={cn(
-        'flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/80 bg-background/75 p-2.5 transition-colors hover:border-primary/35 motion-reduce:transition-none',
+        'flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/80 bg-background/75 px-5 py-4 transition-colors hover:border-primary/35 motion-reduce:transition-none',
         className,
       )}
     >
@@ -136,7 +137,7 @@ export function ChordDiagramCard({
 
       {hasFooter && (
         <div className="flex flex-col gap-1.5">
-          {voicingCount > 1 && (
+          {showVoicingControls && (
             <div className="flex items-center justify-between gap-1">
               <button
                 type="button"

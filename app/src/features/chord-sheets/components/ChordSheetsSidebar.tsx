@@ -130,6 +130,13 @@ export interface ChordSheetsSidebarProps {
   initialTab?: ChordSidebarTab
   instrument: InstrumentId
   capo: number
+  /** Active visual transposition offset from Read mode (shown as notice in `En esta hoja`). */
+  transposeSemitones?: number
+  /** True while the center editor is in Read mode (shows hint and disables `+ Insertar`). */
+  isReadMode?: boolean
+  /** Optional controlled voicing map shared with Read-mode chord previews/modal (Spec 003 v1.5.0). */
+  voicingBySymbol?: Readonly<Record<string, number>>
+  onVoicingChange?: (canonicalSymbol: string, nextIndex: number) => void
   usedChords: readonly UsedChordItem[]
   onInsertChord: (
     symbol: string,
@@ -155,13 +162,17 @@ export function ChordSheetsSidebar({
   initialTab = 'library',
   instrument,
   capo,
+  transposeSemitones = 0,
+  isReadMode = false,
+  voicingBySymbol: controlledVoicingBySymbol,
+  onVoicingChange: controlledOnVoicingChange,
   usedChords,
   onInsertChord,
   disabled = false,
   onMobileSheetCloseAutoFocus,
 }: ChordSheetsSidebarProps) {
   const [activeTab, setActiveTab] = useState<ChordSidebarTab>(initialTab)
-  const [voicingBySymbol, setVoicingBySymbol] = useState<
+  const [internalVoicingBySymbol, setInternalVoicingBySymbol] = useState<
     Record<string, number>
   >({})
   const [libraryFilters, setLibraryFilters] = useState<ChordLibraryFilterState>(
@@ -176,12 +187,20 @@ export function ChordSheetsSidebar({
   const libraryTabId = `${tabsBaseId}-library-tab`
   const tabPanelId = `${tabsBaseId}-panel`
 
+  const voicingBySymbol = controlledVoicingBySymbol ?? internalVoicingBySymbol
+
   const handleVoicingChange = (canonicalSymbol: string, nextIndex: number) => {
-    setVoicingBySymbol((prev) => ({
+    if (controlledOnVoicingChange) {
+      controlledOnVoicingChange(canonicalSymbol, nextIndex)
+      return
+    }
+    setInternalVoicingBySymbol((prev) => ({
       ...prev,
       [canonicalSymbol]: nextIndex,
     }))
   }
+
+  const insertDisabled = disabled || isReadMode
 
   const handleDesktopInsert = (symbol: string) => {
     onInsertChord(symbol, { fromMobileSheet: false })
@@ -232,16 +251,26 @@ export function ChordSheetsSidebar({
             id={tabPanelId}
             role="tabpanel"
             aria-labelledby={activeTabLabelId}
-            className="flex min-h-0 flex-1 flex-col p-3.5"
+            className="flex min-h-0 flex-1 flex-col gap-2.5 gap-y-4 p-3.5"
           >
+            {isReadMode && (
+              <p
+                data-slot="sidebar-read-mode-hint"
+                className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
+              >
+                {CHORD_SHEET_COPY.readModeInsertDisabledHint}
+              </p>
+            )}
+
             {activeTab === 'used' ? (
               <UsedChordsPanel
                 usedChords={usedChords}
                 capo={capo}
+                transposeSemitones={transposeSemitones}
                 voicingBySymbol={voicingBySymbol}
                 onVoicingChange={handleVoicingChange}
                 onInsertChord={handleDesktopInsert}
-                disabled={disabled}
+                disabled={insertDisabled}
                 variant="studio"
               />
             ) : (
@@ -251,7 +280,7 @@ export function ChordSheetsSidebar({
                 voicingBySymbol={voicingBySymbol}
                 onVoicingChange={handleVoicingChange}
                 onInsertChord={handleDesktopInsert}
-                disabled={disabled}
+                disabled={insertDisabled}
                 variant="studio"
                 filters={libraryFilters}
                 onFiltersChange={setLibraryFilters}
@@ -293,16 +322,27 @@ export function ChordSheetsSidebar({
           id={tabPanelId}
           role="tabpanel"
           aria-labelledby={activeTabLabelId}
-          className="flex min-h-0 flex-1 flex-col px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col gap-2.5 px-4 pb-4"
         >
+          {isReadMode && (
+            // <p
+            //   data-slot="sidebar-read-mode-hint"
+            //   className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
+            // >
+            //   {CHORD_SHEET_COPY.readModeInsertDisabledHint}
+            // </p>
+            <></>
+          )}
+
           {activeTab === 'used' ? (
             <UsedChordsPanel
               usedChords={usedChords}
               capo={capo}
+              transposeSemitones={transposeSemitones}
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={handleVoicingChange}
               onInsertChord={handleMobileInsert}
-              disabled={disabled}
+              disabled={insertDisabled}
               variant="drawer"
             />
           ) : (
@@ -312,7 +352,7 @@ export function ChordSheetsSidebar({
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={handleVoicingChange}
               onInsertChord={handleMobileInsert}
-              disabled={disabled}
+              disabled={insertDisabled}
               variant="drawer"
               filters={libraryFilters}
               onFiltersChange={setLibraryFilters}

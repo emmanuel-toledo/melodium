@@ -32,8 +32,9 @@ user on `/`.
 ## 3. Functional Requirements
 - FR-1: Route `/` remains protected (`RequireAuth`) and renders inside the
   existing `RootLayout`, preserving the global sticky header (Melodium brand and
-  `ThemeToggle`), `<main>`, footer, and `max-w-5xl` container width without
-  modifying the layout chrome.
+  `ThemeToggle` — amended in Spec 003 `v1.4.2` to use uniform full-viewport
+  `w-full h-14 px-4 sm:px-5` measurements across every route), `<main>`, footer,
+  and Home's `max-w-5xl` content container width.
 - FR-2: The top header displays the current local date in Spanish short format
   using `Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })`
   with the browser's local timezone, explicitly removing any comma (`,`)
@@ -172,9 +173,10 @@ user on `/`.
   zero cross-feature imports (`app → features → shared`).
 
 ## 5. UI/UX
-- **Container & layout alignment:** Renders inside `RootLayout`, aligned to its
-  existing `max-w-5xl` width with generous vertical breathing room, keeping the
-  sticky global header (brand + `ThemeToggle`) and footer untouched.
+- **Container & layout alignment:** Renders inside `RootLayout`, keeping Home's
+  content aligned to `max-w-5xl` with generous vertical breathing room below the
+  uniform full-viewport sticky global header (`w-full h-14 px-4 sm:px-5`,
+  Spec 003 `v1.4.2`) and above the global footer.
 - **Top welcome header:**
   - Short Spanish date (e.g., `"Sábado 28 de noviembre"`) above the greeting in
     subtle editorial eyebrow typography.

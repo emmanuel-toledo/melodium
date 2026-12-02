@@ -63,6 +63,8 @@ export const CHORD_SHEET_LIMITS = {
   tempoMax: 300,
   capoMin: 0,
   capoMax: 12,
+  transposeMin: -11,
+  transposeMax: 11,
   contentMin: 1,
   contentMax: 50_000,
   contentCounterThreshold: 40_000,
@@ -115,7 +117,7 @@ export const CHORD_SHEET_COPY = {
 
   // Form Sections & Labels
   sectionMetadata: 'Datos musicales de la hoja de acordes',
-  sectionContent: 'Hoja de acordes',
+  sectionContent: 'Contenido de la hoja de acordes',
   fieldName: 'Nombre',
   fieldNamePlaceholder: 'Ej. Lamento Boliviano',
   fieldInstrument: 'Instrumento',
@@ -124,7 +126,6 @@ export const CHORD_SHEET_COPY = {
   fieldTempoPlaceholder: 'Ej. 120',
   fieldTempoUnit: 'BPM',
   fieldCapo: 'Capotraste',
-  fieldContent: 'Contenido',
   fieldContentPlaceholder:
     '[Verso]\n[Am]      [G]\nEscribe tus acordes\n[C]       [F]\nsobre la letra…',
   fieldContentFormatHint:
@@ -252,4 +253,47 @@ export const CHORD_SHEET_COPY = {
   detailShowDiagrams: 'Ver diagramas',
   detailHideDiagrams: 'Ocultar',
   detailChordsCarouselAriaLabel: 'Diagramas de acordes de esta hoja',
+  // Custom Content Editor, Hybrid ChordPro Reader & Transposition (Spec 003 v1.5.0 FR-24)
+  contentViewModeAriaLabel: 'Modo de vista del contenido',
+  contentViewWriteLabel: 'Escritura',
+  contentViewReadLabel: 'Lectura',
+  sectionsBarAriaLabel: 'Insertar sección de estructura',
+  sectionsBarLabel: 'Insertar Secciones:',
+  insertSectionAriaLabel: (section: string) => `Insertar sección ${section}`,
+  readerAriaLabel: 'Vista de lectura de la hoja de acordes',
+  readerEmptyState:
+    'Aún no hay contenido para previsualizar. Cambia a Escritura para empezar tu hoja de acordes.',
+  readerChordAriaLabel: (symbol: string) =>
+    `Ver diagrama del acorde ${symbol}`,
+  transposeToolbarAriaLabel: 'Controles de transposición en lectura',
+  transposeLabel: 'Transponer',
+  transposeDownLabel: 'Bajar un semitono',
+  transposeUpLabel: 'Subir un semitono',
+  transposeResetLabel: 'Restablecer',
+  transposeApplyLabel: 'Aplicar transposición',
+  transposePreviewHint:
+    'Solo vista previa — pulsa Aplicar para modificar la hoja',
+  transposeNoChordsHint: 'Sin acordes para transponer',
+  transposePendingWriteBadge: (offset: string) => `Lectura: ${offset} st`,
+  transposeSidebarNotice: (offset: string) => `Vista transpuesta (${offset} st)`,
+  transposeOriginalChordLabel: (symbol: string) => `Original: ${symbol}`,
+  transposeApplyDialogTitle: '¿Aplicar transposición a la hoja de acordes?',
+  transposeApplyDialogDescription: (offset: string) =>
+    `Se transpondrán todos los acordes del contenido en ${offset} semitonos.`,
+  transposeApplyKeyUpdateNote: (fromKey: string, toKey: string) =>
+    `La tonalidad también se actualizará de ${fromKey} a ${toKey}.`,
+  transposeApplySaveReminder:
+    'El cambio se aplicará en el editor; recuerda guardar para conservarlo.',
+  transposeApplyConfirmAction: 'Aplicar transposición',
+  transposeSubmitDialogTitle: 'Tienes una transposición visual sin aplicar',
+  transposeSubmitDialogDescription: (offset: string) =>
+    `Estás previsualizando la hoja transpuesta en ${offset} semitonos. ¿Quieres aplicar esta transposición antes de guardar o guardar con el tono original?`,
+  transposeSubmitApplyAndSave: 'Aplicar y guardar',
+  transposeSubmitKeepOriginal: 'Guardar tono original',
+  toastTranspositionApplied: (offset: string) =>
+    `Transposición aplicada (${offset} st). Guarda los cambios para conservarla.`,
+  chordModalDescription: (symbol: string) =>
+    `Diagrama de digitación para el acorde ${symbol}.`,
+  readModeInsertDisabledHint:
+    'Cambia a Escritura para insertar acordes en el contenido.',
 } as const

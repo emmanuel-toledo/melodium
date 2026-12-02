@@ -48,8 +48,10 @@ function hasStudioLayout(matches: ReturnType<typeof useMatches>): boolean {
 /**
  * Root layout: top-level landmarks (skip link, header, main, footer),
  * theme toggle and route-level `<Suspense>`.
- * Routes declaring `handle: { layoutMode: 'studio' }` opt into a full-viewport,
- * edge-to-edge desktop workspace (`w-full` header, `lg:h-dvh` shell, no global footer).
+ * Uses a consistent full-viewport, edge-to-edge top header (`w-full h-14 px-4 sm:px-5`)
+ * across every route so brand and theme controls never shift on navigation.
+ * Routes declaring `handle: { layoutMode: 'studio' }` opt into a desktop
+ * viewport-locked shell (`lg:h-dvh lg:overflow-hidden`, flex `<main>`, no global footer).
  */
 export function RootLayout() {
   const location = useLocation();
@@ -86,14 +88,12 @@ export function RootLayout() {
         className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background/75 backdrop-blur-md"
       >
         <div
-          className={cn(
-            "mx-auto flex h-14 w-full items-center justify-between px-4",
-            isStudio ? "sm:px-5" : "max-w-5xl",
-          )}
+          data-slot="app-header-inner"
+          className="flex h-14 w-full items-center justify-between px-4 sm:px-5"
         >
           <Link
             to="/"
-            className="flex items-center gap-2 font-heading text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="flex shrink-0 items-center gap-2 font-heading text-lg font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <Music2 aria-hidden="true" className="size-5 text-primary" />
             Melodium
