@@ -34,6 +34,7 @@ export function initAuthSession(
 
     const profile: SessionProfile | null = user
       ? {
+          id: user.uid,
           displayName: user.displayName,
           email: user.email,
           photoURL: user.photoURL,

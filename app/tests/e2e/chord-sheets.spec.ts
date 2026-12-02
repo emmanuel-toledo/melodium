@@ -1,0 +1,832 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const PROJECT_ID = 'melodium-development'
+
+async function clearEmulators(): Promise<void> {
+  await Promise.all([
+    fetch(
+      `http://127.0.0.1:9099/emulator/v1/projects/${PROJECT_ID}/accounts`,
+      { method: 'DELETE' },
+    ),
+    fetch(
+      `http://127.0.0.1:8080/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+      { method: 'DELETE' },
+    ),
+  ])
+}
+
+async function signInWithEmulator(
+  page: Page,
+  email: string,
+  displayName?: string,
+): Promise<void> {
+  const popupPromise = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'Continuar con Google' }).click()
+  const popup = await popupPromise
+  await popup.waitForLoadState()
+  await popup.locator('#add-account-button').click()
+  await popup.locator('#email-input').fill(email)
+
+  if (displayName) {
+    const nameInput = popup.locator('#display-name-input')
+    if (await nameInput.isVisible()) {
+      await nameInput.fill(displayName)
+    }
+  }
+
+  await popup.locator('#sign-in').click()
+  await popup.waitForEvent('close')
+}
+
+async function selectRadixOption(
+  page: Page,
+  label: string | RegExp,
+  optionName: string,
+): Promise<void> {
+  await page.getByLabel(label).click()
+  await page.getByRole('option', { name: optionName, exact: true }).click()
+}
+
+test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', () => {
+  test.beforeEach(async () => {
+    await clearEmulators()
+  })
+
+  test('AC-1..AC-3/AC-5/AC-7..AC-10: full CRUD lifecycle preserving leading spaces, Edit !isDirty, post-save bypass, and delete confirmation', async ({
+    page,
+  }) => {
+    // AC-2: Unauthenticated /chord-sheets redirects to /login
+    await page.goto('/chord-sheets')
+    await expect(page).toHaveURL(/\/login$/)
+
+    await signInWithEmulator(page, 'musico.crud@example.com', 'Emmanuel Toledo')
+    await expect(page).toHaveURL(/\/$/)
+
+    // AC-1: Navigate via Hero card
+    await page.getByRole('link', { name: /Hojas de acordes/ }).click()
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+    await expect(
+      page.getByRole('heading', { name: 'Aún no tienes hojas de acordes' }),
+    ).toBeVisible()
+
+    // Create chord sheet with leading spaces on line 1
+    await page
+      .getByRole('link', { name: /Crear mi primera hoja de acordes/ })
+      .click()
+    await expect(page).toHaveURL(/\/chord-sheets\/new$/)
+
+    const alignedContent = '      Em        Bm\nMe quieren agitar\n      Am        Em'
+    await page.getByLabel(/Nombre/).fill('Lamento Boliviano')
+    await selectRadixOption(page, 'Tonalidad', 'Em')
+    await page.getByLabel(/Tempo/).fill('120')
+    await selectRadixOption(page, 'Capotraste', 'Traste 2')
+    await page.getByLabel(/Contenido/).fill(alignedContent)
+
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+
+    // No false unsaved-changes modal; lands on detail with success toast
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
+    await expect(page.getByText('Hoja de acordes creada.')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Lamento Boliviano' }),
+    ).toBeVisible()
+    await expect(page.getByText('Tonalidad: Em')).toBeVisible()
+    await expect(page.getByText('120 BPM')).toBeVisible()
+    await expect(page.getByText('Capotraste: Traste 2')).toBeVisible()
+
+    // Exact leading spaces preserved in monospace canvas
+    const pre = page.getByLabel('Contenido de la hoja de acordes')
+    await expect(pre).toHaveText(alignedContent)
+
+    // Edit: submit stays disabled until dirty
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    const saveChanges = page.getByRole('button', { name: 'Guardar cambios' })
+    await expect(saveChanges).toBeDisabled()
+
+    await page.getByLabel(/Nombre/).fill('Lamento Boliviano (Acústica)')
+    await expect(saveChanges).toBeEnabled()
+    await saveChanges.click()
+
+    await expect(page.getByText('Cambios guardados.')).toBeVisible()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    await expect(saveChanges).toBeDisabled()
+
+    // Navigate cleanly back to Detail (no unsaved-changes prompt after reset)
+    await page.getByRole('link', { name: 'Cancelar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Lamento Boliviano (Acústica)',
+      }),
+    ).toBeVisible()
+
+    // Delete from Detail via confirmation AlertDialog
+    await page.getByRole('button', { name: 'Eliminar' }).click()
+    await expect(
+      page.getByText('¿Eliminar «Lamento Boliviano (Acústica)»?'),
+    ).toBeVisible()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Eliminar' })
+      .click()
+
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+    await expect(page.getByText('Hoja de acordes eliminada.')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Aún no tienes hojas de acordes' }),
+    ).toBeVisible()
+  })
+
+  test('AC-6: automatic opt-in key detection (inline apply, submit dialog accept/cancel/decline, Edit untouched no reprompt, lyric-only silent)', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.keys@example.com', 'Sofía')
+    await page.goto('/chord-sheets/new')
+
+    // 1) Inline suggestion + Aplicar Am (bracketed chords inline & on chord lines)
+    await page.getByLabel(/Nombre/).fill('Inline Am')
+    await page
+      .getByLabel(/Contenido/)
+      .fill('[Am]   [G]   [C]   [F]\nLetra en la menor')
+    await expect(page.getByText('Tonalidad detectada: Am')).toBeVisible()
+    await page.getByRole('button', { name: 'Aplicar Am' }).click()
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page.getByText('Tonalidad: Am')).toBeVisible()
+
+    // 2) Submit dialog: Cancel via Escape, then Accept ("Usar G y guardar")
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Dialog G')
+    await page
+      .getByLabel(/Contenido/)
+      .fill('Hoy [G]canto en [D]sol [Em]mayor [C]')
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).not.toBeVisible()
+    await expect(page).toHaveURL(/\/chord-sheets\/new$/)
+
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await page.getByRole('button', { name: 'Usar G y guardar' }).click()
+    await expect(page.getByText('Tonalidad: G')).toBeVisible()
+
+    // 3) Submit dialog Decline ("Guardar sin tonalidad"), then Edit title only → no re-prompt
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Sin Tono')
+    await page
+      .getByLabel(/Contenido/)
+      .fill('[Em]   [C]   [G]   [D]\nSin tono guardado')
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await page.getByRole('button', { name: 'Guardar sin tonalidad' }).click()
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sin Tono' }),
+    ).toBeVisible()
+    await expect(page.getByText(/Tonalidad:/)).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await page.getByLabel(/Nombre/).fill('Sin Tono v2')
+    await page.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(page.getByText('Cambios guardados.')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sin Tono v2' }),
+    ).toBeVisible()
+
+    // 4) Unbracketed chords & lyric-only content save directly without prompting
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Solo Letra')
+    await page
+      .getByLabel(/Contenido/)
+      .fill('Am G C F sin corchetes\nA veces miro al cielo\nE imagino el mar')
+    await expect(page.getByText(/Tonalidad detectada/)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Solo Letra' }),
+    ).toBeVisible()
+  })
+
+  test('AC-4/AC-10: accent-insensitive search, key filter (incl. Sin tonalidad), 4 sort modes, URL reload persistence, filter-preserving back link, and unsaved-changes guard', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.filtros@example.com', 'Carlos')
+
+    // Create 3 chord sheets
+    const toCreate: Array<{ name: string; key?: string; content: string }> = [
+      { name: 'Canción de Otoño', key: 'Am', content: 'Am G C F' },
+      { name: 'Acústica en Sol', key: 'G', content: 'G D Em C' },
+      { name: 'Boceto Libre', content: 'Solo ideas de letra' },
+    ]
+
+    for (const item of toCreate) {
+      await page.goto('/chord-sheets/new')
+      await page.getByLabel(/Nombre/).fill(item.name)
+      if (item.key) {
+        await selectRadixOption(page, 'Tonalidad', item.key)
+      }
+      await page.getByLabel(/Contenido/).fill(item.content)
+      await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+      await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+      await expect(
+        page.getByRole('heading', { level: 1, name: item.name }),
+      ).toBeVisible()
+    }
+
+    await page.goto('/chord-sheets')
+
+    // Filter by Sin tonalidad
+    await selectRadixOption(page, 'Tonalidad', 'Sin tonalidad')
+    await expect(page.getByText('Boceto Libre')).toBeVisible()
+    await expect(page.getByText('Canción de Otoño')).toHaveCount(0)
+
+    // Sort by Name A-Z, then Clear filters keeps sort=name-asc
+    await selectRadixOption(page, 'Ordenar por', 'Nombre (A–Z)')
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+    await expect(page).toHaveURL(/sort=name-asc/)
+    await expect(page).not.toHaveURL(/key=/)
+
+    // Reload persists sort=name-asc
+    await page.reload()
+    await expect(page).toHaveURL(/sort=name-asc/)
+    const titles = page
+      .getByRole('region', { name: 'Lista de hojas de acordes' })
+      .locator('[data-slot="card-title"] a')
+    await expect(titles.first()).toHaveText('Acústica en Sol')
+
+    // Accent-insensitive search + navigate to Detail + Back restores query params
+    await page.getByLabel('Buscar por nombre').fill('cancion')
+    await expect(page.getByText('Canción de Otoño')).toBeVisible()
+    await expect(page.getByText('Acústica en Sol')).toHaveCount(0)
+
+    await page
+      .getByRole('link', { name: 'Canción de Otoño', exact: true })
+      .click()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Canción de Otoño' }),
+    ).toBeVisible()
+
+    await page.getByRole('link', { name: /Volver a hojas de acordes/ }).click()
+    await expect(page).toHaveURL(/q=cancion/)
+    await expect(page).toHaveURL(/sort=name-asc/)
+
+    // AC-10: Unsaved-changes guard on dirty form
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Borrador sin guardar')
+    await page.getByRole('link', { name: 'Cancelar' }).click()
+    await expect(page.getByText('Tienes cambios sin guardar')).toBeVisible()
+    await page.getByRole('button', { name: 'Seguir editando' }).click()
+    await expect(page.getByLabel(/Nombre/)).toHaveValue('Borrador sin guardar')
+
+    await page.getByRole('link', { name: 'Cancelar' }).click()
+    await page.getByRole('button', { name: 'Salir sin guardar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+  })
+
+  test('AC-11/AC-12/AC-13: enforces cross-user Firestore isolation, dual theme parity, and 320px reflow without page overflow', async ({
+    page,
+  }) => {
+    // User A creates a private sheet with a wide chord line
+    await page.goto('/login')
+    await signInWithEmulator(page, 'alice.private@example.com', 'Alice')
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Privada de Alice')
+    await selectRadixOption(page, 'Tonalidad', 'C')
+    await page
+      .getByLabel(/Contenido/)
+      .fill(
+        'C       G       Am      F       C       G       Am      F       C       G       Am      F       C       G\nLínea larga para probar scroll horizontal contenido en móvil',
+      )
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Privada de Alice' }),
+    ).toBeVisible()
+    const aliceSheetUrl = page.url()
+
+    // AC-12: Dual theme toggle parity & global ambient radial gradient in both themes
+    const lightBackgroundImage = await page.evaluate(
+      () => getComputedStyle(document.body).backgroundImage,
+    )
+    expect(lightBackgroundImage).toContain('radial-gradient')
+
+    const toggle = page.getByRole('button', { name: /cambiar tema/i })
+    await toggle.click()
+    await toggle.click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+
+    const darkBackgroundImage = await page.evaluate(
+      () => getComputedStyle(document.body).backgroundImage,
+    )
+    expect(darkBackgroundImage).toContain('radial-gradient')
+    expect(darkBackgroundImage).not.toBe(lightBackgroundImage)
+
+    // AC-13: 320px mobile reflow — zero page-level horizontal overflow
+    await page.setViewportSize({ width: 320, height: 640 })
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(overflow).toBe(false)
+    await page.setViewportSize({ width: 1280, height: 720 })
+
+    // User A signs out
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+
+    // User B signs in and cannot list, view, or edit Alice's sheet
+    await signInWithEmulator(page, 'bob.other@example.com', 'Bob')
+    await page.goto('/chord-sheets')
+    await expect(
+      page.getByRole('heading', { name: 'Aún no tienes hojas de acordes' }),
+    ).toBeVisible()
+    await expect(page.getByText('Privada de Alice')).toHaveCount(0)
+
+    await page.goto(aliceSheetUrl)
+    await expect(
+      page.getByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeVisible()
+
+    await page.goto(`${aliceSheetUrl}/edit`)
+    await expect(
+      page.getByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeVisible()
+  })
+
+  test('AC-14..AC-19 (v1.4.2): uniform edge-to-edge top header across routes, 3-panel animated collapsible studio (paired toggles, left tabbed chords, expanding center canvas, right metadata, localStorage persistence, validation auto-expand), lg/tablet adaptation, Detail FR-23, and 320px mobile dual-Sheet flow', async ({
+    page,
+  }) => {
+    const measureTopHeader = async () => {
+      const inner = page.locator('[data-slot="app-header-inner"]')
+      const brand = page.getByRole('banner').getByRole('link', { name: 'Melodium' })
+      const themeToggle = page
+        .getByRole('banner')
+        .getByRole('button', { name: /cambiar tema/i })
+      const [innerBox, brandBox, toggleBox] = await Promise.all([
+        inner.boundingBox(),
+        brand.boundingBox(),
+        themeToggle.boundingBox(),
+      ])
+      expect(innerBox).not.toBeNull()
+      expect(brandBox).not.toBeNull()
+      expect(toggleBox).not.toBeNull()
+      return {
+        x: Math.round(innerBox!.x),
+        width: Math.round(innerBox!.width),
+        height: Math.round(innerBox!.height),
+        brandX: Math.round(brandBox!.x),
+        toggleRight: Math.round(toggleBox!.x + toggleBox!.width),
+      }
+    }
+
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto('/login')
+    const loginHeader = await measureTopHeader()
+    expect(loginHeader.x).toBe(0)
+    expect(loginHeader.width).toBe(1920)
+    expect(loginHeader.height).toBe(56)
+
+    await signInWithEmulator(page, 'musico.acordes@example.com', 'Diego')
+    await expect(page).toHaveURL(/\/$/)
+    const homeHeader = await measureTopHeader()
+    expect(homeHeader).toEqual(loginHeader)
+
+    await page.goto('/chord-sheets')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hojas de acordes' }),
+    ).toBeVisible()
+    const listHeader = await measureTopHeader()
+    expect(listHeader).toEqual(loginHeader)
+
+    await page.goto('/chord-sheets/new')
+    const studioHeader = await measureTopHeader()
+    expect(studioHeader).toEqual(loginHeader)
+
+    // Studio mode hides global footer and renders 3 horizontal columns edge-to-edge across full 1920px viewport
+    await expect(page.getByRole('contentinfo')).toHaveCount(0)
+
+    const leftPane = page.locator('[data-slot="editor-left-pane"]')
+    const rightPane = page.locator('[data-slot="editor-right-pane"]')
+    const chordsSidebar = page.getByRole('complementary', {
+      name: 'Herramientas de acordes',
+    })
+    const centerCanvas = page.locator('[data-slot="editor-content-canvas"]')
+    const metadataAside = page.getByRole('complementary', {
+      name: 'Información de la hoja de acordes',
+    })
+    await expect(leftPane).toHaveAttribute('data-state', 'open')
+    await expect(rightPane).toHaveAttribute('data-state', 'open')
+    await expect(chordsSidebar).toBeVisible()
+    await expect(centerCanvas).toBeVisible()
+    await expect(metadataAside).toBeVisible()
+
+    // Edge-to-edge spatial check: left panel flush to x=0, right panel flush to x+width=1920
+    const [leftBox, centerBox, rightBox, chordsToggleBox, metadataToggleBox] =
+      await Promise.all([
+        chordsSidebar.boundingBox(),
+        centerCanvas.boundingBox(),
+        metadataAside.boundingBox(),
+        page.locator('[data-slot="toggle-chords-panel"]').boundingBox(),
+        page.locator('[data-slot="toggle-metadata-panel"]').boundingBox(),
+      ])
+    expect(leftBox).not.toBeNull()
+    expect(centerBox).not.toBeNull()
+    expect(rightBox).not.toBeNull()
+    expect(chordsToggleBox).not.toBeNull()
+    expect(metadataToggleBox).not.toBeNull()
+    expect(leftBox!.x).toBeLessThanOrEqual(1)
+    expect(leftBox!.x).toBeLessThan(centerBox!.x)
+    expect(centerBox!.x).toBeLessThan(rightBox!.x)
+    expect(Math.round(rightBox!.x + rightBox!.width)).toBe(1920)
+    // Paired toggles: Acordes sits immediately to the left of Información on the same row
+    expect(chordsToggleBox!.x).toBeLessThan(metadataToggleBox!.x)
+    expect(Math.abs(chordsToggleBox!.y - metadataToggleBox!.y)).toBeLessThan(4)
+    expect(
+      metadataToggleBox!.x - (chordsToggleBox!.x + chordsToggleBox!.width),
+    ).toBeLessThan(24)
+
+    // Create starts on "Biblioteca" tab with 24-card initial batch
+    const libraryPanel = chordsSidebar.locator(
+      '[data-slot="chord-library-panel"]',
+    )
+    await expect(
+      libraryPanel.locator('[data-slot="chord-diagram-card"]'),
+    ).toHaveCount(24)
+
+    // Load more batch → 48 cards
+    await libraryPanel.getByRole('button', { name: /Mostrar más/ }).click()
+    await expect(
+      libraryPanel.locator('[data-slot="chord-diagram-card"]'),
+    ).toHaveCount(48)
+
+    // Filter by root "G" and click Insertar on G
+    await libraryPanel.getByRole('button', { name: 'G', exact: true }).click()
+    await expect(
+      libraryPanel.locator('[data-slot="chord-diagram-card"]'),
+    ).toHaveCount(11)
+    await libraryPanel
+      .getByRole('button', { name: 'Insertar acorde G', exact: true })
+      .click()
+
+    // Filter by root "D" and click Insertar on D
+    await libraryPanel.getByRole('button', { name: 'D', exact: true }).click()
+    await libraryPanel
+      .getByRole('button', { name: 'Insertar acorde D', exact: true })
+      .click()
+
+    await expect(page.getByLabel(/Contenido/)).toHaveValue('[G] [D] ')
+
+    // Switch left panel tab to "En esta hoja" → shows G and D live
+    await chordsSidebar.getByRole('tab', { name: /En esta hoja/ }).click()
+    const usedPanel = chordsSidebar.locator('[data-slot="used-chords-panel"]')
+    await expect(
+      usedPanel.getByRole('heading', { name: 'G', exact: true }),
+    ).toBeVisible()
+    await expect(
+      usedPanel.getByRole('heading', { name: 'D', exact: true }),
+    ).toBeVisible()
+
+    // Change Capotraste → Traste 2 in right metadata panel: Capo 2 clamp bar + "Suena como A" on G
+    await selectRadixOption(page, 'Capotraste', 'Traste 2')
+    await expect(
+      usedPanel.getByText('Posiciones relativas al capo'),
+    ).toBeVisible()
+    const usedGCard = usedPanel
+      .getByRole('heading', { name: 'G', exact: true })
+      .locator('xpath=ancestor::article[@data-slot="chord-diagram-card"]')
+    await expect(usedGCard.getByText('Suena como A')).toBeVisible()
+    await expect(
+      usedGCard.locator('[data-slot="chord-capo-bar"]'),
+    ).toContainText('Capo 2')
+
+    // Shared voicing cycling stays synced across "En esta hoja" and "Biblioteca" tabs
+    await usedGCard
+      .getByRole('button', { name: 'Siguiente posición de G' })
+      .click()
+    await expect(usedGCard.getByText('2/3')).toBeVisible()
+
+    await chordsSidebar.getByRole('tab', { name: 'Biblioteca' }).click()
+    await libraryPanel.getByRole('button', { name: 'G', exact: true }).click()
+    const libraryGCard = libraryPanel
+      .getByRole('heading', { name: 'G', exact: true })
+      .locator('xpath=ancestor::article[@data-slot="chord-diagram-card"]')
+    await expect(libraryGCard.getByText('2/3')).toBeVisible()
+
+    // Collapse both left and right panels → animated close, center canvas expands edge-to-edge to full 1920px width
+    await page.getByRole('button', { name: 'Ocultar acordes' }).click()
+    await page.getByRole('button', { name: 'Ocultar información' }).click()
+    await expect(leftPane).toHaveAttribute('data-state', 'closed')
+    await expect(rightPane).toHaveAttribute('data-state', 'closed')
+    await expect(chordsSidebar).not.toBeVisible()
+    await expect(metadataAside).not.toBeVisible()
+
+    await expect
+      .poll(async () => Math.round((await centerCanvas.boundingBox())?.width ?? 0))
+      .toBe(1920)
+
+    // AC-19: Attempting to save with blank Nombre while right panel is collapsed auto-expands right panel & focuses Nombre
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(rightPane).toHaveAttribute('data-state', 'open')
+    await expect(metadataAside).toBeVisible()
+    await expect(page.getByLabel(/Nombre/)).toBeFocused()
+    await expect(page.getByText('El nombre es obligatorio.')).toBeVisible()
+
+    // Save sheet → Detail page must NOT show editor Library, and MUST show read-only Used Chords (FR-23 / AC-18)
+    await page.getByLabel(/Nombre/).fill('Acústica con Capo')
+    await selectRadixOption(page, 'Tonalidad', 'G')
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Acústica con Capo' }),
+    ).toBeVisible()
+    expect(await measureTopHeader()).toEqual(loginHeader)
+    await expect(
+      page.getByRole('complementary', { name: 'Herramientas de acordes' }),
+    ).toHaveCount(0)
+    // Detail keeps global footer
+    await expect(page.getByRole('contentinfo')).toBeVisible()
+
+    const detailAside = page.getByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    await expect(detailAside).toBeVisible()
+    await expect(detailAside.getByText('Suena como A')).toBeVisible()
+    await expect(
+      detailAside.locator('[data-slot="chord-capo-bar"]').first(),
+    ).toContainText('Capo 2')
+    await expect(
+      detailAside.getByRole('button', { name: /Insertar/ }),
+    ).toHaveCount(0)
+
+    // Desktop toggle hides and restores read-only chords sidebar cleanly
+    await page.getByRole('button', { name: 'Ocultar acordes' }).click()
+    await expect(detailAside).toHaveCount(0)
+    await page.getByRole('button', { name: 'Mostrar acordes (2)' }).click()
+    await expect(detailAside).toBeVisible()
+
+    // Edit inherits persisted localStorage panel state (left collapsed, right open) across navigation & reload
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    await expect(leftPane).toHaveAttribute('data-state', 'closed')
+    await expect(rightPane).toHaveAttribute('data-state', 'open')
+    await expect(chordsSidebar).not.toBeVisible()
+    await expect(metadataAside).toBeVisible()
+    await page.reload()
+    await expect(leftPane).toHaveAttribute('data-state', 'closed')
+    await expect(rightPane).toHaveAttribute('data-state', 'open')
+    await expect(chordsSidebar).not.toBeVisible()
+    await expect(metadataAside).toBeVisible()
+
+    // Verify lg (1024x720) clean adaptation when no custom layout is stored
+    await page.evaluate(() => localStorage.removeItem('melodium:chord-sheet-editor-ui'))
+    await page.setViewportSize({ width: 1024, height: 720 })
+    await page.reload()
+    // On lg Edit, left chords panel starts open and right metadata panel starts collapsed
+    await expect(leftPane).toHaveAttribute('data-state', 'open')
+    await expect(rightPane).toHaveAttribute('data-state', 'closed')
+    await expect(chordsSidebar).toBeVisible()
+    await expect(metadataAside).not.toBeVisible()
+
+    // Verify tablet (768x1024) zero overflow & paired toggles stay cleanly side-by-side
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const tabletOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(tabletOverflow).toBe(false)
+    const [tabChordsBox, tabInfoBox] = await Promise.all([
+      page.locator('[data-slot="toggle-chords-panel"]').boundingBox(),
+      page.locator('[data-slot="toggle-metadata-panel"]').boundingBox(),
+    ])
+    expect(tabChordsBox).not.toBeNull()
+    expect(tabInfoBox).not.toBeNull()
+    expect(tabChordsBox!.x).toBeLessThan(tabInfoBox!.x)
+    expect(Math.abs(tabChordsBox!.y - tabInfoBox!.y)).toBeLessThan(4)
+
+    // Verify Edit back link points to the chord sheets list, then Cancel back to Detail for 320px mobile checks
+    await expect(
+      page.getByRole('link', { name: /Volver a hojas de acordes/ }),
+    ).toHaveAttribute('href', '/chord-sheets')
+    await page.getByRole('link', { name: 'Cancelar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
+    await page.setViewportSize({ width: 320, height: 640 })
+    const detailMobileBar = page.locator('[data-slot="detail-chords-mobile-bar"]')
+    await expect(detailMobileBar).toBeVisible()
+    await expect(detailMobileBar.getByText('Acordes (2)')).toBeVisible()
+    await detailMobileBar.getByRole('button', { name: 'Ver diagramas' }).click()
+    await expect(
+      detailMobileBar.getByRole('region', {
+        name: 'Diagramas de acordes de esta hoja',
+      }),
+    ).toBeVisible()
+    const detailMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(detailMobileOverflow).toBe(false)
+    await detailMobileBar.getByRole('button', { name: 'Ocultar' }).click()
+
+    // Open Edit at 320px → zero page overflow + dual Sheet drawers (left Chords + right Metadata)
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+
+    const mobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(mobileOverflow).toBe(false)
+
+    // Open right Metadata Sheet (side="right") → displays hydrated sheet name
+    await page.locator('[data-slot="toggle-metadata-panel"]').click()
+    const metadataDrawer = page.getByRole('dialog')
+    await expect(metadataDrawer).toBeVisible()
+    await expect(metadataDrawer).toHaveAttribute('data-side', 'right')
+    await expect(metadataDrawer.getByLabel(/Nombre/)).toHaveValue(
+      'Acústica con Capo',
+    )
+    await page.keyboard.press('Escape')
+    await expect(metadataDrawer).not.toBeVisible()
+
+    // Open left Chords Sheet (side="left"), switch to Biblioteca, insert C and Em while Sheet stays open
+    await page.locator('[data-slot="toggle-chords-panel"]').click()
+    const chordsDrawer = page.getByRole('dialog')
+    await expect(chordsDrawer).toBeVisible()
+    await expect(chordsDrawer).toHaveAttribute('data-side', 'left')
+
+    await chordsDrawer.getByRole('tab', { name: 'Biblioteca' }).click()
+    await chordsDrawer
+      .getByRole('button', { name: 'Insertar acorde C', exact: true })
+      .click()
+    await expect(chordsDrawer).toBeVisible()
+    await expect(page.getByText('Acorde C insertado.')).toBeVisible()
+
+    await chordsDrawer.getByRole('button', { name: 'E', exact: true }).click()
+    await chordsDrawer
+      .getByRole('button', { name: 'Insertar acorde Em', exact: true })
+      .click()
+    await expect(chordsDrawer).toBeVisible()
+
+    // Switch to "En esta hoja" tab inside drawer → shows all 4 chords
+    await chordsDrawer.getByRole('tab', { name: /En esta hoja/ }).click()
+    await expect(
+      chordsDrawer.getByRole('heading', { name: 'Em', exact: true }),
+    ).toBeVisible()
+
+    // Close drawer via Escape → focus returns to Contenido with inserted bracketed chords
+    await page.keyboard.press('Escape')
+    await expect(chordsDrawer).not.toBeVisible()
+    await expect(page.getByLabel(/Contenido/)).toBeFocused()
+    await expect(page.getByLabel(/Contenido/)).toHaveValue('[G] [D] [C] [Em] ')
+  })
+
+  test('AC-20..AC-22 (v1.5.0): quick structure sections, monospace hybrid ChordPro reader, visual transposition syncing sidebar & hiding FR-9 banner, desktop hovercard + synced click modal, submit-with-pending-transposition Aplicar y guardar, and 320px mobile tap modal with zero overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.lector@example.com', 'Valeria')
+    await page.goto('/chord-sheets/new')
+
+    await page.getByLabel(/Nombre/).fill('Lector Interactivo')
+
+    // Insert [Intro] via quick-action section button, then write hybrid inline & space-aligned chords
+    await page.getByRole('button', { name: 'Insertar sección Intro' }).click()
+    const contentInput = page.getByLabel(/Contenido/)
+    await expect(contentInput).toHaveValue('[Intro]\n')
+    await contentInput.fill(
+      '[Intro]\n[Em]   [Bm]   [Am]   [Em]\n\n[Verso]\n[Em]Me quieren agi[Bm]tar\n[Am]Soy como una [G]roca',
+    )
+    await page.getByRole('button', { name: 'Insertar sección Coro' }).click()
+    await expect(contentInput).toHaveValue(/\[Coro\]\n$/)
+
+    // FR-9 inline banner suggests Em before visual transposition
+    await expect(page.getByText('Tonalidad detectada: Em')).toBeVisible()
+
+    // Switch to Read mode: section buttons hidden, monospace reader visible, left sidebar "+ Insertar" disabled
+    await page.locator('[data-slot="view-mode-read"]').click()
+    await expect(
+      page.locator('[data-slot="section-quick-actions"]'),
+    ).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="chord-sheet-reader"]'),
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-slot="sidebar-read-mode-hint"]'),
+    ).toBeVisible()
+
+    // Switch left panel to "En esta hoja" and verify "+ Insertar" is disabled in Read mode
+    const chordsSidebar = page.getByRole('complementary', {
+      name: 'Herramientas de acordes',
+    })
+    await chordsSidebar.getByRole('tab', { name: /En esta hoja/ }).click()
+    await expect(
+      chordsSidebar.getByRole('button', { name: 'Insertar acorde Em' }),
+    ).toBeDisabled()
+
+    // Transpose +2 visually: F#m/C#m/Bm/A rendered, sidebar synced ("Vista transpuesta (+2 st)"), FR-9 banner hidden
+    const transposeUp = page.getByRole('button', { name: 'Subir un semitono' })
+    await transposeUp.click()
+    await transposeUp.click()
+    await expect(page.locator('[data-slot="transpose-offset-value"]')).toHaveText(
+      '+2 st',
+    )
+    await expect(page.getByText('Tonalidad detectada: Em')).toHaveCount(0)
+    await expect(
+      chordsSidebar.locator('[data-slot="used-chords-transpose-notice"]'),
+    ).toHaveText('Vista transpuesta (+2 st)')
+
+    // Desktop mouse hover on transposed chord "A" (original "G") → floating hovercard visible, Escape dismisses (WCAG 1.4.13)
+    const readerAButton = page
+      .locator('[data-slot="reader-chord-button"][data-chord="A"]')
+      .first()
+    await readerAButton.hover()
+    const hoverCard = page.locator('[data-slot="chord-preview-hover-card"]')
+    await expect(hoverCard).toBeVisible()
+    await expect(hoverCard.getByText('Original: G')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(hoverCard).toHaveCount(0)
+
+    // Click transposed chord "A" → centered Dialog opens, cycle voicing 1/3 -> 2/3, close, verify sidebar reflects 2/3!
+    await readerAButton.click()
+    const chordModal = page.locator('[data-slot="chord-diagram-modal"]')
+    await expect(chordModal).toBeVisible()
+    await expect(chordModal.getByText('Original: G')).toBeVisible()
+    await chordModal
+      .getByRole('button', { name: 'Siguiente posición de A' })
+      .click()
+    await expect(chordModal.getByText('2/3')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(chordModal).not.toBeVisible()
+
+    const sidebarACard = chordsSidebar
+      .getByRole('heading', { name: 'A', exact: true })
+      .locator('xpath=ancestor::article[@data-slot="chord-diagram-card"]')
+    await expect(sidebarACard.getByText('2/3')).toBeVisible()
+
+    // Click Save with unapplied +2 → prompts "Aplicar y guardar" → chains to KeyDetectionDialog (F#m) → saves transposed!
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    const pendingDialog = page.getByRole('alertdialog')
+    await expect(pendingDialog).toBeVisible()
+    await expect(
+      pendingDialog.getByText('Tienes una transposición visual sin aplicar'),
+    ).toBeVisible()
+    await pendingDialog
+      .getByRole('button', { name: 'Aplicar y guardar' })
+      .click()
+
+    const keyDialog = page.getByRole('alertdialog')
+    await expect(keyDialog).toBeVisible()
+    await keyDialog.getByRole('button', { name: 'Usar F#m y guardar' }).click()
+
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(page.getByText('Tonalidad: F#m')).toBeVisible()
+    await expect(page.getByLabel('Contenido de la hoja de acordes')).toContainText(
+      '[F#m]Me quieren agi[C#m]tar',
+    )
+
+    // Mobile 320x640 check in Edit: scrollable section bar + Read tap modal with zero horizontal page overflow
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    await page.setViewportSize({ width: 320, height: 640 })
+
+    const writeMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(writeMobileOverflow).toBe(false)
+
+    await page.locator('[data-slot="view-mode-read"]').click()
+    const readMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(readMobileOverflow).toBe(false)
+
+    await page
+      .locator('[data-slot="reader-chord-button"][data-chord="F#m"]')
+      .first()
+      .click()
+    await expect(
+      page.locator('[data-slot="chord-diagram-modal"]'),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(
+      page.locator('[data-slot="chord-diagram-modal"]'),
+    ).not.toBeVisible()
+  })
+})

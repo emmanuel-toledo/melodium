@@ -35,7 +35,7 @@ async function signInWithEmulator(
 }
 
 test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
-  test('AC-1..AC-6: renders Home Bento Grid with full profile and module toasts without navigation', async ({
+  test('AC-1..AC-6 & Spec 003 AC-1: renders Home Bento Grid, navigates from Hojas de acordes, and keeps upcoming toasts', async ({
     page,
   }) => {
     await page.goto('/login')
@@ -59,10 +59,13 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       ),
     ).toBeVisible()
 
-    // AC-4: 6 Bento Grid cards
-    const chordSheets = page.getByRole('button', { name: /Hojas de acordes/ })
+    // AC-4 & Spec 003 AC-1: Hero Hojas de acordes link ("Disponible") + 4 upcoming buttons + Mi cuenta
+    const chordSheetsLink = page.getByRole('link', {
+      name: /Hojas de acordes/,
+    })
     const tabs = page.getByRole('button', { name: /Tablaturas/ })
-    await expect(chordSheets).toBeVisible()
+    await expect(chordSheetsLink).toBeVisible()
+    await expect(chordSheetsLink).toContainText('Disponible')
     await expect(
       page.getByRole('button', { name: /Mis composiciones/ }),
     ).toBeVisible()
@@ -78,15 +81,7 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
     await expect(page.getByText('emmanuel.home@example.com')).toBeVisible()
     await expect(page.getByText('Cuenta de Google')).toBeVisible()
 
-    // AC-5: Clicking module cards shows Spanish toasts without navigation or duplicate stacking
-    await chordSheets.click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(
-      page.getByText(
-        'Hojas de acordes será el primer módulo disponible en Melodium.',
-      ),
-    ).toBeVisible()
-
+    // AC-5: Upcoming cards show Spanish toasts without navigation or duplicate stacking
     await tabs.click()
     await tabs.click()
     await expect(page).toHaveURL(/\/$/)
@@ -99,6 +94,13 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       .getByRole('button', { name: 'Cerrar notificación' })
       .first()
       .click()
+
+    // Spec 003 AC-1: Hero card navigates to /chord-sheets
+    await chordSheetsLink.click()
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hojas de acordes' }),
+    ).toBeVisible()
   })
 
   test('EC-1/EC-2: renders clean fallbacks when account has no displayName or photoURL', async ({
@@ -116,7 +118,9 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
         name: /^(Buenos días|Buenas tardes|Buenas noches)$/,
       }),
     ).toBeVisible()
-    await expect(page.getByText('minimal.musician', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('minimal.musician', { exact: true }),
+    ).toBeVisible()
     await expect(page.getByText('minimal.musician@example.com')).toBeVisible()
     await expect(page.locator('img')).toHaveCount(0)
   })

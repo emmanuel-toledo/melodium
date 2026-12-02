@@ -1,11 +1,36 @@
 import { render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { listChordSheetsByAuthorMock, getChordSheetByIdMock } = vi.hoisted(
+  () => ({
+    listChordSheetsByAuthorMock: vi.fn(),
+    getChordSheetByIdMock: vi.fn(),
+  }),
+)
+
+vi.mock('@/features/chord-sheets/apis/services/chordSheet.service', () => ({
+  listChordSheetsByAuthor: listChordSheetsByAuthorMock,
+  getChordSheetById: getChordSheetByIdMock,
+  createChordSheet: vi.fn(),
+  updateChordSheet: vi.fn(),
+  deleteChordSheet: vi.fn(),
+}))
+
 import App from '@/app/App'
+import { queryClient } from '@/app/queryClient'
 import { router } from '@/routes/app.router'
 import { useSessionStore } from '@/shared/stores/session.store'
 
 describe('app router (composición)', () => {
   beforeEach(async () => {
+    vi.clearAllMocks()
+    queryClient.clear()
+    listChordSheetsByAuthorMock.mockResolvedValue([])
+    getChordSheetByIdMock.mockRejectedValue({
+      status: 404,
+      code: 'not-found',
+      message: 'No encontramos el recurso solicitado.',
+    })
     useSessionStore.setState({
       isAuthenticated: false,
       loading: false,
@@ -26,10 +51,18 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
+  it('Spec 003 AC-2: /chord-sheets sin sesión redirige a /login', async () => {
+    await router.navigate('/chord-sheets')
+    render(<App />)
+
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+  })
+
   it('AC-5: / con sesión muestra el home sin volver a iniciar sesión', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
+        id: 'user-1',
         displayName: 'Emmanuel Toledo',
         email: 'emmanuel@example.com',
         photoURL: null,
@@ -44,10 +77,54 @@ describe('app router (composición)', () => {
     expect(window.location.pathname).toBe('/')
   })
 
+  it('Spec 003 FR-1/FR-7: /chord-sheets con sesión monta bajo NuqsAdapter', async () => {
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'user-1',
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
+    await router.navigate('/chord-sheets')
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Hojas de acordes' }),
+    ).toBeInTheDocument()
+  })
+
+  it('Spec 003 EC-16: /chord-sheets/new/edit renderiza estado neutro no encontrado y /chord-sheets/foo/bar muestra 404', async () => {
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'user-1',
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
+    await router.navigate('/chord-sheets/new/edit')
+    render(<App />)
+
+    expect(
+      await screen.findByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeInTheDocument()
+
+    await router.navigate('/chord-sheets/foo/bar')
+    expect(
+      await screen.findByRole('heading', { name: 'Página no encontrada' }),
+    ).toBeInTheDocument()
+  })
+
   it('FR-3: /login con sesión redirige a /', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
+        id: 'user-1',
         displayName: 'Emmanuel Toledo',
         email: 'emmanuel@example.com',
         photoURL: null,

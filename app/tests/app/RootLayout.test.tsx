@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RootLayout } from '@/app/layouts/RootLayout'
 
 function renderLayout(initialPath = '/') {
@@ -12,6 +12,11 @@ function renderLayout(initialPath = '/') {
         children: [
           { index: true, element: <h1>Inicio</h1> },
           { path: 'acordes', element: <h1>Acordes</h1> },
+          {
+            path: 'estudio',
+            element: <h1>Estudio</h1>,
+            handle: { layoutMode: 'studio' },
+          },
         ],
       },
     ],
@@ -22,6 +27,10 @@ function renderLayout(initialPath = '/') {
 }
 
 describe('RootLayout', () => {
+  beforeEach(() => {
+    vi.mocked(window.scrollTo).mockClear()
+  })
+
   it('define los landmarks de nivel superior', () => {
     renderLayout()
 
@@ -48,8 +57,22 @@ describe('RootLayout', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
-  it('enfoca <main> tras navegar a otra ruta', async () => {
+  it('enfoca <main> y mueve el scroll al top al navegar hacia adelante y atrás (POP)', async () => {
+    const scrollToSpy = vi.mocked(window.scrollTo)
     const router = renderLayout('/')
+
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+    scrollToSpy.mockClear()
+
+    // Simulate scrolling down on `/` before navigating forward
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 640,
+    })
 
     await act(async () => {
       await router.navigate('/acordes')
@@ -58,6 +81,80 @@ describe('RootLayout', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'))
     expect(
       screen.getByRole('heading', { name: 'Acordes' }),
+    ).toBeInTheDocument()
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+
+    // Navigating back (POP) must also jump to top and never restore 640
+    scrollToSpy.mockClear()
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
+    expect(scrollToSpy).not.toHaveBeenCalledWith(0, 640)
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      top: 0,
+      left: 0,
+      behavior: 'instant',
+    })
+
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 0,
+    })
+  })
+
+  it('renderiza el header superior edge-to-edge (w-full h-14 px-4 sm:px-5) en todas las rutas estándar y de estudio', async () => {
+    const router = renderLayout('/')
+
+    const defaultBanner = screen.getByRole('banner')
+    const defaultHeaderInner = defaultBanner.querySelector(
+      '[data-slot="app-header-inner"]',
+    )
+    expect(defaultHeaderInner).toHaveClass(
+      'flex',
+      'h-14',
+      'w-full',
+      'items-center',
+      'justify-between',
+      'px-4',
+      'sm:px-5',
+    )
+    expect(defaultBanner.querySelector('.max-w-5xl')).toBeNull()
+    expect(defaultBanner.querySelector('.max-w-\\[1600px\\]')).toBeNull()
+    expect(
+      document.querySelector('[data-layout-mode="default"]'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+
+    await act(async () => {
+      await router.navigate('/estudio')
+    })
+
+    const studioBanner = screen.getByRole('banner')
+    const studioHeaderInner = studioBanner.querySelector(
+      '[data-slot="app-header-inner"]',
+    )
+    expect(studioHeaderInner).toHaveClass(
+      'flex',
+      'h-14',
+      'w-full',
+      'items-center',
+      'justify-between',
+      'px-4',
+      'sm:px-5',
+    )
+    expect(studioBanner.querySelector('.max-w-5xl')).toBeNull()
+    expect(studioBanner.querySelector('.max-w-\\[1600px\\]')).toBeNull()
+    expect(screen.getByRole('main')).toBeInTheDocument()
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-layout-mode="studio"]'),
     ).toBeInTheDocument()
   })
 })

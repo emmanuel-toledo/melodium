@@ -1,18 +1,16 @@
 import { initializeApp, getApp, getApps } from 'firebase/app'
 import { getAuth, connectAuthEmulator } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
 import { env } from '@/shared/config/env'
 
 /**
- * Firebase transport client (react-data: one instance per client,
- * always in `shared/apis/<client>/client.ts`).
+ * Firebase Auth & App transport client (react-data: `shared/apis/firebase/`).
+ * Firestore lives in `./firestore.ts` so `firebase/firestore` stays out of
+ * the initial entry bundle and loads lazily with Firestore-backed routes.
  */
-const app = getApps().length > 0 ? getApp() : initializeApp(env.firebase)
+export const firebaseApp =
+  getApps().length > 0 ? getApp() : initializeApp(env.firebase)
 
-export const auth = getAuth(app)
-
-// Firestore instance (used by future specs; no connection until first use).
-export const db = getFirestore(app)
+export const auth = getAuth(firebaseApp)
 
 // Emulator wiring is gated by env flag and never runs in production.
 if (env.useFirebaseEmulator) {

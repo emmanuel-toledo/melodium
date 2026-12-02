@@ -1,3 +1,4 @@
+import { NuqsAdapter } from 'nuqs/adapters/react-router/v7'
 import { createBrowserRouter } from 'react-router-dom'
 import { RootLayout } from '@/app/layouts/RootLayout'
 import { authRoutes } from '@/features/auth'
@@ -9,7 +10,11 @@ import { protectedRoutes } from './protected.router'
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <RootLayout />,
+    element: (
+      <NuqsAdapter>
+        <RootLayout />
+      </NuqsAdapter>
+    ),
     errorElement: <RouteErrorBoundary />,
     children: [
       ...authRoutes,

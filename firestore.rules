@@ -1,10 +1,74 @@
 rules_version = '2';
 
-// Baseline: only authenticated users can read/write. Tightened per feature spec.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidMusicalKey(key) {
+      return key == null || (
+        key is string && key in [
+          'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B',
+          'Cm', 'C#m', 'Dm', 'D#m', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'A#m', 'Bm'
+        ]
+      );
+    }
+
+    function isValidChordSheet(data) {
+      return data.keys().hasAll([
+          'type', 'authorId', 'name', 'instrument', 'key',
+          'tempo', 'capo', 'content', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'authorId', 'name', 'instrument', 'key',
+          'tempo', 'capo', 'content', 'createdAt', 'updatedAt'
+        ])
+        && data.type == 'chord-sheet'
+        && data.authorId is string
+        && data.name is string
+        && data.name == data.name.trim()
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.instrument == 'guitar'
+        && isValidMusicalKey(data.key)
+        && (data.tempo == null || (data.tempo is int && data.tempo >= 20 && data.tempo <= 300))
+        && data.capo is int
+        && data.capo >= 0
+        && data.capo <= 12
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 50000
+        && data.content.trim().size() >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /compositions/{compositionId} {
+      // Firestore returns permission-denied when reading non-existent documents
+      // because `resource` is null, reinforcing non-enumeration (Spec 003 FR-14).
+      allow read: if isSignedIn() && resource.data.authorId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid
+        && isValidChordSheet(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && resource.data.authorId == request.auth.uid
+        && resource.data.type == 'chord-sheet'
+        && request.resource.data.authorId == resource.data.authorId
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidChordSheet(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+    }
+
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
   }
 }

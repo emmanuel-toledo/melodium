@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   FileMusic,
   FolderOpen,
   Guitar,
@@ -6,9 +7,13 @@ import {
   Music2,
   type LucideIcon,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import { cn } from '@/shared/utils/cn'
-import type { HomeModuleItem } from '../interfaces/home.interface'
+import type {
+  HomeModuleItem,
+  HomeUpcomingModuleItem,
+} from '../interfaces/home.interface'
 import type { HomeModuleIconKey } from '../types/home.type'
 
 const MODULE_ICONS: Record<HomeModuleIconKey, LucideIcon> = {
@@ -23,12 +28,13 @@ interface HomeModuleCardProps {
   item: HomeModuleItem
   disabled: boolean
   className?: string
-  onSelect: (item: HomeModuleItem) => void
+  onSelect?: (item: HomeUpcomingModuleItem) => void
 }
 
 /**
- * Interactive Bento Grid module tile implemented as a native `<button>` with
- * phrasing `<span>` children only (HTML5-valid & WCAG 2.2 compliant, FR-5..FR-7, D7).
+ * Interactive Bento Grid module tile using phrasing `<span>` children only
+ * (HTML5-valid & WCAG 2.2 compliant). Renders a semantic `<Link>` for active
+ * modules (Spec 003 FR-2 / D15) and a native `<button>` for upcoming ones.
  */
 export function HomeModuleCard({
   item,
@@ -38,31 +44,28 @@ export function HomeModuleCard({
 }: HomeModuleCardProps) {
   const Icon = MODULE_ICONS[item.icon]
   const isHero = item.variant === 'hero'
+  const isNavigable = item.to !== undefined
 
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => onSelect(item)}
-      style={
-        isHero
-          ? {
-              backgroundImage:
-                'linear-gradient(155deg, oklch(0.46 0.2 292) 0%, oklch(0.34 0.16 302) 100%)',
-            }
-          : undefined
+  const sharedStyle = isHero
+    ? {
+        backgroundImage:
+          'linear-gradient(155deg, oklch(0.46 0.2 292) 0%, oklch(0.34 0.16 302) 100%)',
       }
-      className={cn(
-        'group relative flex h-full w-full scroll-mt-20 flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 text-left transition-all duration-200',
-        'cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        'disabled:pointer-events-none disabled:opacity-60',
-        'motion-reduce:transition-none motion-reduce:transform-none',
-        isHero
-          ? 'min-h-56 text-white shadow-xl shadow-primary/20 ring-1 ring-white/15 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-primary/25 active:translate-y-0'
-          : 'min-h-40 bg-card text-card-foreground ring-1 ring-foreground/10 hover:-translate-y-0.5 hover:bg-accent/35 hover:ring-primary/35 active:translate-y-0 dark:hover:bg-accent/20',
-        className,
-      )}
-    >
+    : undefined
+
+  const sharedClassName = cn(
+    'group relative flex h-full w-full scroll-mt-20 flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 text-left transition-all duration-200',
+    'cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    'motion-reduce:transition-none motion-reduce:transform-none',
+    isHero
+      ? 'min-h-56 text-white shadow-xl shadow-primary/20 ring-1 ring-white/15 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-primary/25 active:translate-y-0'
+      : 'min-h-40 bg-card text-card-foreground ring-1 ring-foreground/10 hover:-translate-y-0.5 hover:bg-accent/35 hover:ring-primary/35 active:translate-y-0 dark:hover:bg-accent/20',
+    disabled && 'pointer-events-none opacity-60',
+    className,
+  )
+
+  const content = (
+    <>
       {isHero && (
         <span
           aria-hidden="true"
@@ -114,14 +117,58 @@ export function HomeModuleCard({
         </span>
       </span>
 
-      {item.decorativePreview !== undefined && (
-        <span
-          aria-hidden="true"
-          className="relative inline-flex w-fit items-center rounded-xl bg-white/12 px-3.5 py-2 font-mono text-xs font-semibold tracking-wider text-white/95 ring-1 ring-white/20"
-        >
-          {item.decorativePreview}
+      {(item.decorativePreview !== undefined || isNavigable) && (
+        <span className="relative flex w-full flex-wrap items-center justify-between gap-3">
+          {item.decorativePreview !== undefined && (
+            <span
+              aria-hidden="true"
+              className="inline-flex w-fit items-center rounded-xl bg-white/12 px-3.5 py-2 font-mono text-xs font-semibold tracking-wider text-white/95 ring-1 ring-white/20"
+            >
+              {item.decorativePreview}
+            </span>
+          )}
+          {isNavigable && (
+            <span
+              aria-hidden="true"
+              className="inline-flex size-9 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+            >
+              <ArrowRight className="size-4" />
+            </span>
+          )}
         </span>
       )}
+    </>
+  )
+
+  if (item.to !== undefined) {
+    return (
+      <Link
+        to={item.to}
+        aria-disabled={disabled || undefined}
+        tabIndex={disabled ? -1 : undefined}
+        onClick={(event) => {
+          if (disabled) event.preventDefault()
+        }}
+        style={sharedStyle}
+        className={sharedClassName}
+      >
+        {content}
+      </Link>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onSelect?.(item)}
+      style={sharedStyle}
+      className={cn(
+        sharedClassName,
+        'disabled:pointer-events-none disabled:opacity-60',
+      )}
+    >
+      {content}
     </button>
   )
 }

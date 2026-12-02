@@ -8,6 +8,7 @@ describe('HomeAccountCard', () => {
     const { container } = render(
       <HomeAccountCard
         profile={{
+          id: 'u1',
           displayName: 'Emmanuel Toledo',
           email: 'emmanuel@example.com',
           photoURL: 'https://example.com/avatar.jpg',
@@ -37,6 +38,7 @@ describe('HomeAccountCard', () => {
     const { container, rerender } = render(
       <HomeAccountCard
         profile={{
+          id: 'u1',
           displayName: 'Emmanuel Toledo',
           email: 'emmanuel@example.com',
           photoURL: 'https://example.com/broken.jpg',
@@ -57,6 +59,7 @@ describe('HomeAccountCard', () => {
     rerender(
       <HomeAccountCard
         profile={{
+          id: 'u2',
           displayName: 'Sofía Morales',
           email: 'sofia@example.com',
           photoURL: 'https://example.com/sofia.jpg',
@@ -75,6 +78,7 @@ describe('HomeAccountCard', () => {
     const { container, rerender } = render(
       <HomeAccountCard
         profile={{
+          id: 'u1',
           displayName: '   ',
           email: 'guitarist@example.com',
           photoURL: '   ',
@@ -91,6 +95,7 @@ describe('HomeAccountCard', () => {
     rerender(
       <HomeAccountCard
         profile={{
+          id: 'u2',
           displayName: null,
           email: null,
           photoURL: null,
@@ -112,6 +117,7 @@ describe('HomeAccountCard', () => {
     const { rerender } = render(
       <HomeAccountCard
         profile={{
+          id: 'u1',
           displayName: 'Emmanuel Toledo',
           email: 'emmanuel@example.com',
           photoURL: null,
@@ -128,6 +134,7 @@ describe('HomeAccountCard', () => {
     rerender(
       <HomeAccountCard
         profile={{
+          id: 'u1',
           displayName: 'Emmanuel Toledo',
           email: 'emmanuel@example.com',
           photoURL: null,

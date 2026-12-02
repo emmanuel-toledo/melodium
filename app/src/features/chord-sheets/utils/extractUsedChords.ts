@@ -1,0 +1,84 @@
+import type { UsedChordItem } from '../interfaces/chordDiagram.interface'
+import type { InstrumentId } from '../types/chordSheet.type'
+import { CHORD_SHEET_LIMITS } from './chordSheetConstants'
+import { extractChordTokens } from './detectMusicalKey'
+import {
+  normalizeChordAccidentals,
+  resolveChordDiagram,
+} from './guitarChords'
+
+/**
+ * Extracts unique written chord symbols from `content` in order of first
+ * appearance (deduplicating after Unicode accidental normalization while
+ * preserving the musician's written spelling, e.g. `Bb`, Spec 003 FR-21 / D27 / D30).
+ */
+export function extractUsedChords(
+  content: string,
+  instrument: InstrumentId = 'guitar',
+): UsedChordItem[] {
+  const tokens = extractChordTokens(content)
+  const seen = new Set<string>()
+  const result: UsedChordItem[] = []
+
+  for (const rawToken of tokens) {
+    const symbol = normalizeChordAccidentals(rawToken)
+    if (seen.has(symbol)) continue
+    seen.add(symbol)
+    result.push({
+      symbol,
+      resolved: resolveChordDiagram(symbol, instrument),
+    })
+  }
+
+  return result
+}
+
+export interface InsertChordResult {
+  nextText: string
+  nextCaret: number
+  inserted: boolean
+}
+
+/**
+ * Pure cursor-aware bracketed chord insertion helper (Spec 003 FR-19 / D28 / D31 / EC-34).
+ * - Wraps `chordSymbol` in brackets (`[Am]`) so it is immediately recognized by the parser.
+ * - Replaces selected text when `selectionStart !== selectionEnd`.
+ * - Adds smart surrounding spaces so consecutive clicks build clean chord lines.
+ * - Enforces `maxLength` (50,000) without silent truncation.
+ */
+export function insertChordIntoText(
+  text: string,
+  chordSymbol: string,
+  selectionStart: number,
+  selectionEnd: number,
+  maxLength: number = CHORD_SHEET_LIMITS.contentMax,
+): InsertChordResult {
+  const safeStart = Math.max(0, Math.min(selectionStart, text.length))
+  const safeEnd = Math.max(safeStart, Math.min(selectionEnd, text.length))
+
+  const before = text.slice(0, safeStart)
+  const after = text.slice(safeEnd)
+
+  const needsLeadingSpace = before.length > 0 && !/\s$/.test(before)
+  const needsTrailingSpace = after.length === 0 || !/^\s/.test(after)
+
+  const prefix = needsLeadingSpace ? ' ' : ''
+  const suffix = needsTrailingSpace ? ' ' : ''
+  const snippet = `${prefix}[${chordSymbol}]${suffix}`
+
+  const nextText = `${before}${snippet}${after}`
+  if (nextText.length > maxLength) {
+    return {
+      nextText: text,
+      nextCaret: safeEnd,
+      inserted: false,
+    }
+  }
+
+  const nextCaret = before.length + snippet.length
+  return {
+    nextText,
+    nextCaret,
+    inserted: true,
+  }
+}
