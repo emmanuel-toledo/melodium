@@ -40,9 +40,17 @@ export const chordSheetsRoutes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <ChordSheetsListPage /> },
-      { path: 'new', element: <ChordSheetCreatePage /> },
+      {
+        path: 'new',
+        element: <ChordSheetCreatePage />,
+        handle: { layoutMode: 'studio' },
+      },
       { path: ':chordSheetId', element: <ChordSheetDetailPage /> },
-      { path: ':chordSheetId/edit', element: <ChordSheetEditPage /> },
+      {
+        path: ':chordSheetId/edit',
+        element: <ChordSheetEditPage />,
+        handle: { layoutMode: 'studio' },
+      },
     ],
   },
 ]

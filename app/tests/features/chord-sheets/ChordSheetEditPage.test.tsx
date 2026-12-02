@@ -28,7 +28,25 @@ vi.mock('sonner', () => ({
 
 import type { ChordSheet } from '@/features/chord-sheets/interfaces/chordSheet.interface'
 import { ChordSheetEditPage } from '@/features/chord-sheets/pages/ChordSheetEditPage'
+import { useChordSheetEditorStore } from '@/features/chord-sheets/stores/chordSheetEditor.store'
 import { useSessionStore } from '@/shared/stores/session.store'
+
+function mockDesktopXlViewport() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches:
+          query === '(min-width: 1024px)' || query === '(min-width: 1280px)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+}
 
 const SHEET: ChordSheet = {
   id: 'cs-1',
@@ -69,6 +87,9 @@ function renderEditPage() {
 describe('ChordSheetEditPage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    localStorage.clear()
+    useChordSheetEditorStore.getState().resetPanelPreferences()
+    mockDesktopXlViewport()
     useSessionStore.setState({
       isAuthenticated: true,
       loading: false,
@@ -83,9 +104,11 @@ describe('ChordSheetEditPage', () => {
     })
   })
 
-  it('hydrates existing values without useEffect, saves edits, redirects to detail, shows toast, and passes jest-axe', async () => {
+  it('hydrates existing values without useEffect, saves edits, stays on edit page with clean state, shows toast, and passes jest-axe', async () => {
     const user = userEvent.setup()
-    getMock.mockResolvedValueOnce(SHEET)
+    getMock
+      .mockResolvedValueOnce(SHEET)
+      .mockResolvedValueOnce({ ...SHEET, name: 'Original Editada' })
     updateMock.mockResolvedValueOnce(undefined)
 
     const { container, router } = renderEditPage()
@@ -93,8 +116,15 @@ describe('ChordSheetEditPage', () => {
     const nameInput = await screen.findByLabelText(/Nombre/)
     expect(nameInput).toHaveValue('Original')
     expect(
-      screen.getByRole('link', { name: /Volver al detalle/ }),
-    ).toHaveAttribute('href', '/chord-sheets/cs-1')
+      screen.getByRole('heading', { level: 1, name: 'Original' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Volver a hojas de acordes/ }),
+    ).toHaveAttribute('href', '/chord-sheets')
+    expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute(
+      'href',
+      '/chord-sheets/cs-1',
+    )
 
     expect(await axe(container)).toHaveNoViolations()
 
@@ -115,8 +145,13 @@ describe('ChordSheetEditPage', () => {
     expect(toastSuccessMock).toHaveBeenCalledWith('Cambios guardados.', {
       id: 'chord-sheet-updated',
     })
-    expect(await screen.findByText('Detalle actualizado')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/chord-sheets/cs-1')
+    expect(router.state.location.pathname).toBe('/chord-sheets/cs-1/edit')
+    expect(
+      screen.getByRole('button', { name: 'Guardar cambios' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Original Editada' }),
+    ).toBeInTheDocument()
   })
 
   it('renders neutral not-found on 404, retryable alert on 503, and specific toast on concurrent delete (404 on save)', async () => {

@@ -12,6 +12,11 @@ function renderLayout(initialPath = '/') {
         children: [
           { index: true, element: <h1>Inicio</h1> },
           { path: 'acordes', element: <h1>Acordes</h1> },
+          {
+            path: 'estudio',
+            element: <h1>Estudio</h1>,
+            handle: { layoutMode: 'studio' },
+          },
         ],
       },
     ],
@@ -102,5 +107,20 @@ describe('RootLayout', () => {
       configurable: true,
       value: 0,
     })
+  })
+
+  it('activa el modo estudio (sin footer y header de ancho completo sin max-w-5xl) en rutas con handle.layoutMode="studio"', () => {
+    renderLayout('/estudio')
+
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeInTheDocument()
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-layout-mode="studio"]'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('banner').querySelector('.max-w-5xl')).toBeNull()
+    expect(
+      screen.getByRole('banner').querySelector('.max-w-\\[1600px\\]'),
+    ).toBeNull()
   })
 })

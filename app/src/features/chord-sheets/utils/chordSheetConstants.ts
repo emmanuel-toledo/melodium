@@ -84,11 +84,12 @@ export const CHORD_SHEETS_ROUTES = {
   edit: (chordSheetId: string) => `/chord-sheets/${chordSheetId}/edit`,
 } as const
 
+export const CHORD_LIBRARY_BATCH_SIZE = 24 as const
+
 export const CHORD_SHEET_COPY = {
   // Navigation & Headings
   backToHome: 'Volver al inicio',
   backToList: 'Volver a hojas de acordes',
-  backToDetail: 'Volver al detalle',
   listTitle: 'Hojas de acordes',
   listSubtitle: 'Crea, consulta y organiza tus hojas de acordes de guitarra.',
   createTitle: 'Nueva hoja de acordes',
@@ -113,7 +114,7 @@ export const CHORD_SHEET_COPY = {
   clearFilters: 'Limpiar filtros',
 
   // Form Sections & Labels
-  sectionMetadata: 'Datos musicales',
+  sectionMetadata: 'Datos musicales de la hoja de acordes',
   sectionContent: 'Hoja de acordes',
   fieldName: 'Nombre',
   fieldNamePlaceholder: 'Ej. Lamento Boliviano',
@@ -125,7 +126,9 @@ export const CHORD_SHEET_COPY = {
   fieldCapo: 'Capotraste',
   fieldContent: 'Contenido',
   fieldContentPlaceholder:
-    '[Verso]\nAm        G\nEscribe tus acordes\nC         F\nsobre la letra…',
+    '[Verso]\n[Am]      [G]\nEscribe tus acordes\n[C]       [F]\nsobre la letra…',
+  fieldContentFormatHint:
+    'Usa corchetes para acordes (ej. [Am], [G]) para detectarlos automáticamente.',
   contentAriaLabel: 'Contenido de la hoja de acordes',
 
   // Form Buttons
@@ -192,4 +195,61 @@ export const CHORD_SHEET_COPY = {
     contentRequired: 'El contenido es obligatorio.',
     contentMax: 'El contenido no puede superar los 50,000 caracteres.',
   },
+
+  // Chord Library & Used Chords Panels (Spec 003 v1.2.1 FR-18..FR-22)
+  chordToolsAriaLabel: 'Herramientas de acordes',
+  usedChordsTitle: 'Acordes en esta hoja',
+  usedChordsTabLabel: 'En esta hoja',
+  usedChordsEmpty:
+    'Escribe acordes entre corchetes (ej. [Am], [G]) en el contenido para ver sus diagramas aquí.',
+  chordLibraryTitle: 'Biblioteca de acordes',
+  chordLibraryTabLabel: 'Biblioteca',
+  chordLibrarySearchLabel: 'Buscar acorde',
+  chordLibrarySearchPlaceholder: 'Buscar acorde…',
+  chordLibraryAllRoots: 'Todas',
+  chordLibraryQualityLabel: 'Tipo de acorde',
+  chordLibraryAllQualities: 'Todos',
+  chordLibraryEmpty: 'No encontramos acordes con esos filtros.',
+  chordLibraryShowMore: 'Mostrar más',
+  capoRelativeNote: 'Posiciones relativas al capo',
+  capoBarLabel: (capo: number) => `Capo ${capo}`,
+  fretShortLabel: (fret: number) => `Tr. ${fret}`,
+  highFretNote: 'Traste alto (> 19)',
+  soundsLikeLabel: (transposed: string) => `Suena como ${transposed}`,
+  baseVoicingNote: 'Digitación base',
+  diagramUnavailable: 'Diagrama no disponible',
+  insertChordAction: 'Insertar',
+  insertChordAriaLabel: (symbol: string) => `Insertar acorde ${symbol}`,
+  previousVoicingLabel: (symbol: string) => `Posición anterior de ${symbol}`,
+  nextVoicingLabel: (symbol: string) => `Siguiente posición de ${symbol}`,
+  toastChordInserted: (symbol: string) => `Acorde ${symbol} insertado.`,
+  toastContentLimitReached:
+    'No hay espacio disponible: el límite es de 50,000 caracteres.',
+  mobileDrawerTitle: 'Herramientas de acordes',
+  mobileDrawerDescription:
+    'Consulta los acordes detectados en tu hoja o inserta nuevos desde la biblioteca.',
+  // 3-Panel Collapsible Studio Editor (Spec 003 v1.4.0–v1.4.1 FR-18)
+  editorPanelsGroupAriaLabel: 'Controles de paneles',
+  editorChordsButtonLabel: 'Acordes',
+  editorHideChordsLabel: 'Ocultar acordes',
+  editorShowChordsLabel: (count: number) =>
+    count > 0 ? `Mostrar acordes (${count})` : 'Mostrar acordes',
+  editorMetadataButtonLabel: 'Información',
+  editorHideMetadataLabel: 'Ocultar información',
+  editorShowMetadataLabel: 'Mostrar información',
+  editorOpenMetadataHudLabel: 'Editar información de la hoja',
+  editorShowMetadataErrorLabel: 'Mostrar información (hay errores por corregir)',
+  metadataPanelAriaLabel: 'Información de la hoja de acordes',
+  metadataPanelSubtitle: 'Nombre, instrumento, tonalidad, tempo y capotraste.',
+  metadataDrawerTitle: 'Información de la hoja',
+  metadataDrawerDescription:
+    'Edita el nombre, instrumento, tonalidad, tempo y capotraste de esta hoja de acordes.',
+  chordTabsAriaLabel: 'Vistas de acordes',
+  untitledBadge: 'Sin nombre',
+  detailHideChords: 'Ocultar acordes',
+  detailShowChords: (count: number) => `Mostrar acordes (${count})`,
+  detailMobileChordsSummary: (count: number) => `Acordes (${count})`,
+  detailShowDiagrams: 'Ver diagramas',
+  detailHideDiagrams: 'Ocultar',
+  detailChordsCarouselAriaLabel: 'Diagramas de acordes de esta hoja',
 } as const

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -106,7 +106,106 @@ describe('ChordSheetDetailPage', () => {
     })
     expect(backLink).toHaveAttribute('href', '/chord-sheets?q=lamento&key=Em')
 
+    // Sheet has no bracketed chords → omits desktop sidebar, toggle, and mobile bar cleanly (EC-39)
+    expect(
+      screen.queryByRole('complementary', { name: 'Acordes en esta hoja' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Ocultar acordes' }),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="detail-chords-mobile-bar"]'),
+    ).not.toBeInTheDocument()
+
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('FR-23 / AC-18: renders read-only sticky used chords sidebar with desktop toggle, capo reflection, shared voicing cycling, mobile collapsible carousel, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    getMock.mockResolvedValueOnce({
+      ...SHEET,
+      capo: 2,
+      content: '[G]   [D]   [G/B]   [C13b9]\nMe quieren agitar',
+    })
+
+    const { container } = renderDetailPage()
+
+    // Desktop sticky sidebar shows read-only used chords reflecting Capo 2, zero Insertar, zero Biblioteca
+    const aside = await screen.findByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    expect(aside).toBeInTheDocument()
+    expect(
+      within(aside).getByRole('heading', { name: 'G' }),
+    ).toBeInTheDocument()
+    expect(within(aside).getByText('Suena como A')).toBeInTheDocument()
+    expect(within(aside).getByText('Digitación base')).toBeInTheDocument()
+    expect(within(aside).getByText('Diagrama no disponible')).toBeInTheDocument()
+    expect(within(aside).queryByRole('button', { name: /Insertar/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Biblioteca de acordes')).not.toBeInTheDocument()
+
+    // Mobile sticky bar starts collapsed with summary list + "Ver diagramas"
+    const mobileBar = container.querySelector(
+      '[data-slot="detail-chords-mobile-bar"]',
+    ) as HTMLElement
+    expect(mobileBar).toBeInTheDocument()
+    expect(within(mobileBar).getByText('Acordes (4)')).toBeInTheDocument()
+    expect(within(mobileBar).getByText('G · D · G/B · C13b9')).toBeInTheDocument()
+    expect(
+      within(mobileBar).queryByRole('region', {
+        name: 'Diagramas de acordes de esta hoja',
+      }),
+    ).not.toBeInTheDocument()
+
+    // Expand mobile carousel → shares voicing state with desktop aside
+    await user.click(
+      within(mobileBar).getByRole('button', { name: 'Ver diagramas' }),
+    )
+    const carousel = within(mobileBar).getByRole('region', {
+      name: 'Diagramas de acordes de esta hoja',
+    })
+    expect(carousel).toBeInTheDocument()
+    expect(
+      within(carousel).queryByRole('button', { name: /Insertar/ }),
+    ).not.toBeInTheDocument()
+
+    // Cycle G voicing inside desktop aside → mobile carousel updates in lockstep
+    const desktopGCard = within(aside)
+      .getByRole('heading', { name: 'G' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    const mobileGCard = within(carousel)
+      .getByRole('heading', { name: 'G' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    await user.click(
+      within(desktopGCard).getByRole('button', {
+        name: 'Siguiente posición de G',
+      }),
+    )
+    expect(within(desktopGCard).getByText('2/3')).toBeInTheDocument()
+    expect(within(mobileGCard).getByText('2/3')).toBeInTheDocument()
+
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Collapse mobile carousel
+    await user.click(within(mobileBar).getByRole('button', { name: 'Ocultar' }))
+    expect(
+      within(mobileBar).queryByRole('region', {
+        name: 'Diagramas de acordes de esta hoja',
+      }),
+    ).not.toBeInTheDocument()
+
+    // Desktop toggle hides & restores the right sidebar cleanly
+    await user.click(screen.getByRole('button', { name: 'Ocultar acordes' }))
+    expect(
+      screen.queryByRole('complementary', { name: 'Acordes en esta hoja' }),
+    ).not.toBeInTheDocument()
+    const showBtn = screen.getByRole('button', { name: 'Mostrar acordes (4)' })
+    expect(showBtn).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(showBtn)
+    expect(
+      screen.getByRole('complementary', { name: 'Acordes en esta hoja' }),
+    ).toBeInTheDocument()
   })
 
   it('omits Tonalidad and Tempo chips when null (EC-5)', async () => {

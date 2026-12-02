@@ -35,17 +35,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-[calc(100svh-9rem)] items-center justify-center overflow-hidden px-10 py-12">
-      {/* Glow violeta sutil detrás de la tarjeta (decorativo). */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage:
-            'radial-gradient(55% 45% at 50% 0%, oklch(0.541 0.245 276.9 / 0.14), transparent 70%)',
-        }}
-      />
-
+    <div className="flex min-h-[calc(100svh-9rem)] items-center justify-center px-10 py-12">
       <section
         aria-labelledby="login-title"
         className="relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border shadow-[0_24px_70px_-24px_oklch(0.541_0.245_276.9/0.45)] lg:min-h-[30rem] lg:grid-cols-[1.05fr_1fr]"

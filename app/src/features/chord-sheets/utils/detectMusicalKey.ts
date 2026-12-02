@@ -46,12 +46,8 @@ const NOTE_TO_SEMITONE: Record<string, number> = {
 const CHORD_TOKEN_REGEX =
   /^([A-G])([#b♯♭])?(m(?!aj)|maj|M|min|dim|°|ø|aug|\+|sus[24]?|add\d+)?(\d+)?((?:\((?:[#b♯♭]?\d+|add\d+|no\d+|maj\d*)\)|[#b♯♭]\d+)*)(\/[A-G][#b♯♭]?)?$/
 
-/** Leading section markers like `[Verso]`, `[Coro 1]`, `Intro:`, `Pre-coro:`. */
-const SECTION_PREFIX_REGEX =
-  /^(?:\[(?:intro|verso|coro|estribillo|puente|pre-?coro|outro|solo|final|interludio|bridge|verse|chorus|tag)(?:\s*\d*)?\]|(?:intro|verso|coro|estribillo|puente|pre-?coro|outro|solo|final|interludio|bridge|verse|chorus|tag)(?:\s*\d*)?:)\s*/i
-
-/** Standalone separator / repetition tokens ignored on chord lines. */
-const SEPARATOR_TOKEN_REGEX = /^(?:[|\-–—·•,;/\\*~]+|\(x\d+\)|x\d+)$/i
+/** Matches non-empty bracketed tokens without whitespace (e.g. `[Am]`, `[D/F#]`, `[Bm7(b5)]`). */
+const BRACKETED_CHORD_REGEX = /\[([^[\]\s]+)\]/g
 
 function parseChordToken(rawToken: string): ParsedChord | null {
   const match = CHORD_TOKEN_REGEX.exec(rawToken)
@@ -95,72 +91,35 @@ function parseChordToken(rawToken: string): ParsedChord | null {
   return { root, quality, isDominant7, isHalfDim }
 }
 
-function expandToken(token: string): string[] {
-  if (!token.includes('-')) return [token]
-  const segments = token.split('-').filter((part) => part.length > 0)
-  if (segments.length >= 2 && segments.every((seg) => CHORD_TOKEN_REGEX.test(seg))) {
-    return segments
-  }
-  return [token]
+interface ExtractedChordEntry {
+  chord: ParsedChord
+  raw: string
 }
 
-function extractChords(content: string): ParsedChord[] {
-  const lines = content.replace(/\r\n?/g, '\n').split('\n')
-  const extracted: Array<{ chord: ParsedChord; isWeakSingleLetter: boolean }> =
-    []
-  let hasStrongEvidence = false
+function extractChordEntries(content: string): ExtractedChordEntry[] {
+  const extracted: ExtractedChordEntry[] = []
 
-  for (const rawLine of lines) {
-    let cleanedLine = rawLine.trim()
-    if (!cleanedLine) continue
-
-    // Strip repeated leading section labels (e.g. "[Coro] Intro: Am G C F").
-    while (SECTION_PREFIX_REGEX.test(cleanedLine)) {
-      cleanedLine = cleanedLine.replace(SECTION_PREFIX_REGEX, '').trim()
-    }
-    if (!cleanedLine) continue
-
-    const rawTokens = cleanedLine
-      .split(/\s+/)
-      .filter((token) => token.length > 0 && !SEPARATOR_TOKEN_REGEX.test(token))
-      .flatMap(expandToken)
-
-    if (rawTokens.length === 0) continue
-
-    const lineChords: Array<{
-      chord: ParsedChord
-      raw: string
-    }> = []
-
-    for (const token of rawTokens) {
-      const parsed = parseChordToken(token)
-      if (parsed) lineChords.push({ chord: parsed, raw: token })
-    }
-
-    // Require chord-dominant lines (>= 50%) so Spanish/English lyric lines
-    // like "A veces miro al cielo" or "E imagino el mar" are ignored.
-    if (lineChords.length / rawTokens.length < 0.5) continue
-
-    const isSingleBareLetter =
-      rawTokens.length === 1 &&
-      lineChords.length === 1 &&
-      lineChords[0].raw.length === 1
-
-    if (!isSingleBareLetter) {
-      hasStrongEvidence = true
-    }
-
-    for (const item of lineChords) {
-      extracted.push({
-        chord: item.chord,
-        isWeakSingleLetter: isSingleBareLetter,
-      })
+  for (const match of content.matchAll(BRACKETED_CHORD_REGEX)) {
+    const raw = match[1]
+    const chord = parseChordToken(raw)
+    if (chord) {
+      extracted.push({ chord, raw })
     }
   }
 
   return extracted
-    .filter((entry) => !entry.isWeakSingleLetter || hasStrongEvidence)
-    .map((entry) => entry.chord)
+}
+
+/**
+ * Pure bracketed chord-token extractor (`[Am]`, `[G]`, etc.) shared by
+ * `detectMusicalKey` and `extractUsedChords` (Spec 003 FR-9, FR-21, D27, D31).
+ */
+export function extractChordTokens(content: string): string[] {
+  return extractChordEntries(content).map((entry) => entry.raw)
+}
+
+function extractChords(content: string): ParsedChord[] {
+  return extractChordEntries(content).map((entry) => entry.chord)
 }
 
 function scoreMajorKey(

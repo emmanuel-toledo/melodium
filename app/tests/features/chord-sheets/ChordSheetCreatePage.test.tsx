@@ -23,7 +23,25 @@ vi.mock('sonner', () => ({
 }))
 
 import { ChordSheetCreatePage } from '@/features/chord-sheets/pages/ChordSheetCreatePage'
+import { useChordSheetEditorStore } from '@/features/chord-sheets/stores/chordSheetEditor.store'
 import { useSessionStore } from '@/shared/stores/session.store'
+
+function mockDesktopXlViewport() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches:
+          query === '(min-width: 1024px)' || query === '(min-width: 1280px)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+}
 
 function renderCreatePage() {
   const client = new QueryClient({
@@ -50,6 +68,9 @@ function renderCreatePage() {
 describe('ChordSheetCreatePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    useChordSheetEditorStore.getState().resetPanelPreferences()
+    mockDesktopXlViewport()
     useSessionStore.setState({
       isAuthenticated: true,
       loading: false,

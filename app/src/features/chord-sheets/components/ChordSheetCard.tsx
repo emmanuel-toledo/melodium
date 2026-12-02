@@ -86,20 +86,19 @@ export function ChordSheetCard({
         </p>
       </CardContent>
 
-      <CardFooter className="grid items-center justify-center grid-cols-2 gap-2 border-t border-border/60 pt-4">
+      <CardFooter className="gap-2 items-center justify-end border-t border-border/60 pt-4">
         <Button
           variant="outline"
           size="sm"
           asChild
-          className="scroll-mt-20 w-full gap-x-2 text-xs"
+          className="scroll-mt-20 inline-flex h-12 w-12 items-center justify-center rounded-full p-0!"
         >
           <Link
             to={CHORD_SHEETS_ROUTES.edit(sheet.id)}
             state={navState}
             aria-label={`${CHORD_SHEET_COPY.editAction} ${sheet.name}`}
           >
-            <Pencil data-icon="inline-center text-xs" />
-            {CHORD_SHEET_COPY.editAction}
+            <Pencil data-icon="text-xs" />
           </Link>
         </Button>
 
@@ -109,10 +108,9 @@ export function ChordSheetCard({
           size="sm"
           onClick={() => onDeleteRequest(sheet)}
           aria-label={`${CHORD_SHEET_COPY.deleteAction} ${sheet.name}`}
-          className="scroll-mt-20 w-full gap-x-2 text-xs"
+          className="scroll-mt-20 inline-flex h-12 w-12 items-center justify-center rounded-full p-0!"
         >
-          <Trash2 data-icon="inline-center text-xs" />
-          {CHORD_SHEET_COPY.deleteAction}
+          <Trash2 data-icon="text-xs" />
         </Button>
       </CardFooter>
     </Card>

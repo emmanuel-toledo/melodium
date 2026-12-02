@@ -1,8 +1,15 @@
 import { Suspense, useCallback } from "react";
 import { Music2 } from "lucide-react";
-import { Link, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import {
+  Link,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useMatches,
+} from "react-router-dom";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 import { ThemeToggle } from "@/shared/components/ui/ThemeToggle";
+import { cn } from "@/shared/utils/cn";
 
 function RouteFallback() {
   return (
@@ -28,12 +35,26 @@ function alwaysScrollToTopKey(): string {
   return `scroll-top-${scrollKeyCounter}`;
 }
 
+function hasStudioLayout(matches: ReturnType<typeof useMatches>): boolean {
+  return matches.some(
+    (match) =>
+      typeof match.handle === "object" &&
+      match.handle !== null &&
+      "layoutMode" in match.handle &&
+      (match.handle as { layoutMode?: unknown }).layoutMode === "studio",
+  );
+}
+
 /**
  * Root layout: top-level landmarks (skip link, header, main, footer),
  * theme toggle and route-level `<Suspense>`.
+ * Routes declaring `handle: { layoutMode: 'studio' }` opt into a full-viewport,
+ * edge-to-edge desktop workspace (`w-full` header, `lg:h-dvh` shell, no global footer).
  */
 export function RootLayout() {
   const location = useLocation();
+  const matches = useMatches();
+  const isStudio = hasStudioLayout(matches);
 
   // On every pathname change, `<main key={location.pathname}>` remounts:
   // scroll immediately to the top and focus `<main>` with `preventScroll: true`
@@ -45,7 +66,13 @@ export function RootLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div
+      data-layout-mode={isStudio ? "studio" : "default"}
+      className={cn(
+        "flex flex-col",
+        isStudio ? "min-h-dvh lg:h-dvh lg:overflow-hidden" : "min-h-svh",
+      )}
+    >
       <ScrollRestoration getKey={alwaysScrollToTopKey} />
       <a
         href="#main-content"
@@ -54,8 +81,16 @@ export function RootLayout() {
         Saltar al contenido principal
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
+      <header
+        data-slot="app-header"
+        className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background/75 backdrop-blur-md"
+      >
+        <div
+          className={cn(
+            "mx-auto flex h-14 w-full items-center justify-between px-4",
+            isStudio ? "sm:px-5" : "max-w-5xl",
+          )}
+        >
           <Link
             to="/"
             className="flex items-center gap-2 font-heading text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -72,16 +107,21 @@ export function RootLayout() {
         key={location.pathname}
         ref={handleMainMount}
         tabIndex={-1}
-        className="flex-1 outline-none"
+        className={cn(
+          "flex-1 outline-none",
+          isStudio && "flex min-h-0 flex-col",
+        )}
       >
         <Suspense fallback={<RouteFallback />}>
           <Outlet />
         </Suspense>
       </main>
 
-      <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
-        Melodium — Composiciones musicales en un solo lugar
-      </footer>
+      {!isStudio && (
+        <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
+          Melodium — Composiciones musicales en un solo lugar
+        </footer>
+      )}
     </div>
   );
 }

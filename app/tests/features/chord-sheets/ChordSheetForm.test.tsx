@@ -1,13 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { Toaster } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ChordSheetForm,
   type ChordSheetFormSubmitHelpers,
 } from '@/features/chord-sheets/components/ChordSheetForm'
 import type { CreateChordSheetInput } from '@/features/chord-sheets/interfaces/chordSheet.interface'
+import { useChordSheetEditorStore } from '@/features/chord-sheets/stores/chordSheetEditor.store'
 import type { ChordSheetFormValues } from '@/features/chord-sheets/types/chordSheet.form.type'
 import { CHORD_SHEET_COPY } from '@/features/chord-sheets/utils/chordSheetConstants'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -17,6 +25,30 @@ type OnSubmitHandler = (
   values: ChordSheetFormValues,
   helpers: ChordSheetFormSubmitHelpers,
 ) => void | Promise<void>
+
+function mockViewport(size: 'xl' | 'lg' | 'mobile') {
+  const isDesktop = size === 'xl' || size === 'lg'
+  const isWide = size === 'xl'
+
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches:
+          query === '(min-width: 1280px)'
+            ? isWide
+            : query === '(min-width: 1024px)'
+              ? isDesktop
+              : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+}
 
 function renderForm({
   mode = 'create',
@@ -47,11 +79,22 @@ function renderForm({
     ],
     { initialEntries: ['/form'] },
   )
-  return { ...render(<RouterProvider router={router} />), onSubmit }
+  return {
+    ...render(
+      <>
+        <Toaster />
+        <RouterProvider router={router} />
+      </>,
+    ),
+    onSubmit,
+  }
 }
 
-describe('ChordSheetForm', () => {
+describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
   beforeEach(() => {
+    localStorage.clear()
+    useChordSheetEditorStore.getState().resetPanelPreferences()
+    mockViewport('xl')
     useSessionStore.setState({
       isAuthenticated: true,
       loading: false,
@@ -96,29 +139,67 @@ describe('ChordSheetForm', () => {
     expect(screen.getByLabelText(/Tempo/)).toHaveFocus()
   })
 
-  it('FR-9 inline key detection: applies detected key, supports ignoring without dirtying, and auto-resets when detected key changes', async () => {
+  it('FR-9 & AC-19 inline key detection: applies detected key, ignores without dirtying, auto-resets on key shift, and relocates to center canvas when right panel is collapsed', async () => {
     const user = userEvent.setup()
     const { onSubmit } = renderForm()
 
     const contentInput = screen.getByLabelText(/Contenido/)
     fireEvent.change(contentInput, {
-      target: { value: 'Am   G   C   F\nLetra en la menor' },
+      target: { value: '[Am]   [G]   [C]   [F]\nLetra en la menor' },
     })
 
-    expect(await screen.findByText('Tonalidad detectada: Am')).toBeInTheDocument()
+    // While right panel is open, banner lives inside metadata aside
+    const metadataAside = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+    })
+    expect(
+      await within(metadataAside).findByText('Tonalidad detectada: Am'),
+    ).toBeInTheDocument()
+
+    // Collapse right panel → banner relocates seamlessly to center content canvas (single instance!)
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorHideMetadataLabel,
+      }),
+    )
+    expect(
+      screen.queryByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    const centerCanvas = document.querySelector(
+      '[data-slot="editor-content-canvas"]',
+    ) as HTMLElement
+    expect(
+      within(centerCanvas).getByText('Tonalidad detectada: Am'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Tonalidad detectada: Am')).toHaveLength(1)
 
     // Ignore Am → banner hides, then shift chords to G → new banner surfaces automatically
     await user.click(screen.getByRole('button', { name: 'Ignorar' }))
-    expect(screen.queryByText('Tonalidad detectada: Am')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Tonalidad detectada: Am'),
+    ).not.toBeInTheDocument()
 
     fireEvent.change(contentInput, {
-      target: { value: 'G   D   Em   C\nLetra en sol mayor' },
+      target: { value: '[G]   [D]   [Em]   [C]\nLetra en sol mayor' },
     })
-    expect(await screen.findByText('Tonalidad detectada: G')).toBeInTheDocument()
+    expect(
+      await within(centerCanvas).findByText('Tonalidad detectada: G'),
+    ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Aplicar G' }))
-    expect(screen.queryByText('Tonalidad detectada: G')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Tonalidad detectada: G'),
+    ).not.toBeInTheDocument()
 
+    // Re-open right panel via toggle, fill Nombre, and submit
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorShowMetadataLabel,
+      }),
+    )
     await user.type(screen.getByLabelText(/Nombre/), 'Sol Mayor')
     await user.click(
       screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
@@ -137,19 +218,21 @@ describe('ChordSheetForm', () => {
 
     await user.type(screen.getByLabelText(/Nombre/), 'Mi Canción')
     fireEvent.change(screen.getByLabelText(/Contenido/), {
-      target: { value: '   Am   Dm   E7   Am\nCon espacios al inicio' },
+      target: { value: '   [Am]   [Dm]   [E7]   [Am]\nCon espacios al inicio' },
     })
 
     // First submit opens KeyDetectionDialog
     await user.click(
       screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
     )
-    expect(
-      await screen.findByRole('alertdialog'),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
 
     // Cancel returns without submitting
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Cancelar',
+      }),
+    )
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
 
@@ -165,7 +248,7 @@ describe('ChordSheetForm', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       name: 'Mi Canción',
       key: null,
-      content: '   Am   Dm   E7   Am\nCon espacios al inicio',
+      content: '   [Am]   [Dm]   [E7]   [Am]\nCon espacios al inicio',
     })
 
     // Re-submit and accept ("Usar Am y guardar")
@@ -190,12 +273,14 @@ describe('ChordSheetForm', () => {
         key: 'none',
         tempo: '',
         capo: '2',
-        content: 'G   D   Em   C\nCapo 2 en formas de G',
+        content: '[G]   [D]   [Em]   [C]\nCapo 2 en formas de G',
       },
     })
 
     // Capo-independent inline suggestion shows G (not A)
-    expect(await screen.findByText('Tonalidad detectada: G')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Tonalidad detectada: G'),
+    ).toBeInTheDocument()
 
     const submitButton = screen.getByRole('button', {
       name: CHORD_SHEET_COPY.editSubmit,
@@ -240,5 +325,298 @@ describe('ChordSheetForm', () => {
     renderForm({ isSubmitting: true })
     expect(screen.getByRole('button', { name: /Guardando…/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Insertar acorde C' }),
+    ).toBeDisabled()
+  })
+
+  it('FR-18..FR-21 desktop left tabbed panel: inserts bracketed chords without Edit selectionStart=0 trap, keeps voicing cycler non-dirtying, supports selection replacement, and enforces 50k limit toast', async () => {
+    const user = userEvent.setup()
+    renderForm({
+      mode: 'edit',
+      defaultValues: {
+        name: 'Canción con acordes',
+        instrument: 'guitar',
+        key: 'G',
+        tempo: '120',
+        capo: '2',
+        content: '[G]   [D]',
+      },
+    })
+
+    const submitButton = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.editSubmit,
+    })
+    expect(submitButton).toBeDisabled()
+
+    const sidebar = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+
+    // Edit with existing chords starts on "En esta hoja" tab
+    const usedPanel = sidebar.querySelector(
+      '[data-slot="used-chords-panel"]',
+    ) as HTMLElement
+    expect(
+      within(usedPanel).getByRole('heading', { name: 'G' }),
+    ).toBeInTheDocument()
+    expect(within(usedPanel).getByText('Suena como A')).toBeInTheDocument()
+
+    // Cycling voicings does NOT mark form dirty
+    await user.click(
+      within(usedPanel).getByRole('button', { name: 'Siguiente posición de G' }),
+    )
+    expect(submitButton).toBeDisabled()
+
+    // Switch to "Biblioteca" tab and click Insertar before touching textarea → APPENDS "[C] "
+    await user.click(
+      within(sidebar).getByRole('tab', {
+        name: CHORD_SHEET_COPY.chordLibraryTabLabel,
+      }),
+    )
+    const libraryPanel = sidebar.querySelector(
+      '[data-slot="chord-library-panel"]',
+    ) as HTMLElement
+    await user.click(
+      within(libraryPanel).getByRole('button', { name: 'Insertar acorde C' }),
+    )
+
+    const contentInput = screen.getByLabelText(
+      /Contenido/,
+    ) as HTMLTextAreaElement
+    expect(contentInput.value).toBe('[G]   [D] [C] ')
+    expect(submitButton).toBeEnabled()
+
+    // Switch back to "En esta hoja" → C appears live
+    await user.click(within(sidebar).getByRole('tab', { name: /En esta hoja/ }))
+    expect(
+      await within(sidebar).findByRole('heading', { name: 'C' }),
+    ).toBeInTheDocument()
+
+    // Selecting "[D]" inside Contenido and clicking Insertar replaces that range with "[Cm]"
+    await user.click(
+      within(sidebar).getByRole('tab', {
+        name: CHORD_SHEET_COPY.chordLibraryTabLabel,
+      }),
+    )
+    contentInput.focus()
+    contentInput.setSelectionRange(6, 9)
+    fireEvent.select(contentInput)
+    await user.click(
+      within(sidebar).getByRole('button', { name: 'Insertar acorde Cm' }),
+    )
+    expect(contentInput.value).toBe('[G]   [Cm] [C] ')
+
+    // 50,000-char overflow guard shows Spanish toast without truncating
+    const maxedContent = 'A'.repeat(49_999)
+    fireEvent.change(contentInput, { target: { value: maxedContent } })
+    await user.click(
+      within(sidebar).getByRole('button', { name: 'Insertar acorde C' }),
+    )
+    expect(contentInput.value).toBe(maxedContent)
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastContentLimitReached),
+    ).toBeInTheDocument()
+  })
+
+  it('AC-14/AC-19/EC-40 desktop collapse: groups Acordes beside Información, animates collapse with inert/aria-hidden, persists preferences, preserves metadata values across collapse, auto-expands & focuses invalid metadata field on submit, and adapts on lg', async () => {
+    const user = userEvent.setup()
+    const { container, unmount } = renderForm()
+
+    // Acordes toggle is paired immediately beside Información inside the panel-controls group
+    const togglesGroup = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.editorPanelsGroupAriaLabel,
+    })
+    const toggleButtons = within(togglesGroup).getAllByRole('button')
+    expect(toggleButtons).toHaveLength(2)
+    expect(toggleButtons[0]).toHaveAttribute('data-slot', 'toggle-chords-panel')
+    expect(toggleButtons[1]).toHaveAttribute(
+      'data-slot',
+      'toggle-metadata-panel',
+    )
+
+    // Both panels start open on xl+
+    expect(
+      document.querySelector('[data-slot="editor-left-pane"]'),
+    ).toHaveAttribute('data-state', 'open')
+    expect(
+      document.querySelector('[data-slot="editor-right-pane"]'),
+    ).toHaveAttribute('data-state', 'open')
+    expect(
+      screen.getByRole('complementary', {
+        name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).toBeInTheDocument()
+
+    // Enter Tempo and collapse both panels
+    await user.type(screen.getByLabelText(/Tempo/), '112')
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorHideChordsLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorHideMetadataLabel,
+      }),
+    )
+
+    expect(
+      document.querySelector('[data-slot="editor-left-pane"]'),
+    ).toHaveAttribute('data-state', 'closed')
+    expect(
+      document.querySelector('[data-slot="editor-right-pane"]'),
+    ).toHaveAttribute('data-state', 'closed')
+    expect(
+      document.querySelector('[data-slot="chord-sheet-metadata-aside"]'),
+    ).toHaveAttribute('inert')
+    expect(
+      screen.queryByRole('complementary', {
+        name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    // Collapsed metadata HUD reflects entered Tempo (112 BPM) and passes jest-axe
+    const hud = document.querySelector(
+      '[data-slot="editor-metadata-hud"]',
+    ) as HTMLElement
+    expect(within(hud).getByText('112 BPM')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Submitting with blank Nombre while right panel is collapsed auto-expands right panel & focuses Nombre!
+    await user.type(screen.getByLabelText(/Contenido/), 'Solo letra')
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+
+    expect(
+      document.querySelector('[data-slot="editor-right-pane"]'),
+    ).toHaveAttribute('data-state', 'open')
+    expect(
+      screen.getByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).toBeInTheDocument()
+    const reopenedName = await screen.findByLabelText(/Nombre/)
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.validation.nameRequired),
+    ).toBeInTheDocument()
+    // Entered Tempo survived the collapse/expand cycle cleanly via Controller
+    expect(screen.getByLabelText(/Tempo/)).toHaveValue('112')
+    await waitFor(() => expect(reopenedName).toHaveFocus())
+    unmount()
+
+    // Verify lg (1024-1279px) initial adaptation before any manual toggle
+    useChordSheetEditorStore.getState().resetPanelPreferences()
+    mockViewport('lg')
+
+    const createLg = renderForm({ mode: 'create' })
+    expect(
+      screen.queryByRole('complementary', {
+        name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).toBeInTheDocument()
+    createLg.unmount()
+
+    const editLg = renderForm({
+      mode: 'edit',
+      defaultValues: {
+        name: 'Edit en lg',
+        instrument: 'guitar',
+        key: 'C',
+        tempo: '100',
+        capo: '0',
+        content: '[C] [G]',
+      },
+    })
+    expect(
+      screen.getByRole('complementary', {
+        name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('complementary', {
+        name: CHORD_SHEET_COPY.metadataPanelAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+    editLg.unmount()
+  })
+
+  it('AC-14/AC-19/EC-38 mobile < lg dual-Sheet flow: left chords multi-insert + caret restore, validation auto-opens right metadata Sheet & focuses Nombre, preserves values across close, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    mockViewport('mobile')
+    const { container, onSubmit } = renderForm()
+
+    // Neither desktop aside is mounted on mobile
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Open left chords Sheet (side="left"), insert C7 while staying open, press Escape → focus returns to Contenido
+    await user.click(
+      document.querySelector(
+        '[data-slot="toggle-chords-panel"]',
+      ) as HTMLElement,
+    )
+    const chordsDialog = await screen.findByRole('dialog')
+    expect(chordsDialog).toHaveAttribute('data-side', 'left')
+
+    await user.click(
+      within(chordsDialog).getByRole('button', { name: 'Insertar acorde C7' }),
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByText('Acorde C7 insertado.')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    const contentInput = screen.getByLabelText(
+      /Contenido/,
+    ) as HTMLTextAreaElement
+    expect(contentInput).toHaveFocus()
+    expect(contentInput.value).toBe('[C7] ')
+
+    // Attempt submit with blank Nombre on mobile → right Metadata Sheet (side="right") opens automatically & focuses Nombre!
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    const metadataDialog = await screen.findByRole('dialog')
+    expect(metadataDialog).toHaveAttribute('data-side', 'right')
+    const mobileNameInput = within(metadataDialog).getByLabelText(/Nombre/)
+    await waitFor(() => expect(mobileNameInput).toHaveFocus())
+    expect(
+      within(metadataDialog).getByText(CHORD_SHEET_COPY.validation.nameRequired),
+    ).toBeInTheDocument()
+
+    // Fill Nombre inside right Sheet, close Sheet, then submit → updated Nombre is persisted!
+    await user.type(mobileNameInput, 'Creada en móvil')
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Creada en móvil',
+      content: '[C7] ',
+    })
   })
 })
