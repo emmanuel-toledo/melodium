@@ -1,15 +1,30 @@
-import { Suspense, useCallback } from "react";
-import { Music2 } from "lucide-react";
+import { Suspense, useCallback, useState } from 'react'
+import { Music2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import {
   Link,
   Outlet,
   ScrollRestoration,
   useLocation,
   useMatches,
-} from "react-router-dom";
-import { Spinner } from "@/shared/components/shadcn/ui/spinner";
-import { ThemeToggle } from "@/shared/components/ui/ThemeToggle";
-import { cn } from "@/shared/utils/cn";
+} from 'react-router-dom'
+import {
+  PORTAL_SHELL_COPY,
+  PORTAL_SIDEBAR_ID,
+} from '@/app/constants/navigation'
+import { PortalSidebar } from '@/app/layouts/PortalSidebar'
+import { Spinner } from '@/shared/components/shadcn/ui/spinner'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/shared/components/shadcn/ui/tooltip'
+import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { useSessionStore } from '@/shared/stores/session.store'
+import { useSidebarStore } from '@/shared/stores/sidebar.store'
+import { cn } from '@/shared/utils/cn'
+
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
 
 function RouteFallback() {
   return (
@@ -17,13 +32,16 @@ function RouteFallback() {
       role="status"
       className="flex min-h-[50vh] items-center justify-center"
     >
-      <Spinner aria-label="Cargando página…" className="size-8 text-primary" />
-      <span className="sr-only">Cargando página…</span>
+      <Spinner
+        aria-label={PORTAL_SHELL_COPY.routeLoading}
+        className="size-8 text-primary"
+      />
+      <span className="sr-only">{PORTAL_SHELL_COPY.routeLoading}</span>
     </div>
-  );
+  )
 }
 
-let scrollKeyCounter = 0;
+let scrollKeyCounter = 0
 
 /**
  * Forces React Router's `<ScrollRestoration />` to miss any saved Y offset on
@@ -31,48 +49,174 @@ let scrollKeyCounter = 0;
  * while still letting React Router manage `history.scrollRestoration = 'manual'`.
  */
 function alwaysScrollToTopKey(): string {
-  scrollKeyCounter += 1;
-  return `scroll-top-${scrollKeyCounter}`;
+  scrollKeyCounter += 1
+  return `scroll-top-${scrollKeyCounter}`
 }
 
 function hasStudioLayout(matches: ReturnType<typeof useMatches>): boolean {
   return matches.some(
     (match) =>
-      typeof match.handle === "object" &&
+      typeof match.handle === 'object' &&
       match.handle !== null &&
-      "layoutMode" in match.handle &&
-      (match.handle as { layoutMode?: unknown }).layoutMode === "studio",
-  );
+      'layoutMode' in match.handle &&
+      (match.handle as { layoutMode?: unknown }).layoutMode === 'studio',
+  )
+}
+
+function hasHiddenSidebar(matches: ReturnType<typeof useMatches>): boolean {
+  return matches.some(
+    (match) =>
+      typeof match.handle === 'object' &&
+      match.handle !== null &&
+      'hideSidebar' in match.handle &&
+      (match.handle as { hideSidebar?: unknown }).hideSidebar === true,
+  )
 }
 
 /**
- * Root layout: top-level landmarks (skip link, header, main, footer),
- * theme toggle and route-level `<Suspense>`.
- * Uses a consistent full-viewport, edge-to-edge top header (`w-full h-14 px-4 sm:px-5`)
- * across every route so brand and theme controls never shift on navigation.
- * Routes declaring `handle: { layoutMode: 'studio' }` opt into a desktop
- * viewport-locked shell (`lg:h-dvh lg:overflow-hidden`, flex `<main>`, no global footer).
+ * Root layout owning top-level landmarks (skip link, sidebar, header, main,
+ * footer), theme toggle, and route-level `<Suspense>` (Spec 004 FR-1..FR-6).
+ *
+ * - Public/auth routes (`!isAuthenticated` or `handle: { hideSidebar: true }`):
+ *   minimal full-width header (Melodium brand + ThemeToggle), `<main>`, footer.
+ * - Authenticated portal routes: full-height left `PortalSidebar` (animated
+ *   desktop mini-rail + `< lg` Sheet drawer) alongside a compact `h-14` top bar
+ *   (toggle + ThemeToggle), `<main>`, and conditional footer.
+ * - Studio routes (`handle: { layoutMode: 'studio' }`): lock desktop viewport
+ *   height (`lg:h-dvh lg:overflow-hidden`), omit global footer, and auto-collapse
+ *   the desktop sidebar per `location.key` without `useEffect`.
  */
 export function RootLayout() {
-  const location = useLocation();
-  const matches = useMatches();
-  const isStudio = hasStudioLayout(matches);
+  const location = useLocation()
+  const matches = useMatches()
+  const isStudio = hasStudioLayout(matches)
+  const hideSidebar = hasHiddenSidebar(matches)
+
+  const isAuthenticated = useSessionStore((state) => state.isAuthenticated)
+  const profile = useSessionStore((state) => state.profile)
+  const signingOut = useSessionStore((state) => state.signingOut)
+  const requestLogout = useSessionStore((state) => state.requestLogout)
+
+  const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY)
+  const persistedDesktopExpanded = useSidebarStore(
+    (state) => state.desktopExpanded,
+  )
+  const toggleDesktop = useSidebarStore((state) => state.toggleDesktop)
+
+  // Zero-`useEffect` studio auto-collapse & mobile drawer auto-close keyed by `location.key`.
+  const [studioOverride, setStudioOverride] = useState<{
+    locationKey: string
+    expanded: boolean
+  } | null>(null)
+  const [mobileOpenLocationKey, setMobileOpenLocationKey] = useState<
+    string | null
+  >(null)
+
+  const showPortalSidebar = isAuthenticated && !hideSidebar
+  const isDesktopExpanded = isStudio
+    ? studioOverride?.locationKey === location.key
+      ? studioOverride.expanded
+      : false
+    : persistedDesktopExpanded
+  const isMobileDrawerOpen =
+    showPortalSidebar && !isDesktop && mobileOpenLocationKey === location.key
+
+  const handleToggleDesktopSidebar = () => {
+    if (isStudio) {
+      setStudioOverride({
+        locationKey: location.key,
+        expanded: !isDesktopExpanded,
+      })
+      return
+    }
+    toggleDesktop()
+  }
+
+  const handleMobileDrawerOpenChange = (open: boolean) => {
+    setMobileOpenLocationKey(open ? location.key : null)
+  }
 
   // On every pathname change, `<main key={location.pathname}>` remounts:
   // scroll immediately to the top and focus `<main>` with `preventScroll: true`
   // so focusing below the sticky header never offsets scroll (no `useEffect`).
   const handleMainMount = useCallback((element: HTMLElement | null) => {
-    if (!element) return;
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    element.focus({ preventScroll: true });
-  }, []);
+    if (!element) return
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    element.focus({ preventScroll: true })
+  }, [])
+
+  const desktopToggleLabel = isDesktopExpanded
+    ? PORTAL_SHELL_COPY.collapseSidebarLabel
+    : PORTAL_SHELL_COPY.expandSidebarLabel
+
+  if (!showPortalSidebar) {
+    return (
+      <div
+        data-layout-mode={isStudio ? 'studio' : 'default'}
+        data-shell="public"
+        className={cn(
+          'flex flex-col',
+          isStudio ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-svh',
+        )}
+      >
+        <ScrollRestoration getKey={alwaysScrollToTopKey} />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+        >
+          {PORTAL_SHELL_COPY.skipToMain}
+        </a>
+
+        <header
+          data-slot="app-header"
+          className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background/75 backdrop-blur-md"
+        >
+          <div
+            data-slot="app-header-inner"
+            className="flex h-14 w-full items-center justify-between px-4 sm:px-5"
+          >
+            <Link
+              to="/"
+              className="flex shrink-0 items-center gap-2 font-heading text-lg font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Music2 aria-hidden="true" className="size-5 text-primary" />
+              {PORTAL_SHELL_COPY.brandName}
+            </Link>
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main
+          id="main-content"
+          key={location.pathname}
+          ref={handleMainMount}
+          tabIndex={-1}
+          className={cn(
+            'flex-1 outline-none',
+            isStudio && 'flex min-h-0 flex-col',
+          )}
+        >
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
+
+        {!isStudio && (
+          <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
+            {PORTAL_SHELL_COPY.footerTagline}
+          </footer>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div
-      data-layout-mode={isStudio ? "studio" : "default"}
+      data-layout-mode={isStudio ? 'studio' : 'default'}
+      data-shell="portal"
       className={cn(
-        "flex flex-col",
-        isStudio ? "min-h-dvh lg:h-dvh lg:overflow-hidden" : "min-h-svh",
+        'flex w-full',
+        isStudio ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-svh',
       )}
     >
       <ScrollRestoration getKey={alwaysScrollToTopKey} />
@@ -80,48 +224,104 @@ export function RootLayout() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
       >
-        Saltar al contenido principal
+        {PORTAL_SHELL_COPY.skipToMain}
       </a>
 
-      <header
-        data-slot="app-header"
-        className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background/75 backdrop-blur-md"
-      >
-        <div
-          data-slot="app-header-inner"
-          className="flex h-14 w-full items-center justify-between px-4 sm:px-5"
-        >
-          <Link
-            to="/"
-            className="flex shrink-0 items-center gap-2 font-heading text-lg font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <Music2 aria-hidden="true" className="size-5 text-primary" />
-            Melodium
-          </Link>
-          <ThemeToggle />
-        </div>
-      </header>
+      <PortalSidebar
+        isDesktop={isDesktop}
+        isExpanded={isDesktopExpanded}
+        isMobileOpen={isMobileDrawerOpen}
+        profile={profile}
+        signingOut={signingOut}
+        onMobileOpenChange={handleMobileDrawerOpenChange}
+        onLogout={requestLogout}
+      />
 
-      <main
-        id="main-content"
-        key={location.pathname}
-        ref={handleMainMount}
-        tabIndex={-1}
+      <div
+        data-slot="portal-content-shell"
         className={cn(
-          "flex-1 outline-none",
-          isStudio && "flex min-h-0 flex-col",
+          'flex min-w-0 flex-1 flex-col',
+          isStudio && 'min-h-0 lg:overflow-hidden',
         )}
       >
-        <Suspense fallback={<RouteFallback />}>
-          <Outlet />
-        </Suspense>
-      </main>
+        <header
+          data-slot="app-header"
+          className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background/75 backdrop-blur-md"
+        >
+          <div
+            data-slot="app-header-inner"
+            className="flex h-14 w-full items-center justify-between gap-3 px-4 sm:px-5"
+          >
+            {isDesktop ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-slot="sidebar-desktop-toggle"
+                    aria-label={desktopToggleLabel}
+                    aria-expanded={isDesktopExpanded}
+                    aria-controls={PORTAL_SIDEBAR_ID}
+                    onClick={handleToggleDesktopSidebar}
+                    className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-foreground transition-[background-color,color,transform] duration-150 ease-out select-none hover:bg-accent hover:text-accent-foreground active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100"
+                  >
+                    {isDesktopExpanded ? (
+                      <PanelLeftClose aria-hidden="true" className="size-4" />
+                    ) : (
+                      <PanelLeftOpen aria-hidden="true" className="size-4" />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={8}>
+                  {desktopToggleLabel}
+                </TooltipContent>
+              </Tooltip>
+            ) : (
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  data-slot="sidebar-mobile-trigger"
+                  aria-label={PORTAL_SHELL_COPY.openMobileMenuLabel}
+                  aria-expanded={isMobileDrawerOpen}
+                  onClick={() => handleMobileDrawerOpenChange(true)}
+                  className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-foreground transition-[background-color,color,transform] duration-150 ease-out select-none hover:bg-accent hover:text-accent-foreground active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:active:scale-100"
+                >
+                  <PanelLeftOpen aria-hidden="true" className="size-4" />
+                </button>
+                <Link
+                  to="/"
+                  className="flex shrink-0 items-center gap-2 font-heading text-lg font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Music2 aria-hidden="true" className="size-5 text-primary" />
+                  {PORTAL_SHELL_COPY.brandName}
+                </Link>
+              </div>
+            )}
 
-      {!isStudio && (
-        <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
-          Melodium — Composiciones musicales en un solo lugar
-        </footer>
-      )}
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main
+          id="main-content"
+          key={location.pathname}
+          ref={handleMainMount}
+          tabIndex={-1}
+          className={cn(
+            'flex-1 outline-none',
+            isStudio && 'flex min-h-0 flex-col',
+          )}
+        >
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
+
+        {!isStudio && (
+          <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
+            {PORTAL_SHELL_COPY.footerTagline}
+          </footer>
+        )}
+      </div>
     </div>
-  );
+  )
 }

@@ -24,3 +24,4 @@ specs/
 - `001-login-mvp` — Done.
 - `002-home-mvp` — Done.
 - `003-chord-sheets-mvp` — Draft.
+- `004-portal-sidebar` — Draft.

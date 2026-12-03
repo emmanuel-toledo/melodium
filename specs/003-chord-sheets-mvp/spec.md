@@ -85,6 +85,10 @@ sheet contains no bracketed chords.
   full-viewport edge-to-edge sticky translucent header `w-full h-14 px-4 sm:px-5`,
   `ThemeToggle`, skip link, `<main>` with zero-`useEffect` scroll-to-top on
   every route change, and global dual-theme ambient gradient in `index.css`;
+  *amended by Spec `004-portal-sidebar`: authenticated routes render inside the
+  portal shell with the full-height left `PortalSidebar` alongside the compact
+  `h-14` top bar, auto-collapsing the desktop sidebar to mini-rail upon entering
+  `layoutMode: 'studio'` routes*;
   List fits within `max-w-5xl` with global footer, Detail uses `max-w-6xl` when
   showing its sticky chords sidebar or `max-w-4xl` in clean single-column
   reading mode per `FR-23` with global footer, and Create/Edit declare route
@@ -174,7 +178,10 @@ sheet contains no bracketed chords.
     via React Query (`useChordSheets`).
   - Header displays a `"Volver al inicio"` link (`/`), `<h1>Hojas de acordes</h1>`,
     concise subtitle/count, and primary CTA link `"Nueva hoja de acordes"`
-    (`/chord-sheets/new`).
+    (`/chord-sheets/new`). *(Amended by Spec `004-portal-sidebar` `FR-9`: the
+    redundant `"Volver al inicio"` link on `ChordSheetsListPage` was removed now
+    that `"Inicio"` is persistently accessible in the portal sidebar; Detail,
+    Create, and Edit retain `"Volver a hojas de acordes"`.)*
   - Renders chord sheets in a responsive card grid (`1` col mobile, `2` cols
     `sm`, `3` cols `lg`). Each card shows:
     - Composition `name` as the single detail `<Link>` to `/chord-sheets/:id`
@@ -786,18 +793,24 @@ sheet contains no bracketed chords.
   preserving brand and `ThemeToggle` coordinates without horizontal shift across
   routes), global dual-theme ambient radial gradient, scroll-to-top route
   transitions, and consistent back-navigation links (`"Volver al inicio"`,
-  `"Volver a hojas de acordes"`). List content stays within `max-w-5xl` and
-  Detail within `max-w-4xl`/`max-w-6xl` with global footer; Create and Edit opt
-  into `handle: { layoutMode: 'studio' }` locking desktop height to `lg:h-dvh`
-  and omitting the global footer to maximize workspace ergonomics (`FR-18`).
+  `"Volver a hojas de acordes"`). *(Amended by Spec `004-portal-sidebar`:
+  authenticated routes render inside the portal shell with the full-height left
+  `PortalSidebar` + compact `h-14` top bar, auto-collapsing to mini-rail in
+  studio mode, and removing `"Volver al inicio"` on the list page.)* List content
+  stays within `max-w-5xl` and Detail within `max-w-4xl`/`max-w-6xl` with global
+  footer; Create and Edit opt into `handle: { layoutMode: 'studio' }` locking
+  desktop height to `lg:h-dvh` and omitting the global footer to maximize
+  workspace ergonomics (`FR-18`).
 - **Home Hero card (`/`) update:**
   - **Hojas de acordes** retains its filled brand violet gradient, white text,
     and decorative `"Am · G · C · F"` motif, updates its badge to
     `"Disponible"`, adds a subtle directional affordance (`ArrowRight` icon,
     `aria-hidden="true"`), and navigates to `/chord-sheets`.
 - **List view (`/chord-sheets`):**
-  - Top row: `"← Inicio"` back link, `<h1>Hojas de acordes</h1>` with active
-    count subtitle, and prominent primary `"Nueva hoja de acordes"` button.
+  - Top row: `<h1>Hojas de acordes</h1>` with concise subtitle and prominent
+    primary `"Nueva hoja de acordes"` button *(amended by Spec
+    `004-portal-sidebar`: `"← Inicio"` back link removed in favor of persistent
+    sidebar navigation)*.
   - Filter bar (card/surface strip): search input (`"Buscar por nombre…"`),
     `Tonalidad` select (`Todas las tonalidades`, `Sin tonalidad`, `Mayores`,
     `Menores`), `Ordenar por` select, and conditional `"Limpiar filtros"` button
@@ -911,9 +924,9 @@ sheet contains no bracketed chords.
 
 ### 6.3 Feature Graph
 ```text
-app/App (QueryClientProvider, RouterProvider, AppToaster)
+app/App (QueryClientProvider, TooltipProvider, RouterProvider, AppToaster)
   ├── app/bootstrap → features/auth (initAuthSession) + shared (theme.store)
-  └── routes (NuqsAdapter → RootLayout) → features (auth, home, chord-sheets)
+  └── routes (NuqsAdapter → RootLayout → PortalSidebar) → features (auth, home, chord-sheets)
 features → shared
 all layers → shared
 (zero cross-feature imports; zero new React effects)
@@ -929,7 +942,8 @@ all layers → shared
   redirects to `/login`; while authenticated, renders inside `RootLayout`
   (`max-w-5xl` with footer on List; `max-w-4xl`/`max-w-6xl` with footer on
   Detail; full-width, full-height studio mode `w-full` without global footer on
-  Create/Edit per `FR-18`).
+  Create/Edit per `FR-18`, coexisting with the auto-collapsed `PortalSidebar`
+  mini-rail per Spec `004-portal-sidebar`).
 - **AC-3:** `/chord-sheets` displays only chord sheets authored by the
   logged-in user (`authorId == uid`, `type == 'chord-sheet'`), with linked card
   titles (no redundant `"Ver"` button), 3-line non-empty previews, `"Editar"` /
@@ -1352,8 +1366,9 @@ all layers → shared
   concurrent deletion in another tab returning `404`), or delete → Spanish error
   toast appears; form preserves unsaved input and keeps the unsaved-changes
   guard active; failed delete leaves the sheet untouched.
-- **EC-19:** User modifies form fields and clicks `"Cancelar"`, eyebrow back
-  link, browser Back, or the Melodium header logo → unsaved-changes
+- **EC-19:** User modifies form fields and clicks `"Cancelar"`, back
+  link, browser Back, or the sidebar Melodium brand / navigation links *(amended
+  from header logo by Spec `004-portal-sidebar`)* → unsaved-changes
   `AlertDialog` intercepts navigation (`"Seguir editando"` keeps form state;
   `"Salir sin guardar"` navigates); successful submit bypasses the blocker
   synchronously via ref and navigates cleanly without a false warning.

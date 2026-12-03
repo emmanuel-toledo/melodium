@@ -41,7 +41,7 @@ describe('app router (composición)', () => {
     await router.navigate('/login')
   })
 
-  it('AC-1: / sin sesión redirige a /login', async () => {
+  it('AC-1: / sin sesión redirige a /login y omite el menú lateral del portal', async () => {
     await router.navigate('/')
     render(<App />)
 
@@ -49,6 +49,10 @@ describe('app router (composición)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Melodium' }),
     ).toBeInTheDocument()
+    expect(document.querySelector('[data-shell="public"]')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('complementary', { name: 'Menú lateral' }),
+    ).not.toBeInTheDocument()
   })
 
   it('Spec 003 AC-2: /chord-sheets sin sesión redirige a /login', async () => {
@@ -58,7 +62,7 @@ describe('app router (composición)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/login'))
   })
 
-  it('AC-5: / con sesión muestra el home sin volver a iniciar sesión', async () => {
+  it('AC-5: / con sesión muestra el home dentro del shell del portal sin volver a iniciar sesión', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
@@ -74,6 +78,7 @@ describe('app router (composición)', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeInTheDocument()
+    expect(document.querySelector('[data-shell="portal"]')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
   })
 

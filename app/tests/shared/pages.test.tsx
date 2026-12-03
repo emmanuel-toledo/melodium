@@ -1,19 +1,43 @@
 import { axe } from 'jest-axe'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { RouteErrorBoundary } from '@/shared/components/feedback/RouteErrorBoundary'
 import { NotFound } from '@/shared/pages/NotFound'
+import { useSessionStore } from '@/shared/stores/session.store'
 
 describe('NotFound', () => {
-  it('muestra el 404 en español con enlace al inicio', () => {
+  beforeEach(() => {
+    useSessionStore.setState({
+      isAuthenticated: false,
+      loading: false,
+      profile: null,
+      signingOut: false,
+      logoutRequestId: 0,
+    })
+  })
+
+  it('muestra el 404 en español con enlace a /login sin sesión y a / con sesión activa', () => {
     const router = createMemoryRouter([{ path: '*', element: <NotFound /> }])
-    render(<RouterProvider router={router} />)
+    const { rerender } = render(<RouterProvider router={router} />)
 
     expect(
       screen.getByRole('heading', { name: 'Página no encontrada' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Volver al inicio' }),
+    ).toHaveAttribute('href', '/login')
+
+    act(() => {
+      useSessionStore.setState({ isAuthenticated: true })
+    })
+    const authRouter = createMemoryRouter([
+      { path: '*', element: <NotFound /> },
+    ])
+    rerender(<RouterProvider router={authRouter} />)
+    expect(
+      screen.getByRole('link', { name: 'Volver al inicio' }),
+    ).toHaveAttribute('href', '/')
   })
 
   it('no tiene violaciones de accesibilidad', async () => {

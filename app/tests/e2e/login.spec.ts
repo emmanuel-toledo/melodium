@@ -60,7 +60,10 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
       page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
-    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Cerrar sesión' })
+      .click()
 
     await expect(page).toHaveURL(/\/login$/)
     await expect(

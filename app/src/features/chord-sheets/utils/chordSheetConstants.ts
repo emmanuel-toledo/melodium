@@ -90,7 +90,6 @@ export const CHORD_LIBRARY_BATCH_SIZE = 24 as const
 
 export const CHORD_SHEET_COPY = {
   // Navigation & Headings
-  backToHome: 'Volver al inicio',
   backToList: 'Volver a hojas de acordes',
   listTitle: 'Hojas de acordes',
   listSubtitle: 'Crea, consulta y organiza tus hojas de acordes de guitarra.',
