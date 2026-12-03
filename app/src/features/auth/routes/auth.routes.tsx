@@ -7,7 +7,7 @@ const LoginPage = lazy(() =>
   })),
 )
 
-/** Public routes of the auth feature (FR-1). */
+/** Public routes of the auth feature (Spec 001 FR-1; Spec 004 FR-1 omits portal sidebar). */
 export const authRoutes: RouteObject[] = [
-  { path: 'login', element: <LoginPage /> },
+  { path: 'login', element: <LoginPage />, handle: { hideSidebar: true } },
 ]

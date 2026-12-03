@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, ArrowLeft, Plus, RefreshCw } from 'lucide-react'
+import { AlertCircle, Plus, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -92,32 +92,26 @@ export function ChordSheetsListPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:py-10">
-      <div className="flex flex-col gap-4">
-        <Link
-          to={CHORD_SHEETS_ROUTES.home}
-          className="inline-flex w-fit scroll-mt-20 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          {CHORD_SHEET_COPY.backToHome}
-        </Link>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              {CHORD_SHEET_COPY.listTitle}
-            </h1>
-            <p className="text-sm text-muted-foreground sm:text-base">
-              {CHORD_SHEET_COPY.listSubtitle}
-            </p>
-          </div>
-
-          <Button asChild className="w-full scroll-mt-20 sm:w-auto gap-x-2" variant="default">
-            <Link to={CHORD_SHEETS_ROUTES.create}>
-              <Plus />
-              {CHORD_SHEET_COPY.newCta}
-            </Link>
-          </Button>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            {CHORD_SHEET_COPY.listTitle}
+          </h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
+            {CHORD_SHEET_COPY.listSubtitle}
+          </p>
         </div>
+
+        <Button
+          asChild
+          className="w-full scroll-mt-20 gap-x-2 sm:w-auto"
+          variant="default"
+        >
+          <Link to={CHORD_SHEETS_ROUTES.create}>
+            <Plus />
+            {CHORD_SHEET_COPY.newCta}
+          </Link>
+        </Button>
       </div>
 
       {isLoading ? (

@@ -76,10 +76,12 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
-    // AC-6: Account info
-    await expect(page.getByText('Emmanuel Toledo')).toBeVisible()
-    await expect(page.getByText('emmanuel.home@example.com')).toBeVisible()
-    await expect(page.getByText('Cuenta de Google')).toBeVisible()
+    const main = page.getByRole('main')
+
+    // AC-6: Account info inside HomeAccountCard
+    await expect(main.getByText('Emmanuel Toledo')).toBeVisible()
+    await expect(main.getByText('emmanuel.home@example.com')).toBeVisible()
+    await expect(main.getByText('Cuenta de Google')).toBeVisible()
 
     // AC-5: Upcoming cards show Spanish toasts without navigation or duplicate stacking
     await tabs.click()
@@ -118,10 +120,11 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
         name: /^(Buenos días|Buenas tardes|Buenas noches)$/,
       }),
     ).toBeVisible()
+    const main = page.getByRole('main')
     await expect(
-      page.getByText('minimal.musician', { exact: true }),
+      main.getByText('minimal.musician', { exact: true }),
     ).toBeVisible()
-    await expect(page.getByText('minimal.musician@example.com')).toBeVisible()
+    await expect(main.getByText('minimal.musician@example.com')).toBeVisible()
     await expect(page.locator('img')).toHaveCount(0)
   })
 
@@ -153,8 +156,11 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       'dark',
     )
 
-    // Sign out immediately: redirects to /login and dismisses active Home toast
-    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    // Sign out immediately from HomeAccountCard: redirects to /login and dismisses active Home toast
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Cerrar sesión' })
+      .click()
     await expect(page).toHaveURL(/\/login$/)
     await expect(toastMsg).not.toBeVisible()
   })

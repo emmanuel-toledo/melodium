@@ -33,8 +33,11 @@ user on `/`.
 - FR-1: Route `/` remains protected (`RequireAuth`) and renders inside the
   existing `RootLayout`, preserving the global sticky header (Melodium brand and
   `ThemeToggle` — amended in Spec 003 `v1.4.2` to use uniform full-viewport
-  `w-full h-14 px-4 sm:px-5` measurements across every route), `<main>`, footer,
-  and Home's `max-w-5xl` content container width.
+  `w-full h-14 px-4 sm:px-5` measurements across every route; *further amended
+  by Spec `004-portal-sidebar` `FR-1`/`FR-2`: authenticated portal routes render
+  the full-height left `PortalSidebar` owning the Melodium brand lockup
+  alongside a compact `h-14` top bar with sidebar toggle and `ThemeToggle`*),
+  `<main>`, footer, and Home's `max-w-5xl` content container width.
 - FR-2: The top header displays the current local date in Spanish short format
   using `Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })`
   with the browser's local timezone, explicitly removing any comma (`,`)
@@ -176,7 +179,9 @@ user on `/`.
 - **Container & layout alignment:** Renders inside `RootLayout`, keeping Home's
   content aligned to `max-w-5xl` with generous vertical breathing room below the
   uniform full-viewport sticky global header (`w-full h-14 px-4 sm:px-5`,
-  Spec 003 `v1.4.2`) and above the global footer.
+  Spec 003 `v1.4.2`; *amended by Spec `004-portal-sidebar`: inside the portal
+  shell's right content column beside the full-height left `PortalSidebar` and
+  below its compact `h-14` top bar*) and above the global footer.
 - **Top welcome header:**
   - Short Spanish date (e.g., `"Sábado 28 de noviembre"`) above the greeting in
     subtle editorial eyebrow typography.
@@ -364,7 +369,9 @@ session profile contract and signing-out signal are promoted to `shared`:
   `shared/components/shadcn/ui/` before writing custom primitives.
 - Keep pure formatting helpers (date, greeting, account fallback, initials)
   inside `features/home/utils/` for deterministic unit testing with injected
-  `Date`.
+  `Date`. *(Amended by Spec `004-portal-sidebar`: `AccountAvatar` and account
+  formatting helpers were promoted to `shared/` via the Promotion Gate so both
+  `app` (`PortalSidebar`) and `features/home` reuse them without duplication.)*
 
 ## 11. Edge Cases
 - EC-1: `displayName` is `null`, empty, or whitespace-only → greeting omits name

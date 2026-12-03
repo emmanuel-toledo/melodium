@@ -153,9 +153,12 @@ describe('ChordSheetsListPage', () => {
 
     const { container } = renderListPage('/chord-sheets?sort=name-asc&key=none')
 
-    // key=none filters to Acústica sin tono
+    // key=none filters to Acústica sin tono; redundant "Volver al inicio" link removed (Spec 004 FR-9)
     expect(await screen.findByText('Acústica sin tono')).toBeInTheDocument()
     expect(screen.queryByText('Canción de Otoño')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Volver al inicio' }),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Ver$/i })).not.toBeInTheDocument()
 
     // Clear filters resets key & q while keeping sort=name-asc
