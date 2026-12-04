@@ -8,6 +8,7 @@ import type { ChordSheetFilters } from '../interfaces/chordSheet.interface'
 import type {
   ChordSheetKeyFilter,
   ChordSheetSort,
+  ChordSheetSortColumn,
 } from '../types/chordSheet.type'
 import {
   ALL_KEYS_FILTER_VALUE,
@@ -15,6 +16,10 @@ import {
   MUSICAL_KEYS,
   NO_KEY_VALUE,
 } from '../utils/chordSheetConstants'
+import {
+  parseChordSheetSort,
+  toggleChordSheetColumnSort,
+} from '../utils/filterAndSortChordSheets'
 
 const VALID_KEY_FILTERS: readonly ChordSheetKeyFilter[] = [
   ALL_KEYS_FILTER_VALUE,
@@ -23,10 +28,18 @@ const VALID_KEY_FILTERS: readonly ChordSheetKeyFilter[] = [
 ]
 
 const VALID_SORT_VALUES: readonly ChordSheetSort[] = [
-  'created-desc',
-  'created-asc',
+  'updated-desc',
+  'updated-asc',
   'name-asc',
   'name-desc',
+  'instrument-asc',
+  'instrument-desc',
+  'key-asc',
+  'key-desc',
+  'tempo-asc',
+  'tempo-desc',
+  'capo-asc',
+  'capo-desc',
 ]
 
 const filterParsers = {
@@ -38,7 +51,7 @@ const filterParsers = {
 }
 
 /**
- * URL-backed filter & sort state (`?q=&key=&sort=`) via `nuqs` (FR-6, FR-7, D8).
+ * URL-backed filter & column sort state (`?q=&key=&sort=`) via `nuqs` (Spec 005 FR-7).
  * - Uses `history: 'replace'` and `clearOnDefault: true`.
  * - Debounces typing in `q` (200ms) while clearing updates immediately.
  * - `clearFilters` resets only `q` and `key`, preserving `sort`.
@@ -48,6 +61,10 @@ export function useChordSheetFilters() {
     history: 'replace',
     clearOnDefault: true,
   })
+
+  const { column: sortColumn, direction: sortDirection } = parseChordSheetSort(
+    filters.sort,
+  )
 
   const setQuery = (q: string) => {
     void setFilters(
@@ -62,6 +79,12 @@ export function useChordSheetFilters() {
 
   const setSort = (sort: ChordSheetSort) => {
     void setFilters({ sort })
+  }
+
+  const toggleColumnSort = (column: ChordSheetSortColumn) => {
+    void setFilters({
+      sort: toggleChordSheetColumnSort(filters.sort, column),
+    })
   }
 
   const clearFilters = () => {
@@ -80,11 +103,14 @@ export function useChordSheetFilters() {
 
   return {
     filters: filters as ChordSheetFilters,
+    sortColumn,
+    sortDirection,
     hasActiveFilters,
     currentSearch,
     setQuery,
     setKey,
     setSort,
+    toggleColumnSort,
     clearFilters,
   }
 }

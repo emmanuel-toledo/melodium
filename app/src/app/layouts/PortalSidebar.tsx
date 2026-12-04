@@ -267,7 +267,7 @@ function SidebarNavContent({
         </SidebarTooltip>
       </div>
 
-      {/* Primary navigation + bottom-anchored Configuraciones */}
+      {/* Primary navigation + bottom-anchored Configuración */}
       <nav
         aria-label={PORTAL_SHELL_COPY.primaryNavAriaLabel}
         className="studio-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 py-3"
@@ -449,7 +449,7 @@ function SidebarNavContent({
 /**
  * Animated collapsible portal sidebar:
  * - Desktop (`lg+`): full-height sticky sidebar animating smoothly between
- *   expanded (`256px`) and icon mini-rail (`68px`) with fixed `44px` icon column
+ *   expanded (`256px`) and icon mini-rail (`w-[5.1rem]`) with fixed `56px` nav icon rail
  *   and accessible tooltips (Spec 004 FR-2..FR-8).
  * - Mobile/tablet (`< lg`): left slide-over `Sheet` drawer leaving ~18% backdrop
  *   peek and auto-closing cleanly on navigation without `useEffect` (FR-6).

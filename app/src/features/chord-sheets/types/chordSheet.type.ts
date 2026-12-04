@@ -37,10 +37,28 @@ export type ChordSheetKeySelectValue = 'none' | MusicalKey
 
 export type ChordSheetKeyFilter = 'all' | 'none' | MusicalKey
 
+export type ChordSheetSortColumn =
+  | 'name'
+  | 'instrument'
+  | 'key'
+  | 'tempo'
+  | 'capo'
+  | 'updated'
+
+export type ChordSheetSortDirection = 'asc' | 'desc'
+
 export type ChordSheetSort =
-  | 'created-desc'
-  | 'created-asc'
+  | 'updated-desc'
+  | 'updated-asc'
   | 'name-asc'
   | 'name-desc'
+  | 'instrument-asc'
+  | 'instrument-desc'
+  | 'key-asc'
+  | 'key-desc'
+  | 'tempo-asc'
+  | 'tempo-desc'
+  | 'capo-asc'
+  | 'capo-desc'
 
 export type ChordSheetFormMode = 'create' | 'edit'

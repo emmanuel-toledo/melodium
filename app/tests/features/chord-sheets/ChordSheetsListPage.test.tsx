@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
@@ -41,7 +41,7 @@ const SAMPLE_SHEETS: ChordSheet[] = [
     key: 'Am',
     tempo: 112,
     capo: 2,
-    content: '\n\n   Am   G\nLetra en la menor\n   C    F\nCuarta línea',
+    content: '[Am]   [G]\nLetra en la menor\n[C]    [F]\nCuarta línea',
     createdAt: new Date(2026, 10, 10),
     updatedAt: new Date(2026, 10, 10),
   },
@@ -59,6 +59,22 @@ const SAMPLE_SHEETS: ChordSheet[] = [
     updatedAt: new Date(2026, 10, 20),
   },
 ]
+
+function mockDesktopMatchMedia(matchesDesktop: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: query === '(min-width: 768px)' ? matchesDesktop : false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }),
+  })
+}
 
 function renderListPage(initialUrl = '/chord-sheets') {
   const url = new URL(initialUrl, 'http://localhost')
@@ -93,9 +109,10 @@ function renderListPage(initialUrl = '/chord-sheets') {
   }
 }
 
-describe('ChordSheetsListPage', () => {
+describe('ChordSheetsListPage (Spec 005)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockDesktopMatchMedia(true)
     useSessionStore.setState({
       isAuthenticated: true,
       loading: false,
@@ -110,7 +127,7 @@ describe('ChordSheetsListPage', () => {
     })
   })
 
-  it('renders loading skeletons then empty library CTA when user has 0 sheets', async () => {
+  it('renders loading skeleton then integrated empty library without duplicating the create banner CTA', async () => {
     let resolveList!: (data: ChordSheet[]) => void
     listMock.mockImplementationOnce(
       () =>
@@ -121,14 +138,19 @@ describe('ChordSheetsListPage', () => {
 
     renderListPage()
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    // Create Banner-Card is always prominently visible below heading
+    expect(
+      screen.getByRole('link', { name: /Nueva hoja de acordes/ }),
+    ).toHaveAttribute('href', '/chord-sheets/new')
 
     resolveList([])
     expect(
       await screen.findByText('Aún no tienes hojas de acordes'),
     ).toBeInTheDocument()
+    // No duplicate big CTA button inside empty state (Spec 005 FR-9 / AC-7)
     expect(
-      screen.getByRole('link', { name: /Crear mi primera hoja de acordes/ }),
-    ).toHaveAttribute('href', '/chord-sheets/new')
+      screen.queryByRole('link', { name: /Crear mi primera hoja de acordes/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('renders error alert and retries fetch on "Reintentar"', async () => {
@@ -147,23 +169,51 @@ describe('ChordSheetsListPage', () => {
     expect(await screen.findByText('Canción de Otoño')).toBeInTheDocument()
   })
 
-  it('renders cards with title links (no redundant Ver button), filters accent-insensitively, preserves sort on clearFilters, and passes jest-axe', async () => {
+  it('renders sortable 6-column table without desktop sort dropdown, filters accent-insensitively, preserves column sort on clearFilters, and passes jest-axe', async () => {
     const user = userEvent.setup()
     listMock.mockResolvedValue(SAMPLE_SHEETS)
 
     const { container } = renderListPage('/chord-sheets?sort=name-asc&key=none')
 
-    // key=none filters to Acústica sin tono; redundant "Volver al inicio" link removed (Spec 004 FR-9)
+    // key=none filters to Acústica sin tono; desktop "Ordenar por" dropdown is gone
     expect(await screen.findByText('Acústica sin tono')).toBeInTheDocument()
     expect(screen.queryByText('Canción de Otoño')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: 'Volver al inicio' }),
     ).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /^Ver$/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: 'Ordenar por' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Nombre' }),
+    ).toHaveAttribute('aria-sort', 'ascending')
 
     // Clear filters resets key & q while keeping sort=name-asc
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
     expect(await screen.findByText('Canción de Otoño')).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Nombre' }),
+    ).toHaveAttribute('aria-sort', 'ascending')
+
+    // Clicking Nombre toggles to name-desc (Canción de Otoño before Acústica sin tono)
+    await user.click(screen.getByRole('button', { name: 'Nombre' }))
+    expect(
+      screen.getByRole('columnheader', { name: 'Nombre' }),
+    ).toHaveAttribute('aria-sort', 'descending')
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(within(rows[1]).getByRole('rowheader')).toHaveTextContent(
+      'Canción de Otoño',
+    )
+
+    // Clicking BPM sorts ascending with nulls last (112 BPM before —)
+    await user.click(screen.getByRole('button', { name: 'BPM' }))
+    expect(screen.getByRole('columnheader', { name: 'BPM' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    )
+    expect(
+      screen.getByRole('columnheader', { name: 'Nombre' }),
+    ).not.toHaveAttribute('aria-sort')
 
     // Accent-insensitive search + empty filtered state
     const searchInput = screen.getByLabelText('Buscar por nombre')
@@ -180,7 +230,28 @@ describe('ChordSheetsListPage', () => {
     await user.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }))
     expect(await screen.findByText('Acústica sin tono')).toBeInTheDocument()
 
+    // Select a specific musical key via the compact key filter Select
+    await user.click(screen.getByRole('combobox', { name: 'Tonalidad' }))
+    await user.click(screen.getByRole('option', { name: 'Am' }))
+    expect(screen.getByText('Canción de Otoño')).toBeInTheDocument()
+    expect(screen.queryByText('Acústica sin tono')).not.toBeInTheDocument()
+
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('falls back silently from legacy ?sort=created-desc to updated-desc (EC-4)', async () => {
+    listMock.mockResolvedValue(SAMPLE_SHEETS)
+
+    renderListPage('/chord-sheets?sort=created-desc')
+
+    expect(await screen.findByText('Acústica sin tono')).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Modificación' }),
+    ).toHaveAttribute('aria-sort', 'descending')
+    const rows = within(screen.getByRole('table')).getAllByRole('row')
+    expect(within(rows[1]).getByRole('rowheader')).toHaveTextContent(
+      'Acústica sin tono',
+    )
   })
 
   it('deletes a chord sheet via confirmation dialog and transitions to empty-library when last sheet is removed while filtered', async () => {
@@ -210,7 +281,6 @@ describe('ChordSheetsListPage', () => {
       'Hoja de acordes eliminada.',
       { id: 'chord-sheet-deleted' },
     )
-    // EC-23: transitions to empty-library state, not empty-filtered state
     expect(
       await screen.findByText('Aún no tienes hojas de acordes'),
     ).toBeInTheDocument()
@@ -235,5 +305,30 @@ describe('ChordSheetsListPage', () => {
       ),
     )
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // Cancelling closes the confirmation dialog cleanly
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('supports changing sort order via mobile sort controls below 768px', async () => {
+    mockDesktopMatchMedia(false)
+    const user = userEvent.setup()
+    listMock.mockResolvedValue(SAMPLE_SHEETS)
+
+    renderListPage()
+
+    expect(await screen.findByText('Acústica sin tono')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Orden descendente. Cambiar a ascendente',
+      }),
+    )
+    const items = within(
+      screen.getByRole('list', { name: 'Lista de hojas de acordes' }),
+    ).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Canción de Otoño')
   })
 })

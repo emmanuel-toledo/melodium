@@ -12,7 +12,7 @@
 
 ## Phase 3 — Portal Shell & Sidebar (`app`, `auth`)
 - [x] **T3.1** Create `app/src/app/constants/navigation.ts` with typed primary/bottom navigation entries, Spanish copy, and stable toast IDs.
-- [x] **T3.2** Create `app/src/app/layouts/PortalSidebar.tsx` implementing the animated desktop mini-rail (`256px` ↔ `68px`, fixed `44px` icon rail, tooltips when collapsed, 3-cue active indicator, bottom-anchored `Configuraciones`, compact account/sign-out footer) and `< lg` mobile `Sheet` drawer.
+- [x] **T3.2** Create `app/src/app/layouts/PortalSidebar.tsx` implementing the animated desktop mini-rail (`256px` ↔ `w-[5.1rem]`, fixed `56px` nav icon rail, tooltips when collapsed, combined active indicator, bottom-anchored `Configuración`, compact account/sign-out footer) and `< lg` mobile `Sheet` drawer.
 - [x] **T3.3** Update `app/src/app/layouts/RootLayout.tsx`, `app/src/app/App.tsx`, and `app/src/features/auth/routes/auth.routes.tsx` (`handle: { hideSidebar: true }`) for conditional portal shell, compact top bar, zero-`useEffect` studio auto-collapse, and zero-`useEffect` mobile drawer navigation close.
 
 ## Phase 4 — Styling & redundant nav cleanup

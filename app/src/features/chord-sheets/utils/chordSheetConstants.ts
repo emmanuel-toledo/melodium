@@ -1,5 +1,7 @@
 import type {
   ChordSheetSort,
+  ChordSheetSortColumn,
+  ChordSheetSortDirection,
   InstrumentId,
   MajorMusicalKey,
   MinorMusicalKey,
@@ -15,7 +17,9 @@ export const NO_KEY_VALUE = 'none' as const
 
 export const ALL_KEYS_FILTER_VALUE = 'all' as const
 
-export const DEFAULT_SORT: ChordSheetSort = 'created-desc'
+export const DEFAULT_SORT: ChordSheetSort = 'updated-desc'
+
+export const MAX_TABLE_CHORD_PREVIEW = 5 as const
 
 export const MAJOR_MUSICAL_KEYS: readonly MajorMusicalKey[] = [
   'C',
@@ -70,13 +74,18 @@ export const CHORD_SHEET_LIMITS = {
   contentCounterThreshold: 40_000,
 } as const
 
-export const SORT_OPTIONS: readonly { value: ChordSheetSort; label: string }[] =
-  [
-    { value: 'created-desc', label: 'Más recientes primero' },
-    { value: 'created-asc', label: 'Más antiguas primero' },
-    { value: 'name-asc', label: 'Nombre (A–Z)' },
-    { value: 'name-desc', label: 'Nombre (Z–A)' },
-  ] as const
+export const CHORD_SHEET_SORT_COLUMNS: readonly {
+  id: ChordSheetSortColumn
+  label: string
+  defaultDirection: ChordSheetSortDirection
+}[] = [
+  { id: 'name', label: 'Nombre', defaultDirection: 'asc' },
+  { id: 'instrument', label: 'Instrumento', defaultDirection: 'asc' },
+  { id: 'key', label: 'Tonalidad', defaultDirection: 'asc' },
+  { id: 'tempo', label: 'BPM', defaultDirection: 'asc' },
+  { id: 'capo', label: 'Capotraste', defaultDirection: 'asc' },
+  { id: 'updated', label: 'Modificación', defaultDirection: 'desc' },
+] as const
 
 export const CHORD_SHEETS_ROUTES = {
   home: '/',
@@ -95,24 +104,51 @@ export const CHORD_SHEET_COPY = {
   listSubtitle: 'Crea, consulta y organiza tus hojas de acordes de guitarra.',
   createTitle: 'Nueva hoja de acordes',
   editTitle: 'Editar',
-  newCta: 'Nueva hoja de acordes',
+
+  // Create Banner-Card (Spec 005 FR-2)
+  createBannerTitle: 'Nueva hoja de acordes',
+  createBannerDescription:
+    'Escribe acordes entre corchetes, detecta tonalidades y ten tus canciones listas para tocar.',
+  createBannerAction: 'Crear hoja',
 
   // Instrument & Metadata Labels
   instrumentGuitar: 'Guitarra',
   instrumentHelper: 'Más instrumentos próximamente',
   noCapo: 'Sin capo',
   noKeyOption: 'Sin tonalidad',
+  noTempoOption: 'Sin tempo',
   allKeysOption: 'Todas las tonalidades',
   majorKeysGroup: 'Mayores',
   minorKeysGroup: 'Menores',
 
-  // Toolbar
+  // Toolbar & Sortable Table (Spec 005 FR-3..FR-8)
   searchLabel: 'Buscar por nombre',
   searchPlaceholder: 'Buscar por nombre…',
   clearSearchLabel: 'Limpiar búsqueda',
   keyFilterLabel: 'Tonalidad',
   sortLabel: 'Ordenar por',
   clearFilters: 'Limpiar filtros',
+  tableCaption: 'Lista de hojas de acordes',
+  columnName: 'Nombre',
+  columnInstrument: 'Instrumento',
+  columnKey: 'Tonalidad',
+  columnTempo: 'BPM',
+  columnCapo: 'Capotraste',
+  columnUpdated: 'Modificación',
+  columnActions: 'Acciones',
+  columnSortableDescription: 'Ordenable',
+  sortDirectionAsc: 'Ascendente',
+  sortDirectionDesc: 'Descendente',
+  mobileSortDirectionLabel: (direction: ChordSheetSortDirection) =>
+    direction === 'asc'
+      ? 'Orden ascendente. Cambiar a descendente'
+      : 'Orden descendente. Cambiar a ascendente',
+  sortStatusAnnouncement: (
+    columnLabel: string,
+    direction: ChordSheetSortDirection,
+    rowCount: number,
+  ) =>
+    `Ordenado por ${columnLabel}, ${direction === 'asc' ? 'ascendente' : 'descendente'}, ${rowCount} ${rowCount === 1 ? 'fila' : 'filas'}`,
 
   // Form Sections & Labels
   sectionMetadata: 'Datos musicales de la hoja de acordes',
@@ -146,8 +182,7 @@ export const CHORD_SHEET_COPY = {
   // Empty & Error States
   emptyLibraryTitle: 'Aún no tienes hojas de acordes',
   emptyLibraryDescription:
-    'Empieza creando tu primera hoja de acordes para tener tus canciones listas para tocar.',
-  emptyLibraryCta: 'Crear mi primera hoja de acordes',
+    'Usa el botón «Nueva hoja de acordes» arriba para crear tu primera canción y tener tus acordes listos para tocar.',
   emptyFilteredTitle: 'No encontramos hojas de acordes con esos filtros',
   emptyFilteredDescription:
     'Prueba con otro término de búsqueda o limpia los filtros activos.',

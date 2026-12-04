@@ -25,3 +25,4 @@ specs/
 - `002-home-mvp` — Done.
 - `003-chord-sheets-mvp` — Draft.
 - `004-portal-sidebar` — Draft.
+- `005-chord-sheets-list` — Draft.

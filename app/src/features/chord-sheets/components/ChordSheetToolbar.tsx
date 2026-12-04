@@ -1,5 +1,4 @@
 import { RotateCcw, Search, X } from 'lucide-react'
-import { Button } from '@/shared/components/shadcn/ui/button'
 import { Input } from '@/shared/components/shadcn/ui/input'
 import { Label } from '@/shared/components/shadcn/ui/label'
 import {
@@ -13,17 +12,13 @@ import {
   SelectValue,
 } from '@/shared/components/shadcn/ui/select'
 import type { ChordSheetFilters } from '../interfaces/chordSheet.interface'
-import type {
-  ChordSheetKeyFilter,
-  ChordSheetSort,
-} from '../types/chordSheet.type'
+import type { ChordSheetKeyFilter } from '../types/chordSheet.type'
 import {
   ALL_KEYS_FILTER_VALUE,
   CHORD_SHEET_COPY,
   MAJOR_MUSICAL_KEYS,
   MINOR_MUSICAL_KEYS,
   NO_KEY_VALUE,
-  SORT_OPTIONS,
 } from '../utils/chordSheetConstants'
 
 interface ChordSheetToolbarProps {
@@ -33,7 +28,6 @@ interface ChordSheetToolbarProps {
   totalCount: number
   onQueryChange: (value: string) => void
   onKeyChange: (value: ChordSheetKeyFilter) => void
-  onSortChange: (value: ChordSheetSort) => void
   onClearFilters: () => void
 }
 
@@ -46,6 +40,11 @@ function formatResultSummary(visibleCount: number, totalCount: number): string {
   return `Mostrando ${visibleCount} de ${totalCount} hojas de acordes`
 }
 
+/**
+ * Integrated top toolbar of the chord-sheets table surface (Spec 005 FR-3):
+ * full-width name search paired with a compact musical key filter and polite
+ * live result summary.
+ */
 export function ChordSheetToolbar({
   filters,
   hasActiveFilters,
@@ -53,47 +52,42 @@ export function ChordSheetToolbar({
   totalCount,
   onQueryChange,
   onKeyChange,
-  onSortChange,
   onClearFilters,
 }: ChordSheetToolbarProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_13rem_14rem]">
-        <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-          <Label htmlFor="chord-sheets-search" className="pb-2">
+    <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:px-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex min-w-0 flex-1 items-center">
+          <Label htmlFor="chord-sheets-search" className="sr-only">
             {CHORD_SHEET_COPY.searchLabel}
           </Label>
-          <div className="relative flex items-center">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-            />
-            <Input
-              id="chord-sheets-search"
-              type="search"
-              enterKeyHint="search"
-              value={filters.q}
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder={CHORD_SHEET_COPY.searchPlaceholder}
-              className="scroll-mt-20 pl-9 pr-9"
-            />
-            {filters.q.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={CHORD_SHEET_COPY.clearSearchLabel}
-                onClick={() => onQueryChange('')}
-                className="absolute right-1.5 scroll-mt-20"
-              >
-                <X />
-              </Button>
-            )}
-          </div>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
+          />
+          <Input
+            id="chord-sheets-search"
+            type="search"
+            enterKeyHint="search"
+            value={filters.q}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={CHORD_SHEET_COPY.searchPlaceholder}
+            className="h-10 w-full scroll-mt-20 rounded-full bg-background/80 pl-10 pr-9 text-base sm:text-sm"
+          />
+          {filters.q.length > 0 && (
+            <button
+              type="button"
+              aria-label={CHORD_SHEET_COPY.clearSearchLabel}
+              onClick={() => onQueryChange('')}
+              className="absolute right-2 inline-flex size-7 cursor-pointer scroll-mt-20 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="chord-sheets-key-filter" className="pb-2">
+        <div className="shrink-0 sm:w-52">
+          <Label htmlFor="chord-sheets-key-filter" className="sr-only">
             {CHORD_SHEET_COPY.keyFilterLabel}
           </Label>
           <Select
@@ -102,7 +96,7 @@ export function ChordSheetToolbar({
           >
             <SelectTrigger
               id="chord-sheets-key-filter"
-              className="w-full scroll-mt-20"
+              className="h-10! w-full scroll-mt-20 rounded-full bg-background/80 text-sm"
             >
               <SelectValue />
             </SelectTrigger>
@@ -136,50 +130,22 @@ export function ChordSheetToolbar({
             </SelectContent>
           </Select>
         </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="chord-sheets-sort" className="pb-2">
-            {CHORD_SHEET_COPY.sortLabel}
-          </Label>
-          <Select
-            value={filters.sort}
-            onValueChange={(value) => onSortChange(value as ChordSheetSort)}
-          >
-            <SelectTrigger
-              id="chord-sheets-sort"
-              className="w-full scroll-mt-20"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                {SORT_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p aria-live="polite" aria-atomic="true" className="pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground sm:text-sm">
+        <p aria-live="polite" aria-atomic="true">
           {formatResultSummary(visibleCount, totalCount)}
         </p>
 
         {hasActiveFilters && (
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={onClearFilters}
-            className="scroll-mt-20"
+            className="inline-flex h-7 cursor-pointer scroll-mt-20 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <RotateCcw data-icon="inline-start" />
+            <RotateCcw aria-hidden="true" className="size-3.5" />
             {CHORD_SHEET_COPY.clearFilters}
-          </Button>
+          </button>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 # Spec 004 — Portal Sidebar & Shell
 
 **Status:** Draft
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Amends:**
 - `specs/002-home-mvp/spec.md` (`FR-1`, `§5 UI/UX`, `§10 Implementation Notes`) — authenticated portal routes adopt the full-height left `PortalSidebar` + compact `h-14` top bar shell while preserving Home's `max-w-5xl` layout, Bento Grid, `HomeAccountCard`, and global footer; `HomeAccountAvatar` and `formatAccount` are promoted to `src/shared`.
 - `specs/003-chord-sheets-mvp/spec.md` (`FR-1`, `FR-5`, `§5 UI/UX`, `§6.3 Feature Graph`, `AC-2`, `AC-14`, `EC-19`) — authenticated Chord Sheets routes render inside the portal sidebar shell, studio routes auto-collapse the desktop sidebar to its mini-rail on entry, `ChordSheetsListPage` removes the redundant `"Volver al inicio"` link, and `EC-19` covers unsaved-changes blocking when navigating via sidebar links/brand.
@@ -10,10 +10,10 @@
 ## 1. Overview & Goal
 Introduce Phase 1 of Melodium's overall UI/UX redesign: a persistent, animated left navigation sidebar for the authenticated portal shell while explicitly omitting it on `/login` and unauthenticated views.
 
-On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-dvh`), anchors the official **Melodium** brand lockup (`Music2` icon + `"Melodium"`) at the top, presents primary navigation (**Inicio**, **Mis hojas de acordes**, **Setlists**) with **Configuraciones** anchored to the bottom of the navigation list above a compact account & sign-out footer, and animates smoothly between an expanded panel (`256px`) and a compact icon **mini-rail** (`68px`) with accessible tooltips. On mobile and tablet (`< lg`), the same navigation opens as a left slide-over `Sheet` drawer triggered from the compact top bar.
+On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-dvh`), anchors the official **Melodium** brand lockup (`Music2` icon + `"Melodium"`) at the top, presents primary navigation (**Inicio**, **Mis hojas de acordes**, **Setlists**) with **Configuración** anchored to the bottom of the navigation list above a compact account & sign-out footer, and animates smoothly between an expanded panel (`w-64`, `256px`) and a compact icon **mini-rail** (`w-[5.1rem]`, `~82px`) with accessible tooltips. On mobile and tablet (`< lg`), the same navigation opens as a left slide-over `Sheet` drawer triggered from the compact top bar.
 
 ## 2. User Stories
-- As an authenticated musician, I have a persistent left sidebar showing the **Melodium** brand and quick navigation (**Inicio**, **Mis hojas de acordes**, **Setlists**, and **Configuraciones** at the bottom), so I can move around the portal effortlessly from any screen.
+- As an authenticated musician, I have a persistent left sidebar showing the **Melodium** brand and quick navigation (**Inicio**, **Mis hojas de acordes**, **Setlists**, and **Configuración** at the bottom), so I can move around the portal effortlessly from any screen.
 - As an authenticated musician on desktop, I can smoothly collapse and expand the left sidebar into a compact icon mini-rail (with tooltips and persisted preference), maximizing workspace width whenever I want.
 - As an unauthenticated visitor on `/login`, I see a clean login screen with no portal sidebar, keeping the Melodium header and theme toggle intact.
 - As a musician opening the 3-panel chord sheet studio editor (`/chord-sheets/new` or `/chord-sheets/:id/edit`), the portal sidebar automatically collapses to its mini-rail so it never competes with the editor's left chord panel, while still letting me expand it manually without losing my saved preference elsewhere.
@@ -27,20 +27,20 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
   - When `!showPortalSidebar` (`/login`, initial auth loading, or unauthenticated 404), render the existing minimal public shell (full-width `h-14` header with Melodium brand + `ThemeToggle`, `<main>`, `<footer>`) with **no** sidebar.
   - When `showPortalSidebar`, render the Portal Shell: full-height left `PortalSidebar` alongside the right content column (`min-w-0 flex-1`) containing a compact `h-14` sticky translucent `<header>`, `<main>`, and global `<footer>` (omitted on `handle: { layoutMode: 'studio' }` routes).
 - **FR-2 (Top brand lockup inside sidebar):**
-  - The top header band of `PortalSidebar` (`h-14`, aligned seamlessly with the right-column top bar) renders the exact same Melodium lockup currently in the header: `<Music2 aria-hidden="true" className="size-5 shrink-0 text-primary" />` + `"Melodium"` (`font-heading text-lg font-semibold`), linking to `/`.
-  - In collapsed desktop mini-rail mode, the `"Melodium"` wordmark collapses smoothly leaving the centered `<Music2 />` icon in the fixed `44px` icon rail, with an accessible tooltip `"Melodium"`.
+  - The top header band of `PortalSidebar` (`h-14`, aligned seamlessly with the right-column top bar) renders the exact same Melodium lockup currently in the header: `<Music2 aria-hidden="true" className="size-5 text-primary" />` + `"Melodium"` (`font-heading text-lg font-semibold`), linking to `/`.
+  - In collapsed desktop mini-rail mode, the `"Melodium"` wordmark hides cleanly (`hidden`) while the `<Music2 />` icon centers across the header rail (`w-full`), exposing an accessible tooltip `"Melodium"`.
   - On desktop (`lg+`), the right-column compact `<header>` omits the duplicated Melodium logo (showing the sidebar toggle button on the left and `ThemeToggle` on the right). On mobile (`< lg`), the compact `<header>` displays the menu trigger button beside a compact Melodium brand link and `ThemeToggle` on the right.
 - **FR-3 (Sidebar navigation items & exact placement):**
   - Semantic `<nav aria-label="Principal">` inside `<aside id="portal-sidebar" aria-label="Menú lateral">` renders two unordered lists (`<ul>`):
     - **Primary top list:**
       1. **Inicio** — `<NavLink to="/" end>` with `House` icon. Active (`aria-current="page"`) exclusively on `/`.
-      2. **Mis hojas de acordes** — `<NavLink to="/chord-sheets">` with `Music` icon. Active (`aria-current="page"`) on `/chord-sheets` and all nested subroutes (`/chord-sheets/new`, `/chord-sheets/:id`, `/chord-sheets/:id/edit`).
+      2. **Mis hojas de acordes** — `<NavLink to="/chord-sheets">` with `SixteenthNotes` icon. Active (`aria-current="page"`) on `/chord-sheets` and all nested subroutes (`/chord-sheets/new`, `/chord-sheets/:id`, `/chord-sheets/:id/edit`).
       3. **Setlists** — `<button type="button">` with `ListMusic` icon, compact `"Pronto"` badge when expanded, and Spanish Sonner toast on activation: `toast.info('Setlists estará disponible próximamente.', { id: 'portal-nav-setlists' })` (no navigation).
     - **Bottom-anchored list (`mt-auto`):**
-      4. **Configuraciones** — `<button type="button">` with `Settings` icon, pinned to the bottom of the navigation area, compact `"Pronto"` badge when expanded, and Spanish Sonner toast on activation: `toast.info('Configuraciones estará disponible próximamente.', { id: 'portal-nav-settings' })` (no navigation).
+      4. **Configuración** — `<button type="button">` with `Settings` icon, pinned to the bottom of the navigation area, compact `"Pronto"` badge when expanded, and Spanish Sonner toast on activation: `toast.info('Configuración estará disponible próximamente.', { id: 'portal-nav-settings' })` (no navigation).
 - **FR-4 (Animated desktop mini-rail collapse & persistence):**
-  - Desktop (`lg+`) toggles smoothly between expanded (`w-64`, `256px`) and collapsed mini-rail (`w-[4.25rem]`, `68px`) using `motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]`.
-  - All brand/nav icons sit inside a fixed `w-11` (`44px`) left rail column so icons stay horizontally anchored with zero horizontal jitter during expand/collapse.
+  - Desktop (`lg+`) toggles smoothly between expanded (`w-64`, `256px`) and collapsed mini-rail (`w-[5.1rem]`, `~82px`) using `motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)]`.
+  - Navigation items sit in generous `h-14 min-w-14` (`56×56px`) targets with a fixed `size-14` (`56px`) left icon rail (`size-[22.5px]` icons) so icons stay horizontally anchored with zero horizontal jitter during expand/collapse.
   - Labels and badges animate with `opacity` and `translate-x` without wrapping, and never stay hidden under `prefers-reduced-motion: reduce`.
   - Collapsed desktop controls expose accessible tooltips (`shadcn` `Tooltip`, `side="right"`, `delayDuration={200}`) on hover and keyboard focus (WCAG 1.4.13). Expanded desktop items do not spam tooltips.
   - Desktop toggle button (`PanelLeftClose` / `PanelLeftOpen`) exposes `aria-expanded` and `aria-controls="portal-sidebar"`, updating the persisted Zustand store `useSidebarStore` (`localStorage` key `'melodium:sidebar-ui'`, corrupt storage falls back cleanly to `desktopExpanded: true`).
@@ -56,7 +56,7 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
     - Collapsed mini-rail: avatar (with tooltip showing name/email) stacked cleanly above the `LogOut` icon button (`size-11`, tooltip `"Cerrar sesión"`).
   - While `signingOut === true`, disable sidebar navigation links (`aria-disabled="true"`, `tabIndex={-1}`, click prevented) and buttons safely.
 - **FR-8 (Active-state non-color-only visual indicator):**
-  - Active `<NavLink>` items expose `aria-current="page"` and display a combined non-color-only treatment: vertical left accent pill (`bg-primary`, ≥ 3:1 contrast), tinted surface (`bg-accent/90`), and `font-semibold` typography—clearly visible in both expanded and mini-rail states (WCAG 1.4.1).
+  - Active `<NavLink>` items expose `aria-current="page"` and display a combined non-color-only treatment: tinted accent surface (`bg-accent/90`), `font-semibold` typography, and primary-accented icon (`group-aria-[current=page]:text-primary`)—clearly distinguishable in both expanded and mini-rail states (WCAG 1.4.1).
 - **FR-9 (Redundant navigation cleanup & authenticated 404 link):**
   - Remove the redundant `"Volver al inicio"` link from `ChordSheetsListPage` (now replaced by persistent `"Inicio"` in the sidebar); keep `"Volver a hojas de acordes"` on Detail, Create, and Edit subroutes.
   - Update `shared/pages/NotFound.tsx` so `"Volver al inicio"` links to `/` when authenticated and `/login` when unauthenticated.
@@ -88,10 +88,10 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
 
 ## 6. Acceptance Criteria
 - **AC-1:** `/login` (and any unauthenticated view) renders **without** the portal sidebar, preserving the minimal header (`Melodium` + `ThemeToggle`) and footer.
-- **AC-2:** Authenticated portal routes (`/`, `/chord-sheets`, `/chord-sheets/:id`) render the full-height left `PortalSidebar` with the **Melodium** brand lockup at top, **Inicio**, **Mis hojas de acordes**, **Setlists**, **Configuraciones** anchored at the bottom, and the compact account/sign-out footer, alongside the compact `h-14` top bar (`Toggle` + `ThemeToggle`) and global footer.
+- **AC-2:** Authenticated portal routes (`/`, `/chord-sheets`, `/chord-sheets/:id`) render the full-height left `PortalSidebar` with the **Melodium** brand lockup at top, **Inicio**, **Mis hojas de acordes**, **Setlists**, **Configuración** anchored at the bottom, and the compact account/sign-out footer, alongside the compact `h-14` top bar (`Toggle` + `ThemeToggle`) and global footer.
 - **AC-3:** Clicking **Inicio** navigates to `/` (`aria-current="page"` on `/`); clicking **Mis hojas de acordes** navigates to `/chord-sheets` (`aria-current="page"` across `/chord-sheets` and subroutes).
-- **AC-4:** Clicking **Setlists** or **Configuraciones** stays on the current route and fires their respective Spanish Sonner toasts with stable IDs (`portal-nav-setlists`, `portal-nav-settings`) without stacking duplicates.
-- **AC-5:** On desktop (`lg+`), toggling the sidebar animates smoothly between expanded (`256px`) and mini-rail (`68px`), displays accessible tooltips while collapsed, and persists across page reloads (`localStorage`).
+- **AC-4:** Clicking **Setlists** or **Configuración** stays on the current route and fires their respective Spanish Sonner toasts with stable IDs (`portal-nav-setlists`, `portal-nav-settings`) without stacking duplicates.
+- **AC-5:** On desktop (`lg+`), toggling the sidebar animates smoothly between expanded (`256px`) and mini-rail (`w-[5.1rem]`, `~82px`), displays accessible tooltips while collapsed, and persists across page reloads (`localStorage`).
 - **AC-6:** Entering studio routes (`/chord-sheets/new`, `/chord-sheets/:id/edit`) automatically collapses the desktop sidebar to mini-rail; expanding it manually works during that studio visit without overwriting the saved preference for non-studio routes, and unsaved-changes blocking (`EC-19`) intercepts dirty navigation triggered via sidebar links or the sidebar brand lockup.
 - **AC-7:** On mobile/tablet (`< lg`), the top bar displays the drawer trigger + compact brand + `ThemeToggle`; opening the drawer slides it smoothly from the left, and navigating, pressing `Escape`, or tapping the backdrop closes it cleanly.
 - **AC-8:** Clicking `"Cerrar sesión"` in the sidebar footer triggers immediate sign-out (`requestLogout`), disables sidebar controls while `signingOut === true`, dismisses toasts, clears cache, and redirects to `/login`.
@@ -101,7 +101,7 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
 ## 7. Edge Cases
 - **EC-1:** Corrupt or non-boolean JSON in `localStorage['melodium:sidebar-ui']` → falls back cleanly to `desktopExpanded: true` without throwing.
 - **EC-2:** Unauthenticated visit to `/` while `session.store.loading === true` → does not flash the portal sidebar before redirecting to `/login`.
-- **EC-3:** Rapid repeated clicks on **Setlists** or **Configuraciones** → stable toast ID updates in place without stacking duplicates.
+- **EC-3:** Rapid repeated clicks on **Setlists** or **Configuración** → stable toast ID updates in place without stacking duplicates.
 - **EC-4:** Tapping the **already active** route inside the mobile drawer → drawer still closes cleanly.
 - **EC-5:** Resizing viewport from `< lg` (mobile drawer open) to `>= lg` → mobile drawer unmounts/closes automatically without `useEffect`.
 - **EC-6:** Very long display name or unbreakable email in the sidebar account footer → truncates cleanly with zero horizontal overflow at `256px` and `320px`.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   extractUsedChords,
+  extractUsedChordSymbols,
   insertChordIntoText,
 } from '@/features/chord-sheets/utils/extractUsedChords'
 
@@ -48,6 +49,15 @@ describe('extractUsedChords & insertChordIntoText (Spec 003 v1.2.2 FR-19/FR-21/D
     expect(
       extractUsedChords('A veces miro al cielo\nE imagino el mar'),
     ).toEqual([])
+  })
+
+  it('extractUsedChordSymbols returns deduplicated symbols in appearance order without diagram lookup', () => {
+    expect(
+      extractUsedChordSymbols(
+        '[Verso]\n[Am] [G] [C] [F] [Am] [B♭] [F♯m] [E7]',
+      ),
+    ).toEqual(['Am', 'G', 'C', 'F', 'Bb', 'F#m', 'E7'])
+    expect(extractUsedChordSymbols('Solo letra sin corchetes')).toEqual([])
   })
 
   it('inserts bracketed chords with smart surrounding spacing, supports replacing selection, and enforces 50,000-char limit', () => {
