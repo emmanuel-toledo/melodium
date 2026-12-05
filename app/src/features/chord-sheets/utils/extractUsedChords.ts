@@ -10,27 +10,37 @@ import {
 /**
  * Extracts unique written chord symbols from `content` in order of first
  * appearance (deduplicating after Unicode accidental normalization while
- * preserving the musician's written spelling, e.g. `Bb`, Spec 003 FR-21 / D27 / D30).
+ * preserving the musician's written spelling, e.g. `Bb`) without resolving
+ * fretboard diagrams — optimized for list/table row previews (Spec 005 FR-4).
  */
-export function extractUsedChords(
-  content: string,
-  instrument: InstrumentId = 'guitar',
-): UsedChordItem[] {
+export function extractUsedChordSymbols(content: string): string[] {
   const tokens = extractChordTokens(content)
   const seen = new Set<string>()
-  const result: UsedChordItem[] = []
+  const result: string[] = []
 
   for (const rawToken of tokens) {
     const symbol = normalizeChordAccidentals(rawToken)
     if (seen.has(symbol)) continue
     seen.add(symbol)
-    result.push({
-      symbol,
-      resolved: resolveChordDiagram(symbol, instrument),
-    })
+    result.push(symbol)
   }
 
   return result
+}
+
+/**
+ * Extracts unique written chord symbols from `content` in order of first
+ * appearance and resolves each symbol to its guitar fretboard diagram
+ * (Spec 003 FR-21 / D27 / D30).
+ */
+export function extractUsedChords(
+  content: string,
+  instrument: InstrumentId = 'guitar',
+): UsedChordItem[] {
+  return extractUsedChordSymbols(content).map((symbol) => ({
+    symbol,
+    resolved: resolveChordDiagram(symbol, instrument),
+  }))
 }
 
 export interface InsertChordResult {

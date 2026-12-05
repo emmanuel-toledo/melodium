@@ -58,7 +58,7 @@ app/
 | ID | Decision | Rationale | Spec Ref |
 | :--- | :--- | :--- | :--- |
 | D1 | Single `RootLayout` switching cleanly via `showPortalSidebar = isAuthenticated && !hideSidebar` | Keeps single top-level landmarks (`skip link`, `header`, `main`, `footer`), `<ScrollRestoration />`, and route focus handling in one composition root (`react-a11y`, `react-routing`). Prevents sidebar flash while `loading === true` or on `/login`. | FR-1, AC-1, EC-2 |
-| D2 | Desktop mini-rail (`256px` ↔ `68px`) with fixed `44px` left icon column | Keeps every icon horizontally anchored on expand/collapse (zero jitter) while meeting WCAG 2.2 / Apple `44×44px` touch target size. | FR-2, FR-4 |
+| D2 | Desktop mini-rail (`256px` ↔ `w-[5.1rem]`, `~82px`) with fixed `size-14` (`56px`) nav icon rail | Keeps every nav icon horizontally anchored on expand/collapse (zero jitter) while exceeding WCAG 2.2 / Apple `44×44px` touch target size. | FR-2, FR-4 |
 | D3 | Studio auto-collapse keyed on `location.key` local state | Derives collapsed state on every fresh navigation into `layoutMode: 'studio'` without `useEffect` and without overwriting the persisted `useSidebarStore.desktopExpanded` value. | FR-5, AC-6 |
 | D4 | Mobile drawer open state keyed on `location.key` + `onNavigate` callback + `useMediaQuery` | Auto-closes mobile `<Sheet>` on route navigation (even tapping the active route) and on viewport resize across `1024px` with zero `useEffect`. | FR-6, AC-7, EC-4, EC-5 |
 | D5 | Sticky full-height desktop `<aside className="sticky top-0 h-dvh">` on standard routes | Preserves window scrolling so `window.scrollTo`, `DetailChordsMobileBar`, and `UsedChordsPanel` sticky offsets work identically with zero regressions. | FR-1, FR-4 |

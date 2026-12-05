@@ -89,7 +89,8 @@ sheet contains no bracketed chords.
   portal shell with the full-height left `PortalSidebar` alongside the compact
   `h-14` top bar, auto-collapsing the desktop sidebar to mini-rail upon entering
   `layoutMode: 'studio'` routes*;
-  List fits within `max-w-5xl` with global footer, Detail uses `max-w-6xl` when
+  List fits within `max-w-5xl` *(amended to `max-w-[90rem]` by Spec
+  `005-chord-sheets-list` `FR-1`)* with global footer, Detail uses `max-w-6xl` when
   showing its sticky chords sidebar or `max-w-4xl` in clean single-column
   reading mode per `FR-23` with global footer, and Create/Edit declare route
   metadata `handle: { layoutMode: 'studio' }` so `RootLayout` locks desktop
@@ -172,7 +173,15 @@ sheet contains no bracketed chords.
     same** `isValidChordSheet(request.resource.data)` validator (eliminating
     create/update drift), and `request.resource.data.updatedAt == request.time`.
   - `delete`: `request.auth != null && resource.data.authorId == request.auth.uid`.
-- **FR-5 (List page `/chord-sheets`):**
+- **FR-5 (List page `/chord-sheets`):** *(Superseded in layout/presentation by
+  Spec `005-chord-sheets-list` `FR-1..FR-9`: replaces the card grid with a
+  prominent violet gradient `"Nueva hoja de acordes"` banner-card, an integrated
+  full-width search + compact `Tonalidad` toolbar, a sortable 6-column `md+`
+  table showing `Nombre` with subtle detected chord preview, `Instrumento`,
+  `Tonalidad`, `BPM`, `Capotraste`, `Modificación`, and compact `Editar`/
+  `Eliminar` actions, `< md` adaptive stacked rows, table skeletons, and an
+  integrated empty-library state without duplicating the create CTA; author-only
+  Firestore query and delete confirmation flow remain intact.)*
   - Fetches only the authenticated user's chord sheets
     (`where('authorId', '==', authorId)` and `where('type', '==', 'chord-sheet')`)
     via React Query (`useChordSheets`).
@@ -210,7 +219,11 @@ sheet contains no bracketed chords.
       `"Limpiar filtros"` button.
     - **Error:** Accessible error `Alert` (`"No pudimos cargar tus hojas de acordes."`)
       with `"Reintentar"` button calling `refetch()`.
-- **FR-6 (Filtering & sorting):**
+- **FR-6 (Filtering & sorting):** *(Amended by Spec `005-chord-sheets-list`
+  `FR-3`, `FR-5`, `FR-6`, `FR-8`: desktop `"Ordenar por"` dropdown removed in
+  favor of clickable table column headers supporting 12 asc/desc modes across
+  all 6 columns with `updated-desc` default, nulls always last, and a compact
+  mobile sort bar on `< md`; search and `Tonalidad` filter behavior preserved.)*
   - **Search by name:** Text input (`type="search"`, placeholder
     `"Buscar por nombre…"`), matching `name` via case-insensitive and
     diacritic/accent-insensitive substring matching (e.g., `"cancion"` matches
@@ -235,10 +248,11 @@ sheet contains no bracketed chords.
   `<RootLayout />` in `app.router.tsx`), using `history: 'replace'` and
   debounced URL updates (`limitUrlUpdates: debounce(200)`) for `q` so rapid
   typing never pollutes browser history or hits browser `replaceState` rate
-  limits. Omit default values (`q=""`, `key="all"`, `sort="created-desc"`) for
-  clean URLs. Preserve state across browser reload and back/forward navigation;
-  invalid or tampered query params (e.g. `?key=INVALID&sort=bogus`) fall back
-  silently to defaults without error.
+  limits. Omit default values (`q=""`, `key="all"`, `sort="created-desc"` —
+  *amended to `sort="updated-desc"` with 12 column sort modes by Spec
+  `005-chord-sheets-list` `FR-7`*) for clean URLs. Preserve state across browser
+  reload and back/forward navigation; invalid or tampered query params (e.g.
+  `?key=INVALID&sort=bogus`) fall back silently to defaults without error.
 - **FR-8 (Create page `/chord-sheets/new`):**
   - Renders `"Volver a hojas de acordes"` link (`/chord-sheets`),
     `<h1>Nueva hoja de acordes</h1>`, and `<ChordSheetForm mode="create" />`
@@ -806,21 +820,13 @@ sheet contains no bracketed chords.
     and decorative `"Am · G · C · F"` motif, updates its badge to
     `"Disponible"`, adds a subtle directional affordance (`ArrowRight` icon,
     `aria-hidden="true"`), and navigates to `/chord-sheets`.
-- **List view (`/chord-sheets`):**
-  - Top row: `<h1>Hojas de acordes</h1>` with concise subtitle and prominent
-    primary `"Nueva hoja de acordes"` button *(amended by Spec
-    `004-portal-sidebar`: `"← Inicio"` back link removed in favor of persistent
-    sidebar navigation)*.
-  - Filter bar (card/surface strip): search input (`"Buscar por nombre…"`),
-    `Tonalidad` select (`Todas las tonalidades`, `Sin tonalidad`, `Mayores`,
-    `Menores`), `Ordenar por` select, and conditional `"Limpiar filtros"` button
-    (resets `q` + `key`, keeps `sort`); wraps cleanly from single column on
-    mobile to a compact horizontal bar on tablet/desktop.
-  - Responsive card grid (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4`):
-    clean elevated cards with linked composition title, metadata badges
-    (`Guitarra`, optional `Key`, optional `BPM`, optional `Capo`), subtle muted
-    3-line non-empty monospace preview, creation date, and explicit `"Editar"`
-    and `"Eliminar"` footer actions.
+- **List view (`/chord-sheets`):** *(Superseded by Spec `005-chord-sheets-list`:
+  wide `max-w-[90rem]` layout leading with `<h1>Hojas de acordes</h1>` +
+  subtitle, prominent Melodium violet gradient `"Nueva hoja de acordes"`
+  banner-card below, unified table container with full-width search + compact
+  `Tonalidad` filter at top, sortable 6-column `md+` table with subtle chord
+  preview under `Nombre` and compact `Editar`/`Eliminar` actions, and adaptive
+  stacked rows with mobile sort control on `< md`.)*
 - **Create & Edit views (`/chord-sheets/new`, `/chord-sheets/:id/edit`, v1.4.1):**
   - Full-width, full-height 3-panel collapsible studio workspace (`w-full`
     edge-to-edge, `lg:h-dvh`, no global footer) headed by a fixed translucent
@@ -940,22 +946,26 @@ all layers → shared
 - **AC-2:** Visiting `/chord-sheets`, `/chord-sheets/new`,
   `/chord-sheets/:id`, or `/chord-sheets/:id/edit` while unauthenticated
   redirects to `/login`; while authenticated, renders inside `RootLayout`
-  (`max-w-5xl` with footer on List; `max-w-4xl`/`max-w-6xl` with footer on
-  Detail; full-width, full-height studio mode `w-full` without global footer on
-  Create/Edit per `FR-18`, coexisting with the auto-collapsed `PortalSidebar`
-  mini-rail per Spec `004-portal-sidebar`).
+  (`max-w-[90rem]` with footer on List per Spec `005-chord-sheets-list`;
+  `max-w-4xl`/`max-w-6xl` with footer on Detail; full-width, full-height studio
+  mode `w-full` without global footer on Create/Edit per `FR-18`, coexisting
+  with the auto-collapsed `PortalSidebar` mini-rail per Spec
+  `004-portal-sidebar`).
 - **AC-3:** `/chord-sheets` displays only chord sheets authored by the
-  logged-in user (`authorId == uid`, `type == 'chord-sheet'`), with linked card
-  titles (no redundant `"Ver"` button), 3-line non-empty previews, `"Editar"` /
-  `"Eliminar"` actions, loading skeletons, empty-library CTA, empty-filter CTA,
-  and error retry state.
+  logged-in user (`authorId == uid`, `type == 'chord-sheet'`), rendered inside
+  the sortable 6-column table (`md+`) / adaptive stacked rows (`< md`) with
+  prominent create banner-card, linked song titles with subtle detected chord
+  previews, compact `"Editar"` / `"Eliminar"` actions, table skeletons,
+  integrated empty-library state, empty-filter CTA, and error retry state
+  *(amended by Spec `005-chord-sheets-list` `AC-1..AC-7`)*.
 - **AC-4:** Searching by name (case- and accent-insensitive), filtering by any
-  of the 24 American keys or `"Sin tonalidad"`, and sorting by `createdAt`
-  (desc/asc) or `name` (A–Z / Z–A) work accurately, synchronize to URL params
-  (`?q=&key=&sort=` using `replace` + debounced search), persist across reloads
-  and `"Volver a hojas de acordes"` from Detail, clear only `q`+`key` on
-  `"Limpiar filtros"` (keeping `sort`), and recover safely from invalid query
-  params.
+  of the 24 American keys or `"Sin tonalidad"`, and sorting across all 6 table
+  columns (`name`, `instrument`, `key`, `tempo`, `capo`, `updated` — default
+  `updated-desc`, nulls always last; *amended by Spec `005-chord-sheets-list`
+  `AC-3`/`AC-5`*) work accurately, synchronize to URL params (`?q=&key=&sort=`
+  using `replace` + debounced search), persist across reloads and `"Volver a
+  hojas de acordes"` from Detail, clear only `q`+`key` on `"Limpiar filtros"`
+  (keeping `sort`), and recover safely from invalid query params.
 - **AC-5:** Creating a chord sheet on `/chord-sheets/new` validates required
   `name` (trimmed `1–120`, duplicates allowed) and `content` (`1–50,000` after
   `\r\n` → `\n` normalization, preserving leading spaces), enforces optional
@@ -1289,8 +1299,10 @@ all layers → shared
 
 ## 11. Edge Cases
 - **EC-1:** Authenticated user has `0` chord sheets → list renders warm empty
-  state with `"Crear mi primera hoja de acordes"` CTA (never confuses it with
-  an empty filter state, even if URL has active `?q=`/`?key=` params).
+  state inside the table container directly beneath the prominent `"Nueva hoja
+  de acordes"` banner-card *(amended by Spec `005-chord-sheets-list` `FR-9`: no
+  duplicated second create CTA button; never confuses empty library with an
+  empty filter state, even if URL has active `?q=`/`?key=` params)*.
 - **EC-2:** User has chord sheets (`> 0`), but active search/key filters yield
   `0` matches → renders `"No encontramos hojas de acordes con esos filtros"`
   with `"Limpiar filtros"` resetting `q` + `key` while keeping `sort`.
@@ -1298,13 +1310,16 @@ all layers → shared
   (e.g. `"cancion"` vs `"Canción de Otoño"`, `"ACÚSTICA"` vs `"acustica"`) →
   matches reliably via Unicode NFD diacritic stripping.
 - **EC-4:** Tampered or invalid URL search params (e.g.
-  `/chord-sheets?key=H#&sort=invalid`) → fall back silently to defaults
-  (`key='all'`, `sort='created-desc'`) without throwing.
+  `/chord-sheets?key=H#&sort=invalid` or legacy `?sort=created-desc`) → fall
+  back silently to defaults (`key='all'`, `sort='updated-desc'` per Spec
+  `005-chord-sheets-list`) without throwing.
 - **EC-5:** Optional fields omitted (`key === null`, `tempo === null`,
-  `capo === 0`) → cards omit null key/tempo chips and zero-capo noise; Detail
-  displays `"Guitarra"` and `"Sin capo"` and **omits** `Tonalidad`/`Tempo`
-  chips cleanly without empty gaps; list filter `"Sin tonalidad"` (`key=none`)
-  isolates sheets with `key === null`.
+  `capo === 0`) → table renders muted `"—"` for null key/tempo (with
+  screen-reader labels and always sorted last) and `"Sin capo"` for `capo === 0`
+  *(amended by Spec `005-chord-sheets-list` `EC-1`)*; Detail displays
+  `"Guitarra"` and `"Sin capo"` and **omits** `Tonalidad`/`Tempo` chips cleanly
+  without empty gaps; list filter `"Sin tonalidad"` (`key=none`) isolates
+  sheets with `key === null`.
 - **EC-6:** `content` begins with leading spaces on line 1 (e.g.
   `"      Am    G\nHoy vuelvo a cantar"`) or contains Windows `\r\n` line
   endings → leading spaces are preserved intact and `\r\n` normalizes to `\n`

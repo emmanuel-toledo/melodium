@@ -130,6 +130,7 @@ export function ChordSheetContentEditor({
           </h2>
 
           <Label htmlFor={textareaId} className="text-xs font-medium text-muted-foreground">
+            <span className="sr-only">{CHORD_SHEET_COPY.contentAriaLabel}</span>
             <span aria-hidden="true" className="text-destructive">
               *
             </span>

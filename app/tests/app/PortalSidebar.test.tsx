@@ -57,7 +57,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     vi.clearAllMocks()
   })
 
-  it('renders Melodium brand lockup at top, primary links, Setlists, Configuraciones pinned at bottom, and compact account footer', async () => {
+  it('renders Melodium brand lockup at top, primary links, Setlists, Configuración pinned at bottom, and compact account footer', async () => {
     const { container } = renderSidebar({}, '/')
 
     const aside = screen.getByRole('complementary', { name: 'Menú lateral' })
@@ -89,11 +89,15 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       name: 'Setlists',
     })
     const settingsBtn = within(bottomList).getByRole('button', {
-      name: 'Configuraciones',
+      name: 'Configuración',
     })
 
     expect(homeLink).toHaveAttribute('href', '/')
     expect(homeLink).toHaveAttribute('aria-current', 'page')
+    expect(homeLink).toHaveClass(
+      'aria-[current=page]:bg-accent/90',
+      'aria-[current=page]:font-semibold',
+    )
     expect(sheetsLink).toHaveAttribute('href', '/chord-sheets')
     expect(sheetsLink).not.toHaveAttribute('aria-current')
     expect(setlistsBtn).toHaveAttribute('aria-description', 'Próximamente')
@@ -124,7 +128,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 
-  it('fires Spanish Sonner toasts with stable IDs for Setlists and Configuraciones without navigating', async () => {
+  it('fires Spanish Sonner toasts with stable IDs for Setlists and Configuración without navigating', async () => {
     const user = userEvent.setup()
     renderSidebar({}, '/')
 
@@ -134,9 +138,9 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       { id: 'portal-nav-setlists' },
     )
 
-    await user.click(screen.getByRole('button', { name: 'Configuraciones' }))
+    await user.click(screen.getByRole('button', { name: 'Configuración' }))
     expect(toastInfoMock).toHaveBeenCalledWith(
-      'Configuraciones estará disponible próximamente.',
+      'Configuración estará disponible próximamente.',
       { id: 'portal-nav-settings' },
     )
   })
@@ -179,7 +183,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
 
     expect(screen.getByRole('button', { name: 'Setlists' })).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: 'Configuraciones' }),
+      screen.getByRole('button', { name: 'Configuración' }),
     ).toBeDisabled()
     expect(
       screen.getByRole('button', { name: 'Cerrando sesión…' }),

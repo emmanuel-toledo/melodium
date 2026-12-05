@@ -194,7 +194,7 @@ export function ChordLibraryPanel({
               }
               placeholder={CHORD_SHEET_COPY.chordLibrarySearchPlaceholder}
               aria-label={CHORD_SHEET_COPY.chordLibrarySearchLabel}
-              className="h-9 pr-8 pl-8 text-base md:text-xs"
+              className="h-10 pr-8 pl-8 text-base md:text-xs"
             />
           </div>
 
@@ -253,7 +253,7 @@ export function ChordLibraryPanel({
           <SelectTrigger
             id={qualityId}
             aria-label={CHORD_SHEET_COPY.chordLibraryQualityLabel}
-            className="h-9 w-full text-base md:text-xs"
+            className="h-10! w-full text-base md:text-xs"
           >
             <SelectValue />
           </SelectTrigger>

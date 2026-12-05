@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, Plus, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Alert,
@@ -12,44 +11,51 @@ import { Skeleton } from '@/shared/components/shadcn/ui/skeleton'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useDeleteChordSheet } from '../apis/mutations/chordSheet.mutations'
 import { useChordSheets } from '../apis/queries/chordSheet.queries'
-import { ChordSheetCard } from '../components/ChordSheetCard'
+import { ChordSheetCreateBanner } from '../components/ChordSheetCreateBanner'
 import { ChordSheetEmptyState } from '../components/ChordSheetEmptyState'
+import { ChordSheetsTable } from '../components/ChordSheetsTable'
 import { ChordSheetToolbar } from '../components/ChordSheetToolbar'
 import { DeleteChordSheetDialog } from '../components/DeleteChordSheetDialog'
 import { useChordSheetFilters } from '../hooks/useChordSheetFilters'
 import type { ChordSheet } from '../interfaces/chordSheet.interface'
-import {
-  CHORD_SHEET_COPY,
-  CHORD_SHEETS_ROUTES,
-} from '../utils/chordSheetConstants'
+import { CHORD_SHEET_COPY } from '../utils/chordSheetConstants'
 import { filterAndSortChordSheets } from '../utils/filterAndSortChordSheets'
 
-function ListSkeletonGrid() {
+function ListTableSkeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
       aria-label="Cargando hojas de acordes…"
-      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      className="flex flex-col"
     >
-      {Array.from({ length: 6 }).map((_, index) => (
-        <div
-          key={index}
-          className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6"
-        >
-          <Skeleton className="h-6 w-3/4" />
-          <div className="flex gap-2">
-            <Skeleton className="h-5 w-16 rounded-full" />
-            <Skeleton className="h-5 w-10 rounded-full" />
+      <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+        <Skeleton className="h-10 flex-1 rounded-xl" />
+        <Skeleton className="h-10 w-full rounded-xl sm:w-52" />
+      </div>
+
+      <div className="divide-y divide-border/70">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div
+            key={index}
+            className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5"
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-5 w-48 max-w-full" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+            <Skeleton className="hidden h-4 w-20 md:block" />
+            <Skeleton className="hidden h-5 w-11 rounded-full md:block" />
+            <Skeleton className="hidden h-4 w-16 md:block" />
+            <Skeleton className="hidden h-5 w-16 rounded-full md:block" />
+            <Skeleton className="hidden h-4 w-24 md:block" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="size-8 rounded-full" />
+            </div>
           </div>
-          <Skeleton className="h-16 w-full rounded-xl" />
-          <Skeleton className="h-4 w-24" />
-          <div className="flex justify-end gap-2 pt-2">
-            <Skeleton className="h-8 w-20 rounded-full" />
-            <Skeleton className="h-8 w-20 rounded-full" />
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   )
 }
@@ -58,11 +64,14 @@ export function ChordSheetsListPage() {
   const authorId = useSessionStore((state) => state.profile?.id)
   const {
     filters,
+    sortColumn,
+    sortDirection,
     hasActiveFilters,
     currentSearch,
     setQuery,
     setKey,
     setSort,
+    toggleColumnSort,
     clearFilters,
   } = useChordSheetFilters()
 
@@ -91,85 +100,76 @@ export function ChordSheetsListPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:py-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            {CHORD_SHEET_COPY.listTitle}
-          </h1>
-          <p className="text-sm text-muted-foreground sm:text-base">
-            {CHORD_SHEET_COPY.listSubtitle}
-          </p>
-        </div>
-
-        <Button
-          asChild
-          className="w-full scroll-mt-20 gap-x-2 sm:w-auto"
-          variant="default"
-        >
-          <Link to={CHORD_SHEETS_ROUTES.create}>
-            <Plus />
-            {CHORD_SHEET_COPY.newCta}
-          </Link>
-        </Button>
+    <div className="mx-auto flex w-full max-w-[90rem] flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          {CHORD_SHEET_COPY.listTitle}
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          {CHORD_SHEET_COPY.listSubtitle}
+        </p>
       </div>
 
-      {isLoading ? (
-        <ListSkeletonGrid />
-      ) : isError ? (
-        <Alert variant="destructive" role="alert">
-          <AlertCircle aria-hidden="true" />
-          <AlertTitle>{CHORD_SHEET_COPY.listLoadError}</AlertTitle>
-          <AlertDescription className="mt-2 flex flex-col items-start gap-3">
-            <span>Revisa tu conexión e intenta cargar tus hojas nuevamente.</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void refetch()}
-              className="scroll-mt-20"
-            >
-              <RefreshCw data-icon="inline-start" />
-              {CHORD_SHEET_COPY.retryAction}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : sheets.length === 0 ? (
-        <ChordSheetEmptyState variant="library" />
-      ) : (
-        <>
-          <ChordSheetToolbar
-            filters={filters}
-            hasActiveFilters={hasActiveFilters}
-            visibleCount={filteredSheets.length}
-            totalCount={sheets.length}
-            onQueryChange={setQuery}
-            onKeyChange={setKey}
-            onSortChange={setSort}
-            onClearFilters={clearFilters}
-          />
+      <ChordSheetCreateBanner />
 
-          {filteredSheets.length === 0 ? (
-            <ChordSheetEmptyState
-              variant="filtered"
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+        {isLoading ? (
+          <ListTableSkeleton />
+        ) : isError ? (
+          <div className="p-4 sm:p-5">
+            <Alert variant="destructive" role="alert">
+              <AlertCircle aria-hidden="true" />
+              <AlertTitle>{CHORD_SHEET_COPY.listLoadError}</AlertTitle>
+              <AlertDescription className="mt-2 flex flex-col items-start gap-3">
+                <span>
+                  Revisa tu conexión e intenta cargar tus hojas nuevamente.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refetch()}
+                  className="scroll-mt-20"
+                >
+                  <RefreshCw data-icon="inline-start" />
+                  {CHORD_SHEET_COPY.retryAction}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : sheets.length === 0 ? (
+          <ChordSheetEmptyState variant="library" />
+        ) : (
+          <>
+            <ChordSheetToolbar
+              filters={filters}
+              hasActiveFilters={hasActiveFilters}
+              visibleCount={filteredSheets.length}
+              totalCount={sheets.length}
+              onQueryChange={setQuery}
+              onKeyChange={setKey}
               onClearFilters={clearFilters}
             />
-          ) : (
-            <section aria-label="Lista de hojas de acordes">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredSheets.map((sheet) => (
-                  <ChordSheetCard
-                    key={sheet.id}
-                    sheet={sheet}
-                    fromSearch={currentSearch}
-                    onDeleteRequest={setSheetToDelete}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+
+            {filteredSheets.length === 0 ? (
+              <ChordSheetEmptyState
+                variant="filtered"
+                onClearFilters={clearFilters}
+              />
+            ) : (
+              <ChordSheetsTable
+                sheets={filteredSheets}
+                sortColumn={sortColumn}
+                sortDirection={sortDirection}
+                fromSearch={currentSearch}
+                onToggleColumnSort={toggleColumnSort}
+                onSelectSort={setSort}
+                onDeleteRequest={setSheetToDelete}
+              />
+            )}
+          </>
+        )}
+      </div>
 
       <DeleteChordSheetDialog
         open={sheetToDelete !== null}

@@ -3,9 +3,13 @@ import type { ChordSheet } from '@/features/chord-sheets/interfaces/chordSheet.i
 import {
   filterAndSortChordSheets,
   normalizeSearchText,
+  parseChordSheetSort,
+  toggleChordSheetColumnSort,
 } from '@/features/chord-sheets/utils/filterAndSortChordSheets'
 
-function makeSheet(overrides: Partial<ChordSheet> & { id: string }): ChordSheet {
+function makeSheet(
+  overrides: Partial<ChordSheet> & { id: string },
+): ChordSheet {
   return {
     type: 'chord-sheet',
     authorId: 'user-1',
@@ -14,38 +18,50 @@ function makeSheet(overrides: Partial<ChordSheet> & { id: string }): ChordSheet 
     key: null,
     tempo: null,
     capo: 0,
-    content: 'Am G C F',
+    content: '[Am] [G] [C] [F]',
     createdAt: new Date(2026, 10, 1, 10, 0),
     updatedAt: new Date(2026, 10, 1, 10, 0),
     ...overrides,
   }
 }
 
-describe('filterAndSortChordSheets (FR-6 / EC-3 / EC-5 / EC-29)', () => {
+describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
   const sheets: ChordSheet[] = [
     makeSheet({
       id: 'b',
       name: 'Canción de Otoño',
       key: 'Am',
+      tempo: 120,
+      capo: 2,
       createdAt: new Date(2026, 10, 10),
+      updatedAt: new Date(2026, 10, 12),
     }),
     makeSheet({
       id: 'a',
       name: 'Acústica en Sol',
       key: 'G',
+      tempo: 80,
+      capo: 10,
       createdAt: new Date(2026, 10, 20),
+      updatedAt: new Date(2026, 10, 25),
     }),
     makeSheet({
       id: 'c',
       name: 'Bossa sin tonalidad',
       key: null,
+      tempo: null,
+      capo: 0,
       createdAt: new Date(2026, 10, 15),
+      updatedAt: new Date(2026, 10, 18),
     }),
     makeSheet({
       id: 'd',
       name: 'Acústica en Sol',
-      key: 'G',
+      key: 'C',
+      tempo: 95,
+      capo: 0,
       createdAt: new Date(2026, 10, 20),
+      updatedAt: new Date(2026, 10, 25),
     }),
   ]
 
@@ -53,18 +69,49 @@ describe('filterAndSortChordSheets (FR-6 / EC-3 / EC-5 / EC-29)', () => {
     expect(normalizeSearchText('  Canción ACÚSTICA  ')).toBe('cancion acustica')
   })
 
+  it('parses and toggles column sorts with column-specific default directions', () => {
+    expect(parseChordSheetSort('updated-desc')).toEqual({
+      column: 'updated',
+      direction: 'desc',
+    })
+    expect(parseChordSheetSort('tempo-asc')).toEqual({
+      column: 'tempo',
+      direction: 'asc',
+    })
+
+    // Toggling active column flips asc <-> desc
+    expect(toggleChordSheetColumnSort('updated-desc', 'updated')).toBe(
+      'updated-asc',
+    )
+    expect(toggleChordSheetColumnSort('updated-asc', 'updated')).toBe(
+      'updated-desc',
+    )
+    expect(toggleChordSheetColumnSort('name-asc', 'name')).toBe('name-desc')
+    expect(toggleChordSheetColumnSort('name-desc', 'name')).toBe('name-asc')
+
+    // Activating an inactive column uses its default direction (desc for updated, asc for others)
+    expect(toggleChordSheetColumnSort('updated-desc', 'name')).toBe('name-asc')
+    expect(toggleChordSheetColumnSort('updated-desc', 'tempo')).toBe(
+      'tempo-asc',
+    )
+    expect(toggleChordSheetColumnSort('updated-desc', 'capo')).toBe('capo-asc')
+    expect(toggleChordSheetColumnSort('name-asc', 'updated')).toBe(
+      'updated-desc',
+    )
+  })
+
   it('filters by name ignoring case and diacritics', () => {
     const result = filterAndSortChordSheets(sheets, {
       q: 'cancion',
       key: 'all',
-      sort: 'created-desc',
+      sort: 'updated-desc',
     })
     expect(result.map((s) => s.id)).toEqual(['b'])
 
     const upper = filterAndSortChordSheets(sheets, {
       q: 'ACUSTICA',
       key: 'all',
-      sort: 'created-desc',
+      sort: 'updated-desc',
     })
     expect(upper.map((s) => s.id)).toEqual(['a', 'd'])
   })
@@ -73,24 +120,24 @@ describe('filterAndSortChordSheets (FR-6 / EC-3 / EC-5 / EC-29)', () => {
     const amOnly = filterAndSortChordSheets(sheets, {
       q: '',
       key: 'Am',
-      sort: 'created-desc',
+      sort: 'updated-desc',
     })
     expect(amOnly.map((s) => s.id)).toEqual(['b'])
 
     const keyless = filterAndSortChordSheets(sheets, {
       q: '',
       key: 'none',
-      sort: 'created-desc',
+      sort: 'updated-desc',
     })
     expect(keyless.map((s) => s.id)).toEqual(['c'])
   })
 
-  it('sorts across all 4 modes with Spanish collation and deterministic tie-breaking', () => {
+  it('sorts by updatedAt asc/desc and name asc/desc with Spanish collation', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
         key: 'all',
-        sort: 'created-desc',
+        sort: 'updated-desc',
       }).map((s) => s.id),
     ).toEqual(['a', 'd', 'c', 'b'])
 
@@ -98,7 +145,7 @@ describe('filterAndSortChordSheets (FR-6 / EC-3 / EC-5 / EC-29)', () => {
       filterAndSortChordSheets(sheets, {
         q: '',
         key: 'all',
-        sort: 'created-asc',
+        sort: 'updated-asc',
       }).map((s) => s.id),
     ).toEqual(['b', 'c', 'a', 'd'])
 
@@ -119,17 +166,114 @@ describe('filterAndSortChordSheets (FR-6 / EC-3 / EC-5 / EC-29)', () => {
     ).toEqual(['b', 'c', 'a', 'd'])
   })
 
-  it('breaks name ties by createdAt desc before id asc', () => {
-    const duplicates = [
-      makeSheet({ id: 'old', name: 'Lamento', createdAt: new Date(2026, 9, 1) }),
-      makeSheet({ id: 'new', name: 'Lamento', createdAt: new Date(2026, 10, 1) }),
-    ]
+  it('sorts by instrument asc/desc deterministically', () => {
     expect(
-      filterAndSortChordSheets(duplicates, {
+      filterAndSortChordSheets(sheets, {
         q: '',
         key: 'all',
-        sort: 'name-asc',
+        sort: 'instrument-asc',
       }).map((s) => s.id),
-    ).toEqual(['new', 'old'])
+    ).toEqual(['a', 'd', 'c', 'b'])
+
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'instrument-desc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'd', 'c', 'b'])
+  })
+
+  it('sorts by musical key in canonical order with null keys always last', () => {
+    // Canonical order: C (0), G (7), Am (21), null (last)
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'key-asc',
+      }).map((s) => s.id),
+    ).toEqual(['d', 'a', 'b', 'c'])
+
+    // Descending: Am, G, C, null (still last!)
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'key-desc',
+      }).map((s) => s.id),
+    ).toEqual(['b', 'a', 'd', 'c'])
+  })
+
+  it('sorts by numeric BPM with null tempo always last in both directions', () => {
+    // Numeric: 80 < 95 < 120, null last
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'tempo-asc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'd', 'b', 'c'])
+
+    // Numeric desc: 120 > 95 > 80, null still last
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'tempo-desc',
+      }).map((s) => s.id),
+    ).toEqual(['b', 'd', 'a', 'c'])
+  })
+
+  it('sorts by numeric capo fret (0 < 2 < 10)', () => {
+    // Ties on capo=0 broken by updatedAt desc ('d' before 'c')
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'capo-asc',
+      }).map((s) => s.id),
+    ).toEqual(['d', 'c', 'b', 'a'])
+
+    expect(
+      filterAndSortChordSheets(sheets, {
+        q: '',
+        key: 'all',
+        sort: 'capo-desc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'b', 'd', 'c'])
+  })
+
+  it('breaks ties by updatedAt desc, then createdAt desc, then id asc', () => {
+    const ties = [
+      makeSheet({
+        id: 'old-created',
+        name: 'Lamento',
+        tempo: null,
+        createdAt: new Date(2026, 9, 1),
+        updatedAt: new Date(2026, 10, 5),
+      }),
+      makeSheet({
+        id: 'new-created',
+        name: 'Lamento',
+        tempo: null,
+        createdAt: new Date(2026, 10, 1),
+        updatedAt: new Date(2026, 10, 5),
+      }),
+      makeSheet({
+        id: 'newest-updated',
+        name: 'Lamento',
+        tempo: null,
+        createdAt: new Date(2026, 8, 1),
+        updatedAt: new Date(2026, 10, 10),
+      }),
+    ]
+
+    expect(
+      filterAndSortChordSheets(ties, {
+        q: '',
+        key: 'all',
+        sort: 'tempo-asc',
+      }).map((s) => s.id),
+    ).toEqual(['newest-updated', 'new-created', 'old-created'])
   })
 })

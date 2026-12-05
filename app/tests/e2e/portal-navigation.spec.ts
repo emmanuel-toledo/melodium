@@ -54,14 +54,14 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
       'page',
     )
 
-    // AC-4: Setlists & Configuraciones show Spanish toasts without navigation
+    // AC-4: Setlists & Configuración show Spanish toasts without navigation
     await sidebar.getByRole('button', { name: 'Setlists' }).click()
     await expect(
       page.getByText('Setlists estará disponible próximamente.'),
     ).toBeVisible()
-    await sidebar.getByRole('button', { name: 'Configuraciones' }).click()
+    await sidebar.getByRole('button', { name: 'Configuración' }).click()
     await expect(
-      page.getByText('Configuraciones estará disponible próximamente.'),
+      page.getByText('Configuración estará disponible próximamente.'),
     ).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
 
