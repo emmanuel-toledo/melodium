@@ -45,7 +45,11 @@ export const chordSheetsRoutes: RouteObject[] = [
         element: <ChordSheetCreatePage />,
         handle: { layoutMode: 'studio' },
       },
-      { path: ':chordSheetId', element: <ChordSheetDetailPage /> },
+      {
+        path: ':chordSheetId',
+        element: <ChordSheetDetailPage />,
+        handle: { layoutMode: 'studio' },
+      },
       {
         path: ':chordSheetId/edit',
         element: <ChordSheetEditPage />,

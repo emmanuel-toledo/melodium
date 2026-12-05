@@ -1,0 +1,182 @@
+import { ChevronLeft, ChevronRight, Music2, Plus } from 'lucide-react'
+import { cn } from '@/shared/utils/cn'
+import type { ChordDefinition } from '../../interfaces/chordDiagram.interface'
+import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
+import {
+  getVoicingMaxFret,
+  transposeChordSymbol,
+} from '../../utils/guitarChords'
+import { GuitarChordDiagram } from './GuitarChordDiagram'
+
+export interface ChordDiagramCardProps {
+  /** Written chord title (and symbol inserted when clicking `Insertar`). */
+  displaySymbol: string
+  definition: ChordDefinition | null
+  isBaseFallback?: boolean
+  capo: number
+  voicingIndex: number
+  onVoicingChange?: (nextIndex: number) => void
+  /** Omitted in read-only views (e.g. Detail page) to hide the `Insertar` action. */
+  onInsert?: (symbol: string) => void
+  disabled?: boolean
+  className?: string
+}
+
+const HIGH_FRET_THRESHOLD = 19
+
+/**
+ * Compact studio-styled chord card displaying the written chord title,
+ * capo-aware sounding pitch badge, SVG guitar diagram (or calm unavailable fallback),
+ * non-dirtying voicing cycler (`1/N`), and optional click-to-insert action (Spec 003 FR-19..FR-23).
+ */
+export function ChordDiagramCard({
+  displaySymbol,
+  definition,
+  isBaseFallback = false,
+  capo,
+  voicingIndex,
+  onVoicingChange,
+  onInsert,
+  disabled = false,
+  className,
+}: ChordDiagramCardProps) {
+  const voicings = definition?.voicings ?? []
+  const voicingCount = voicings.length
+  const safeVoicingIndex =
+    voicingCount > 0
+      ? ((voicingIndex % voicingCount) + voicingCount) % voicingCount
+      : 0
+  const activeVoicing = voicingCount > 0 ? voicings[safeVoicingIndex] : null
+
+  const transposedSymbol =
+    capo > 0 ? transposeChordSymbol(displaySymbol, capo) : undefined
+
+  const showCapoHeaderPill =
+    capo > 0 && activeVoicing !== null && activeVoicing.baseFret > 1
+
+  const showHighFretNote =
+    capo > 0 &&
+    activeVoicing !== null &&
+    capo + getVoicingMaxFret(activeVoicing) > HIGH_FRET_THRESHOLD
+
+  const handlePreviousVoicing = () => {
+    if (!onVoicingChange || voicingCount <= 1) return
+    onVoicingChange((safeVoicingIndex - 1 + voicingCount) % voicingCount)
+  }
+
+  const handleNextVoicing = () => {
+    if (!onVoicingChange || voicingCount <= 1) return
+    onVoicingChange((safeVoicingIndex + 1) % voicingCount)
+  }
+
+  const showVoicingControls = voicingCount > 1 && onVoicingChange !== undefined
+  const hasFooter = showVoicingControls || onInsert !== undefined
+
+  return (
+    <article
+      data-slot="chord-diagram-card"
+      className={cn(
+        'flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/80 bg-background/75 px-5 py-4 transition-colors hover:border-primary/35 motion-reduce:transition-none',
+        className,
+      )}
+    >
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-1.5">
+          <h3 className="truncate font-mono text-sm font-semibold text-foreground">
+            {displaySymbol}
+          </h3>
+          {showCapoHeaderPill && (
+            <span className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+              {CHORD_SHEET_COPY.capoBarLabel(capo)}
+            </span>
+          )}
+        </div>
+
+        {transposedSymbol !== undefined && (
+          <p className="inline-flex w-fit max-w-full truncate rounded-md bg-accent px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-foreground">
+            {CHORD_SHEET_COPY.soundsLikeLabel(transposedSymbol)}
+          </p>
+        )}
+
+        {isBaseFallback && (
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            {CHORD_SHEET_COPY.baseVoicingNote}
+          </p>
+        )}
+
+        {showHighFretNote && (
+          <p className="text-[10px] leading-tight font-medium text-muted-foreground">
+            {CHORD_SHEET_COPY.highFretNote}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-1 items-center justify-center py-0.5">
+        {activeVoicing !== null && definition !== null ? (
+          <GuitarChordDiagram
+            displaySymbol={displaySymbol}
+            canonicalSymbol={definition.symbol}
+            voicing={activeVoicing}
+            capo={capo}
+            transposedSymbol={transposedSymbol}
+            isBaseFallback={isBaseFallback}
+            className="mx-auto h-auto w-full max-w-[116px]"
+          />
+        ) : (
+          <div className="flex min-h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/35 px-2 py-4 text-center">
+            <Music2
+              aria-hidden="true"
+              className="size-4 text-muted-foreground/80"
+            />
+            <span className="text-[11px] leading-snug text-muted-foreground">
+              {CHORD_SHEET_COPY.diagramUnavailable}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {hasFooter && (
+        <div className="flex flex-col gap-1.5">
+          {showVoicingControls && (
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                onClick={handlePreviousVoicing}
+                aria-label={CHORD_SHEET_COPY.previousVoicingLabel(displaySymbol)}
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              >
+                <ChevronLeft aria-hidden="true" className="size-3.5" />
+              </button>
+
+              <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                {safeVoicingIndex + 1}/{voicingCount}
+              </span>
+
+              <button
+                type="button"
+                onClick={handleNextVoicing}
+                aria-label={CHORD_SHEET_COPY.nextVoicingLabel(displaySymbol)}
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              >
+                <ChevronRight aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          )}
+
+          {onInsert !== undefined && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onInsert(displaySymbol)}
+              aria-label={CHORD_SHEET_COPY.insertChordAriaLabel(displaySymbol)}
+              className="inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-border bg-secondary/75 px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+            >
+              <Plus aria-hidden="true" className="size-3 shrink-0" />
+              <span>{CHORD_SHEET_COPY.insertChordAction}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}

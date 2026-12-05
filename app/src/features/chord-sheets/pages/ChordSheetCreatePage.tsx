@@ -5,7 +5,7 @@ import { useCreateChordSheet } from '../apis/mutations/chordSheet.mutations'
 import {
   ChordSheetForm,
   type ChordSheetFormSubmitHelpers,
-} from '../components/ChordSheetForm'
+} from '../components/editor/ChordSheetForm'
 import type { CreateChordSheetInput } from '../interfaces/chordSheet.interface'
 import type { ChordSheetFormValues } from '../types/chordSheet.form.type'
 import {

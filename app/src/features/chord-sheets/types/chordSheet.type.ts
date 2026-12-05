@@ -62,3 +62,5 @@ export type ChordSheetSort =
   | 'capo-desc'
 
 export type ChordSheetFormMode = 'create' | 'edit'
+
+export type ChordSheetReaderFontScale = 'sm' | 'md' | 'lg' | 'xl'

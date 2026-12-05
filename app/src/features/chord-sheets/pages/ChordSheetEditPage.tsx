@@ -12,11 +12,11 @@ import { isApiError } from '@/shared/interfaces/apiError.interface'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useUpdateChordSheet } from '../apis/mutations/chordSheet.mutations'
 import { useChordSheet } from '../apis/queries/chordSheet.queries'
+import { ChordSheetNotFound } from '../components/common/ChordSheetNotFound'
 import {
   ChordSheetForm,
   type ChordSheetFormSubmitHelpers,
-} from '../components/ChordSheetForm'
-import { ChordSheetNotFound } from '../components/ChordSheetNotFound'
+} from '../components/editor/ChordSheetForm'
 import type {
   ChordSheetNavState,
   UpdateChordSheetInput,

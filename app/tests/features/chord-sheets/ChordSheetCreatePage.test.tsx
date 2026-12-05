@@ -93,7 +93,10 @@ describe('ChordSheetCreatePage', () => {
     expect(await axe(container)).toHaveNoViolations()
 
     await user.type(screen.getByLabelText(/Nombre/), 'Canción Nueva')
-    await user.type(screen.getByLabelText(/Contenido/), 'Solo letra sin acordes')
+    await user.type(
+      screen.getByRole('textbox', { name: /Contenido/ }),
+      'Solo letra sin acordes',
+    )
     await user.click(
       screen.getByRole('button', { name: 'Guardar hoja de acordes' }),
     )
@@ -114,7 +117,10 @@ describe('ChordSheetCreatePage', () => {
     renderCreatePage()
 
     await user.type(screen.getByLabelText(/Nombre/), 'Con fallo')
-    await user.type(screen.getByLabelText(/Contenido/), 'Texto guardado en form')
+    await user.type(
+      screen.getByRole('textbox', { name: /Contenido/ }),
+      'Texto guardado en form',
+    )
     await user.click(
       screen.getByRole('button', { name: 'Guardar hoja de acordes' }),
     )

@@ -94,9 +94,22 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(page.getByText('120 BPM')).toBeVisible()
     await expect(page.getByText('Capotraste: Traste 2')).toBeVisible()
 
-    // Exact leading spaces preserved in monospace canvas
-    const pre = page.locator('pre[aria-label="Contenido de la hoja de acordes"]')
-    await expect(pre).toHaveText(alignedContent)
+    // Exact leading spaces preserved in read-only ChordSheetReader (Spec 006 FR-4)
+    const detailReader = page.locator('[data-slot="chord-sheet-reader"]')
+    await expect(detailReader).toBeVisible()
+    const lyricLines = detailReader.locator('[data-slot="reader-lyric-line"]')
+    await expect(lyricLines).toHaveCount(3)
+    await expect(lyricLines.nth(0)).toHaveText('      Em        Bm')
+    await expect(lyricLines.nth(1)).toHaveText('Me quieren agitar')
+    await expect(lyricLines.nth(2)).toHaveText('      Am        Em')
+
+    // On-demand Info popover displays creation timestamp and closes via Escape (Spec 006 FR-2)
+    await page.locator('[data-slot="detail-info-trigger"]').click()
+    const infoPopover = page.locator('[data-slot="detail-info-popover"]')
+    await expect(infoPopover).toBeVisible()
+    await expect(infoPopover.getByText(/Creada el /)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(infoPopover).not.toBeVisible()
 
     // Edit: submit stays disabled until dirty
     await page.getByRole('link', { name: 'Editar' }).click()
@@ -631,7 +644,7 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(page.getByLabel(/Nombre/)).toBeFocused()
     await expect(page.getByText('El nombre es obligatorio.')).toBeVisible()
 
-    // Save sheet → Detail page must NOT show editor Library, and MUST show read-only Used Chords (FR-23 / AC-18)
+    // Save sheet → Detail Live Reading Studio (Spec 006 FR-1..FR-8, Spec 004 FR-5)
     await page.getByLabel(/Nombre/).fill('Acústica con Capo')
     await selectRadixOption(page, 'Tonalidad', 'G')
     await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
@@ -639,19 +652,21 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Acústica con Capo' }),
     ).toBeVisible()
-    await expect(portalSidebar).toHaveAttribute('data-state', 'expanded')
+    // Detail runs in studio mode: auto-collapses PortalSidebar & omits global footer
+    await expect(portalSidebar).toHaveAttribute('data-state', 'collapsed')
     await expect
       .poll(async () => (await measureTopHeader()).width)
-      .toBe(homeHeader.width)
+      .toBe(studioHeader.width)
     await expect(
       page.getByRole('complementary', { name: 'Herramientas de acordes' }),
     ).toHaveCount(0)
-    // Detail keeps global footer
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(page.getByRole('contentinfo')).toHaveCount(0)
 
+    const detailLeftPane = page.locator('[data-slot="detail-left-pane"]')
     const detailAside = page.getByRole('complementary', {
       name: 'Acordes en esta hoja',
     })
+    await expect(detailLeftPane).toHaveAttribute('data-state', 'open')
     await expect(detailAside).toBeVisible()
     await expect(detailAside.getByText('Suena como A')).toBeVisible()
     await expect(
@@ -660,11 +675,87 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(
       detailAside.getByRole('button', { name: /Insertar/ }),
     ).toHaveCount(0)
+    await expect(page.getByText('Biblioteca de acordes')).toHaveCount(0)
 
-    // Desktop toggle hides and restores read-only chords sidebar cleanly
+    // Temporary in-memory transposition +2 st syncs reader, header key badge, left panel, hovercard & modal
+    const detailTransposeUp = page.getByRole('button', {
+      name: 'Subir un semitono',
+    })
+    await detailTransposeUp.click()
+    await detailTransposeUp.click()
+    await expect(
+      page.locator('[data-slot="detail-transpose-offset"]'),
+    ).toHaveText('+2 st')
+    await expect(page.locator('[data-slot="detail-key-badge"]')).toContainText(
+      'G',
+    )
+    await expect(page.locator('[data-slot="detail-key-badge"]')).toContainText(
+      'A',
+    )
+    await expect(
+      detailAside.locator('[data-slot="used-chords-transpose-notice"]'),
+    ).toHaveText('Vista transpuesta (+2 st)')
+
+    // Hover transposed chord "A" (original "G") -> hovercard visible, Escape dismisses
+    const detailAButton = page
+      .locator('[data-slot="reader-chord-button"][data-chord="A"]')
+      .first()
+    await detailAButton.hover()
+    const detailHoverCard = page.locator('[data-slot="chord-preview-hover-card"]')
+    await expect(detailHoverCard).toBeVisible()
+    await expect(detailHoverCard.getByText('Original: G')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(detailHoverCard).toHaveCount(0)
+
+    // Click transposed chord "A" -> modal opens, cycle voicing 1/3 -> 2/3 syncs with left panel
+    await detailAButton.click()
+    const detailModal = page.locator('[data-slot="chord-diagram-modal"]')
+    await expect(detailModal).toBeVisible()
+    await detailModal
+      .getByRole('button', { name: 'Siguiente posición de A' })
+      .click()
+    await expect(detailModal.getByText('2/3')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(detailModal).not.toBeVisible()
+    const detailAsideACard = detailAside
+      .getByRole('heading', { name: 'A', exact: true })
+      .locator('xpath=ancestor::article[@data-slot="chord-diagram-card"]')
+    await expect(detailAsideACard.getByText('2/3')).toBeVisible()
+
+    // Persisted reading font scale A+ survives reload while temporary transposition resets to 0 st
+    await page.getByRole('button', { name: 'Aumentar tamaño del texto' }).click()
+    await expect(
+      page.locator('[data-slot="detail-font-scale-value"]'),
+    ).toHaveText('119%')
+    await expect(
+      page.locator('[data-slot="chord-sheet-reader"]'),
+    ).toHaveAttribute('data-font-scale', 'lg')
+
+    await page.reload()
+    await expect(
+      page.locator('[data-slot="detail-font-scale-value"]'),
+    ).toHaveText('119%')
+    await expect(
+      page.locator('[data-slot="chord-sheet-reader"]'),
+    ).toHaveAttribute('data-font-scale', 'lg')
+    await expect(
+      page.locator('[data-slot="detail-transpose-offset"]'),
+    ).toHaveText('0 st')
+
+    // On-demand Info popover opens and closes on Escape
+    await page.locator('[data-slot="detail-info-trigger"]').click()
+    const detailInfoPopover = page.locator('[data-slot="detail-info-popover"]')
+    await expect(detailInfoPopover).toBeVisible()
+    await expect(detailInfoPopover.getByText(/Creada el /)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(detailInfoPopover).not.toBeVisible()
+
+    // Desktop toggle hides and restores read-only left chords panel cleanly
     await page.getByRole('button', { name: 'Ocultar acordes' }).click()
-    await expect(detailAside).toHaveCount(0)
+    await expect(detailLeftPane).toHaveAttribute('data-state', 'closed')
+    await expect(detailAside).not.toBeVisible()
     await page.getByRole('button', { name: 'Mostrar acordes (2)' }).click()
+    await expect(detailLeftPane).toHaveAttribute('data-state', 'open')
     await expect(detailAside).toBeVisible()
 
     // Edit inherits persisted localStorage panel state (left collapsed, right open) across navigation & reload
@@ -714,22 +805,23 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await page.getByRole('link', { name: 'Cancelar' }).click()
     await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
     await page.setViewportSize({ width: 320, height: 640 })
-    const detailMobileBar = page.locator('[data-slot="detail-chords-mobile-bar"]')
-    await expect(detailMobileBar).toBeVisible()
-    await expect(detailMobileBar.getByText('Acordes (2)')).toBeVisible()
-    await detailMobileBar.getByRole('button', { name: 'Ver diagramas' }).click()
-    await expect(
-      detailMobileBar.getByRole('region', {
-        name: 'Diagramas de acordes de esta hoja',
-      }),
-    ).toBeVisible()
     const detailMobileOverflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >
         document.documentElement.clientWidth,
     )
     expect(detailMobileOverflow).toBe(false)
-    await detailMobileBar.getByRole('button', { name: 'Ocultar' }).click()
+
+    await page.locator('[data-slot="toggle-detail-chords-panel"]').click()
+    const detailChordsDrawer = page.locator('[data-slot="detail-chords-drawer"]')
+    await expect(detailChordsDrawer).toBeVisible()
+    await expect(detailChordsDrawer).toHaveAttribute('data-side', 'left')
+    await expect(detailChordsDrawer.getByText('Suena como A')).toBeVisible()
+    await expect(
+      detailChordsDrawer.getByRole('button', { name: /Insertar/ }),
+    ).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(detailChordsDrawer).not.toBeVisible()
 
     // Open Edit at 320px → zero page overflow + dual Sheet drawers (left Chords + right Metadata)
     await page.getByRole('link', { name: 'Editar' }).click()
@@ -848,6 +940,15 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
       chordsSidebar.locator('[data-slot="used-chords-transpose-notice"]'),
     ).toHaveText('Vista transpuesta (+2 st)')
 
+    // Scale reading font in Editor Read mode -> syncs to Detail via shared localStorage preference
+    await page.getByRole('button', { name: 'Aumentar tamaño del texto' }).click()
+    await expect(
+      page.locator('[data-slot="reader-font-scale-value"]'),
+    ).toHaveText('119%')
+    await expect(
+      page.locator('[data-slot="chord-sheet-reader"]'),
+    ).toHaveAttribute('data-font-scale', 'lg')
+
     // Desktop mouse hover on transposed chord "A" (original "G") → floating hovercard visible, Escape dismisses (WCAG 1.4.13)
     const readerAButton = page
       .locator('[data-slot="reader-chord-button"][data-chord="A"]')
@@ -893,9 +994,25 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
 
     await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
     await expect(page.getByText('Tonalidad: F#m')).toBeVisible()
+    // Shared reading font scale (119% / lg) set in Editor Read mode is automatically active in Detail
     await expect(
-      page.locator('pre[aria-label="Contenido de la hoja de acordes"]'),
-    ).toContainText('[F#m]Me quieren agi[C#m]tar')
+      page.locator('[data-slot="detail-font-scale-value"]'),
+    ).toHaveText('119%')
+    const savedDetailReader = page.locator('[data-slot="chord-sheet-reader"]')
+    await expect(savedDetailReader).toBeVisible()
+    await expect(savedDetailReader).toHaveAttribute('data-font-scale', 'lg')
+    await expect(
+      savedDetailReader
+        .locator('[data-slot="reader-chord-button"][data-chord="F#m"]')
+        .first(),
+    ).toBeVisible()
+    await expect(
+      savedDetailReader
+        .locator('[data-slot="reader-chord-button"][data-chord="C#m"]')
+        .first(),
+    ).toBeVisible()
+    await expect(savedDetailReader).toContainText('Me quieren agi')
+    await expect(savedDetailReader).toContainText('tar')
 
     // Mobile 320x640 check in Edit: scrollable section bar + Read tap modal with zero horizontal page overflow
     const dismissToast = page.getByRole('button', {
@@ -919,6 +1036,14 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     expect(writeMobileOverflow).toBe(false)
 
     await page.locator('[data-slot="view-mode-read"]').click()
+    await expect(
+      page.locator('[data-slot="reader-font-scale-value"]'),
+    ).toHaveText('119%')
+    // Scale up to xl (138%) on 320px mobile viewport and confirm zero page-level horizontal overflow
+    await page.getByRole('button', { name: 'Aumentar tamaño del texto' }).click()
+    await expect(
+      page.locator('[data-slot="reader-font-scale-value"]'),
+    ).toHaveText('138%')
     const readMobileOverflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >

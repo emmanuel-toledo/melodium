@@ -90,12 +90,11 @@ sheet contains no bracketed chords.
   `h-14` top bar, auto-collapsing the desktop sidebar to mini-rail upon entering
   `layoutMode: 'studio'` routes*;
   List fits within `max-w-5xl` *(amended to `max-w-[90rem]` by Spec
-  `005-chord-sheets-list` `FR-1`)* with global footer, Detail uses `max-w-6xl` when
-  showing its sticky chords sidebar or `max-w-4xl` in clean single-column
-  reading mode per `FR-23` with global footer, and Create/Edit declare route
-  metadata `handle: { layoutMode: 'studio' }` so `RootLayout` locks desktop
-  height to `lg:h-dvh lg:overflow-hidden` for independent panel scrolling and
-  omits the global footer per `FR-18`):
+  `005-chord-sheets-list` `FR-1`)* with global footer, and Detail, Create, and
+  Edit declare route metadata `handle: { layoutMode: 'studio' }` *(Detail
+  amended by Spec `006-chord-sheet-detail` `FR-1`)* so `RootLayout` locks
+  desktop height to `lg:h-dvh lg:overflow-hidden` for independent panel
+  scrolling and omits the global footer per `FR-18` / `006 FR-1`):
   - `/chord-sheets` — List page (`ChordSheetsListPage`)
   - `/chord-sheets/new` — Create page (`ChordSheetCreatePage`)
   - `/chord-sheets/:chordSheetId` — Read-only detail page (`ChordSheetDetailPage`)
@@ -353,34 +352,15 @@ sheet contains no bracketed chords.
   - **Non-intrusive guarantee:** Never overwrites or prompts when the user has
     explicitly chosen a key; stays completely silent when `detectMusicalKey`
     returns `null` or when the user already clicked `"Ignorar"`.
-- **FR-10 (Read-only Detail page `/chord-sheets/:chordSheetId`):**
-  - Fetches the document via React Query (`useChordSheet`).
-  - Handles all async states:
-    - **Loading:** Accessible skeleton (`aria-busy="true"`).
-    - **Not found / unauthorized (`status === 403 || status === 404`):**
-      Neutral `ChordSheetNotFound` (`FR-14`).
-    - **Transient network/server error (`status === 0 || status >= 500`):**
-      Accessible error `Alert` (`"No pudimos cargar esta hoja de acordes."`)
-      with `"Reintentar"` button calling `refetch()`.
-  - Renders top bar with `"Volver a hojas de acordes"` link (preserving prior
-    list search string from navigation state when present, otherwise
-    `/chord-sheets`) and action controls `"Editar"` (link to
-    `/chord-sheets/:chordSheetId/edit`, forwarding list state) and `"Eliminar"`
-    (button opening the confirmation `AlertDialog`).
-  - Displays `<h1>` composition `name` (`break-words` safe at `320px`), Spanish
-    creation date (`"Creada el 30 nov 2026"`) and, when
-    `updatedAt.getTime() > createdAt.getTime()`, edited timestamp
-    (`"Editada el <fecha>"` if on a different local calendar day, or
-    `"Editada el <fecha>, HH:mm"` if edited on the same local calendar day).
-  - Clean metadata strip displays `"Guitarra"`, Capotraste (`"Sin capo"` or
-    `"Traste N"`), and **omits** `Tonalidad` and `Tempo` chips whenever they are
-    `null` (no empty placeholders or gaps).
-  - Read-only monospace chord sheet canvas (`<pre>` with
-    `font-mono whitespace-pre overflow-x-auto`, `tabIndex={0}`,
-    `aria-label="Contenido de la hoja de acordes"`) preserving exact
-    chord-over-lyric alignment on every viewport without causing page-level
-    horizontal overflow, paired with the read-only always-visible used chords
-    view when the sheet contains bracketed chords (`FR-23`).
+- **FR-10 (Read-only Detail page `/chord-sheets/:chordSheetId`):** *(Superseded
+  by Spec `006-chord-sheet-detail` `FR-1..FR-9`: adopts `layoutMode: 'studio'`,
+  compact studio header with live musical badges + on-demand `Info` popover for
+  creation/edited timestamps, compact `"Editar"` + discrete `"Eliminar"` icon
+  button, collapsible left read-only chords panel / `< lg` left `Sheet` drawer,
+  interactive read-only `ChordSheetReader` with hovercard/modal diagrams,
+  temporary in-memory transposition `-11..+11`, and persisted `rem`/`em`
+  `A− / A+` font scaling; async loading/403/404/retry and permanent delete
+  semantics remain unchanged.)*
 - **FR-11 (Edit page `/chord-sheets/:chordSheetId/edit`):**
   - Fetches the existing chord sheet via `useChordSheet`; renders skeleton while
     loading, neutral `ChordSheetNotFound` on `403`/`404` (`FR-14`), and
@@ -645,43 +625,15 @@ sheet contains no bracketed chords.
     requires zero external image/network requests, and adds zero new npm
     packages.
 - **FR-23 (Always-visible read-only used chords on Detail page `/chord-sheets/:chordSheetId`, v1.3.0):**
-  - Extracts unique bracketed chords from `sheet.content` via
-    `extractUsedChords(sheet.content, sheet.instrument)` during render (zero
-    `useEffect`).
-  - **Empty-chords omission:** When `usedChords.length === 0`, omits the
-    desktop sidebar, the desktop toggle button, and the mobile sticky bar
-    completely, preserving the centered `max-w-4xl` single-column reading view.
-  - **Desktop (`lg+`, `≥ 1024px`):**
-    - Renders a 2-column layout (`max-w-6xl`) with the monospace `<pre>` canvas
-      on the left and a sticky right-hand `<aside id="detail-used-chords-aside" aria-label="Acordes en esta hoja">`
-      (`lg:sticky lg:top-20`, bounded independent scroll `max-h-[calc(100vh-11rem)]`)
-      on the right using read-only `<UsedChordsPanel variant="detail-desktop" />`.
-    - Provides a desktop-only (`hidden lg:inline-flex`) toggle button in the
-      top action bar (`"Ocultar acordes"` / `"Mostrar acordes (N)"` with
-      `aria-expanded` and `aria-controls="detail-used-chords-aside"`), allowing
-      musicians to collapse the sidebar into a centered single-column reading
-      mode (`max-w-4xl`) and restore it at any time.
-  - **Mobile & tablet (`< lg`, `< 1024px`):**
-    - Renders a sticky collapsible bar (`sticky top-16 z-30 lg:hidden`,
-      translucent surface `data-slot="detail-chords-mobile-bar"` with solid
-      fallback under `prefers-reduced-transparency: reduce`) directly above the
-      chord sheet canvas so chords remain accessible throughout the entire song
-      scroll.
-    - Starts **collapsed** by default displaying a single compact header row
-      (`"Acordes (N)"`, active `Capo N` badge when `sheet.capo > 0`, truncated
-      monospace chord list `Am · G · C · F`, and toggle button `"Ver diagramas"`
-      with `aria-expanded` & `aria-controls`) so > 85% of a `320×640` screen
-      stays available for lyrics immediately.
-    - Expands in one tap into an inline **sticky horizontal snap-carousel**
-      (`flex gap-2.5 overflow-x-auto snap-x snap-mandatory`, keyboard focusable
-      `tabIndex={0}`) of read-only SVG `<ChordDiagramCard />` items (`w-36 shrink-0`)
-      with `"Posiciones relativas al capo"` when `sheet.capo > 0` and `"Ocultar"`
-      collapse button, causing zero page-level horizontal overflow.
-  - **Strict read-only mode:** Never shows `"Biblioteca de acordes"` or any
-    `"Insertar"` button on Detail; retains dynamic `sheet.capo` reflection
-    (`FR-20`), slash/unavailable fallbacks, and local voicing cycling
-    (`< 1/N >`) shared between desktop and mobile views and reset cleanly per
-    sheet via keyed render (zero `useEffect`).
+  *(Amended by Spec `006-chord-sheet-detail` `FR-3`: desktop `lg+` now mounts
+  the read-only `<UsedChordsPanel variant="studio" />` in a collapsible animated
+  **left** studio panel `<aside id="detail-used-chords-aside">` mirroring the
+  editor's spatial ergonomics, while `< lg` mobile/tablet opens a left
+  slide-over `<Sheet>` triggered from the studio header's `Acordes (N)` button,
+  replacing the stacked `DetailChordsMobileBar`. Strict read-only omission of
+  `"Biblioteca"` and `"+ Insertar"`, live `capo` + transposition reflection,
+  shared voicing cycling `< 1/N >`, and complete omission on `0`-chord sheets
+  are preserved.)*
 - **FR-24 (Custom decoupled chord-sheet content editor, monospace hybrid ChordPro reader, visual/applied transposition & callback-driven chord previews — Create & Edit only, v1.5.0):**
   - The center studio canvas renders a dedicated custom component
     (`ChordSheetContentEditor` composing pure `ChordSheetReader`) strictly
@@ -713,6 +665,14 @@ sheet contains no bracketed chords.
       format** (each interactive chord button floating directly above its exact
       starting syllable) and chord-only lines (`[Am]   [G]`) as compact
       clickable chips preserving horizontal spacing above space-aligned lyrics.
+    - **Reading font scale (`A− / % / A+`, synced with Detail `Spec 006 FR-7`):**
+      In `Lectura`, the right side of the reading toolbar renders the shared
+      `ReaderFontScaleControls` (`sm` `88%` · `md` `100%` · `lg` `119%` · `xl`
+      `138%` in `rem`/`em`), persisting `readerFontScale` across Editor and
+      Detail via `useChordSheetDetailStore` (`localStorage['melodium:chord-sheet-detail-ui']`),
+      announcing adjustments via a polite `role="status"` live region (zero
+      `useEffect`), remaining enabled on `0`-chord sheets, never dirtying
+      `isDirty`, and leaving the `Escritura` `<Textarea>` font untouched.
   - **Visual & applied semitone transposition (`-11` to `+11`, canonical `#`):**
     - Available in `Lectura` (`−`, current offset pill + live key preview
       `Em → F#m` when `Tonalidad` is set, `+`, `"Restablecer"`, and
@@ -811,10 +771,11 @@ sheet contains no bracketed chords.
   authenticated routes render inside the portal shell with the full-height left
   `PortalSidebar` + compact `h-14` top bar, auto-collapsing to mini-rail in
   studio mode, and removing `"Volver al inicio"` on the list page.)* List content
-  stays within `max-w-5xl` and Detail within `max-w-4xl`/`max-w-6xl` with global
-  footer; Create and Edit opt into `handle: { layoutMode: 'studio' }` locking
-  desktop height to `lg:h-dvh` and omitting the global footer to maximize
-  workspace ergonomics (`FR-18`).
+  stays within `max-w-[90rem]` with global footer *(per Spec
+  `005-chord-sheets-list`)*; Detail, Create, and Edit opt into
+  `handle: { layoutMode: 'studio' }` locking desktop height to `lg:h-dvh` and
+  omitting the global footer to maximize workspace ergonomics (`FR-18`,
+  `006-chord-sheet-detail`).
 - **Home Hero card (`/`) update:**
   - **Hojas de acordes** retains its filled brand violet gradient, white text,
     and decorative `"Am · G · C · F"` motif, updates its badge to
@@ -853,16 +814,13 @@ sheet contains no bracketed chords.
       studio bar triggers left `Sheet side="left"` (tabbed Chords) and right
       `Sheet side="right"` (Metadata), auto-opening the right drawer on
       metadata validation errors.
-- **Detail view (`/chord-sheets/:chordSheetId`):**
-  - Minimalist, distraction-free reading layout crafted for playing guitar:
-    - Top bar: `"← Hojas de acordes"` (preserves prior list filters) + `"Editar"`
-      + destructive-outline `"Eliminar"`.
-    - Editorial header: `<h1>` title + Spanish creation/edited dates.
-    - Metadata summary strip (`Guitarra`, Capotraste, plus `Tonalidad` and
-      `Tempo` only when non-null).
-    - Monospace sheet card: comfortable font size (`text-sm sm:text-base`),
-      generous line-height (`leading-relaxed`), `whitespace-pre overflow-x-auto`
-      inside a clean theme-adapted surface.
+- **Detail view (`/chord-sheets/:chordSheetId`):** *(Superseded by Spec
+  `006-chord-sheet-detail`: full-viewport 2-panel Live Reading Studio without
+  global footer, compact studio header with live musical badges + on-demand
+  `Info` popover + discrete `Eliminar` icon button, collapsible left read-only
+  `UsedChordsPanel` / `< lg` left `Sheet`, and full-width `ChordSheetReader`
+  with hovercard/modal diagrams, temporary `-11..+11` transposition, and
+  persisted `rem`/`em` `A− / A+` font scaling.)*
 - **Design skills to apply during implementation:** `frontend-design`,
   `apple-design`, `shadcn`, `tailwind-design-system`, `react-a11y`,
   `mobile-native`, `break-ui`, `ask-sonner`.
@@ -947,8 +905,8 @@ all layers → shared
   `/chord-sheets/:id`, or `/chord-sheets/:id/edit` while unauthenticated
   redirects to `/login`; while authenticated, renders inside `RootLayout`
   (`max-w-[90rem]` with footer on List per Spec `005-chord-sheets-list`;
-  `max-w-4xl`/`max-w-6xl` with footer on Detail; full-width, full-height studio
-  mode `w-full` without global footer on Create/Edit per `FR-18`, coexisting
+  full-width, full-height studio mode `w-full` without global footer on Detail,
+  Create, and Edit per `FR-18` and Spec `006-chord-sheet-detail`, coexisting
   with the auto-collapsed `PortalSidebar` mini-rail per Spec
   `004-portal-sidebar`).
 - **AC-3:** `/chord-sheets` displays only chord sheets authored by the
@@ -982,12 +940,13 @@ all layers → shared
   `"Cancelar"` / `Escape`); Edit without modifying `content` on a `key: null`
   sheet does not re-prompt on submit; explicitly selected keys are never
   overridden, and lyric-only text produces no false suggestion.
-- **AC-7:** `/chord-sheets/:chordSheetId` presents a clean read-only detail
-  view with title, Spanish creation/edited dates (with `HH:mm` if edited the
-  same day), metadata (`Guitarra`, capo, and `Tonalidad`/`Tempo` omitted when
-  `null`), alignment-preserving monospace canvas (`whitespace-pre` + contained
-  horizontal scroll), transient network error retry state, and working
-  filter-preserving **Volver**, **Editar**, and **Eliminar** controls.
+- **AC-7:** `/chord-sheets/:chordSheetId` presents the read-only Live Reading
+  Studio (`Spec 006-chord-sheet-detail` `AC-1..AC-8`) with title, musical badges
+  (`Tonalidad`/`Tempo` omitted when `null`), creation/edited dates in the `Info`
+  popover, interactive monospace `ChordSheetReader` with hover/click diagrams,
+  temporary transposition, persisted `A− / A+` font scaling, transient network
+  error retry state, and filter-preserving **Volver**, **Editar**, and discrete
+  **Eliminar** controls.
 - **AC-8:** `/chord-sheets/:chordSheetId/edit` hydrates existing values without
   `useEffect`, disables `"Guardar cambios"` while `!isDirty`, persists edits
   updating `updatedAt` while keeping `authorId`, `type`, and `createdAt`
@@ -1072,16 +1031,15 @@ all layers → shared
   `maj→major`, `min→m`, `°→dim`, `+→aug`), falls back cleanly on slash and
   unsupported chords, and passes mathematical EADGBE fretboard pitch-class
   verification across all 132 chords and voicings.
-- **AC-18:** On Detail (`/chord-sheets/:id`), when `sheet.content` contains at
-  least one bracketed chord (`[Am]`, `[G]`), desktop (`lg+`) renders a sticky
-  right `<aside aria-label="Acordes en esta hoja">` reflecting `sheet.capo` and
-  local voicing cycling `< 1/N >` (with zero `"Biblioteca de acordes"` and zero
-  `"Insertar"` buttons) plus a working `"Ocultar acordes"` / `"Mostrar acordes
-  (N)"` toggle; mobile (`< lg`, verified at `320px`) renders a sticky
-  collapsible bar below the header starting collapsed (`"Acordes (N)"` +
-  `"Ver diagramas"`) that expands into a horizontal snap-carousel of SVG
-  diagrams with zero page-level horizontal overflow; sheets with `0` bracketed
-  chords omit the sidebar, toggle, and mobile bar cleanly and pass `jest-axe`.
+- **AC-18:** On Detail (`/chord-sheets/:id`), *(amended by Spec
+  `006-chord-sheet-detail` `AC-4`/`AC-7`)* when `sheet.content` contains at
+  least one bracketed chord, desktop (`lg+`) renders the collapsible left
+  read-only `<aside aria-label="Acordes en esta hoja">` reflecting live
+  transposition, `sheet.capo`, and shared voicing cycling `< 1/N >` (zero
+  `"Biblioteca de acordes"`, zero `"Insertar"`), and `< lg` opens a left
+  slide-over `Sheet` drawer from `Acordes (N)` with zero page overflow at
+  `320px`; sheets with `0` bracketed chords omit the panel, drawer, and toggle
+  cleanly and pass `jest-axe`.
 - **AC-20 (v1.5.0 — Quick structure sections & monospace hybrid Write/Read views):**
   On Create and Edit, the center canvas defaults to `Escritura` displaying the 7
   quick-action section buttons (`Intro`, `Verso`, `Pre-Coro`, `Coro`, `Puente`,
@@ -1091,7 +1049,9 @@ all layers → shared
   left chord panel, preserves content via `<Controller>` without dirtying, and
   renders monospace (`font-mono`) formatted sections, elevated chords above
   syllables (`[Em]Me quieren [Bm]agitar`), and space-aligned chord lines with
-  zero `jest-axe` violations and zero `320px` page overflow.
+  the shared `A− / % / A+` reading font scale synced with Detail (`Spec 006 FR-7`)
+  without dirtying the form, zero `jest-axe` violations, and zero `320px` page
+  overflow.
 - **AC-21 (v1.5.0 — Visual & applied transposition `-11..+11` with submit guard):**
   In `Lectura`, stepping semitones (`-11..+11`) updates displayed chords and
   temporarily syncs `"Acordes en esta hoja"` (`"Vista transpuesta (+N st)"`)
@@ -1245,8 +1205,8 @@ all layers → shared
 - Sheet-wide chord text transposition (rewriting chords inside `content` or
   capo-adjusted sounding-key detection in `FR-9`; v1.2.0 only displays a
   `"Suena como ..."` sounding-pitch badge on chord diagrams).
-- Visual chord-over-lyric rendering of `[Am]Letra` in Detail view; v1 renders
-  plain monospace text verbatim in `/chord-sheets/:id`.
+- Visual chord-over-lyric rendering of `[Am]Letra` in Detail view *(delivered in
+  Spec `006-chord-sheet-detail`)*.
 - Latin chord recognition (`Do Sol Lam`) inside `detectMusicalKey`.
 - Visual section-tag highlighting (`[Verso]`, `[Coro]`) or auto-scroll stage
   mode.
@@ -1478,17 +1438,18 @@ all layers → shared
   both trap keyboard focus, close on `Escape`, restore focus cleanly (returning
   caret to `Contenido` after chord insertion), and produce zero page-level
   horizontal overflow.
-- **EC-39:** Viewing Detail (`/chord-sheets/:id`):
-  - Sheet contains `0` bracketed chords (lyric-only or unbracketed text) →
-    omits the desktop `<aside>`, desktop hide/show button, and mobile sticky
-    bar completely, keeping the centered `max-w-4xl` layout.
-  - Sheet contains bracketed chords with `capo > 0` → both desktop sticky
-    `<aside>` and mobile sticky collapsible carousel show `Capo N` / `"Tr. N"` /
-    `"Suena como ..."` / `"Posiciones relativas al capo"` with zero `"Insertar"`
-    buttons and share voicing selection `< 1/N >`.
-  - Navigating between two distinct chord sheet IDs resets local voicing and
-    collapsed/expanded state cleanly via keyed subcomponent mount (zero
-    `useEffect`).
+- **EC-39:** Viewing Detail (`/chord-sheets/:id`) *(amended by Spec
+  `006-chord-sheet-detail` `EC-1..EC-4`)*:
+  - Sheet contains `0` bracketed chords → omits the left `<aside>`, `Acordes`
+    toggle button, and mobile chords `Sheet` completely, and disables
+    transposition controls with `"Sin acordes para transponer"`.
+  - Sheet contains bracketed chords with `capo > 0` → left `<aside>` / mobile
+    `Sheet`, hovercard, and modal reflect live transposition first and then
+    `sheet.capo` (`Capo N`, `"Tr. N"`, `"Suena como ..."`, `"Posiciones
+    relativas al capo"`) with zero `"Insertar"` buttons and shared `< 1/N >`.
+  - Navigating between two distinct chord sheet IDs resets transposition,
+    local voicing, and overlays cleanly via keyed subcomponent mount (zero
+    `useEffect`) while keeping persisted reading preferences.
 - **EC-40:** Collapsing the right metadata panel (or closing the mobile right
   `Sheet`) after editing fields, or attempting to save with an invalid/blank
   `Nombre` or `Tempo` while closed → entered values persist via RHF
