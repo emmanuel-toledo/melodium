@@ -168,7 +168,7 @@ body {
 
 @media (prefers-reduced-transparency: reduce) {
   [data-slot='app-header'],
-  [data-slot='detail-chords-mobile-bar'],
+  [data-slot='detail-studio-bar'],
   [data-slot='editor-studio-bar'] {
     background-color: var(--background);
     backdrop-filter: none;

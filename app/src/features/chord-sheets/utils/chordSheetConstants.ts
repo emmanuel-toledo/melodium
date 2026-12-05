@@ -1,4 +1,5 @@
 import type {
+  ChordSheetReaderFontScale,
   ChordSheetSort,
   ChordSheetSortColumn,
   ChordSheetSortDirection,
@@ -94,6 +95,19 @@ export const CHORD_SHEETS_ROUTES = {
   detail: (chordSheetId: string) => `/chord-sheets/${chordSheetId}`,
   edit: (chordSheetId: string) => `/chord-sheets/${chordSheetId}/edit`,
 } as const
+
+export const DEFAULT_READER_FONT_SCALE: ChordSheetReaderFontScale = 'md'
+
+export const READER_FONT_SCALES: readonly {
+  id: ChordSheetReaderFontScale
+  label: string
+  percentage: number
+}[] = [
+  { id: 'sm', label: '88%', percentage: 88 },
+  { id: 'md', label: '100%', percentage: 100 },
+  { id: 'lg', label: '119%', percentage: 119 },
+  { id: 'xl', label: '138%', percentage: 138 },
+] as const
 
 export const CHORD_LIBRARY_BATCH_SIZE = 24 as const
 
@@ -283,10 +297,27 @@ export const CHORD_SHEET_COPY = {
   untitledBadge: 'Sin nombre',
   detailHideChords: 'Ocultar acordes',
   detailShowChords: (count: number) => `Mostrar acordes (${count})`,
-  detailMobileChordsSummary: (count: number) => `Acordes (${count})`,
-  detailShowDiagrams: 'Ver diagramas',
-  detailHideDiagrams: 'Ocultar',
-  detailChordsCarouselAriaLabel: 'Diagramas de acordes de esta hoja',
+  // Detail Live Reading Studio (Spec 006 FR-2..FR-8)
+  detailInfoButtonLabel: 'Información de la hoja de acordes',
+  detailInfoTitle: 'Detalles de la hoja',
+  detailInfoChordsCount: (count: number) =>
+    count === 1 ? '1 acorde único' : `${count} acordes únicos`,
+  detailInfoNoChords: 'Sin acordes detectados',
+  detailInfoTransposedKey: (fromKey: string, toKey: string) =>
+    `${fromKey} → ${toKey}`,
+  detailChordsDrawerDescription:
+    'Consulta los diagramas de los acordes usados en esta hoja.',
+  detailReaderEmptyState: 'Esta hoja de acordes no tiene contenido para mostrar.',
+  detailFontScaleGroupLabel: 'Tamaño del texto',
+  detailFontScaleDecrease: 'Reducir tamaño del texto',
+  detailFontScaleIncrease: 'Aumentar tamaño del texto',
+  detailFontScaleReset: 'Restablecer tamaño del texto al 100%',
+  detailTransposeStatus: (offsetLabel: string) =>
+    offsetLabel === '0'
+      ? 'Transposición restablecida al tono original'
+      : `Transpuesto a ${offsetLabel} semitonos`,
+  detailFontScaleStatus: (percentageLabel: string) =>
+    `Tamaño del texto ajustado al ${percentageLabel}`,
   // Custom Content Editor, Hybrid ChordPro Reader & Transposition (Spec 003 v1.5.0 FR-24)
   contentViewModeAriaLabel: 'Modo de vista del contenido',
   contentViewWriteLabel: 'Escritura',

@@ -1,0 +1,128 @@
+import { Badge } from '@/shared/components/shadcn/ui/badge'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/shared/components/shadcn/ui/sheet'
+import { cn } from '@/shared/utils/cn'
+import type { UsedChordItem } from '../../interfaces/chordDiagram.interface'
+import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
+import { UsedChordsPanel } from '../chords/UsedChordsPanel'
+
+export interface ChordSheetDetailChordsPanelProps {
+  id: string
+  isDesktop: boolean
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+  capo: number
+  transposeSemitones: number
+  usedChords: readonly UsedChordItem[]
+  voicingBySymbol: Readonly<Record<string, number>>
+  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
+}
+
+/**
+ * Strictly read-only left studio chords panel (desktop `lg+`) and left slide-over
+ * `Sheet` drawer (`< lg`) for the Live Reading Studio (Spec 006 FR-3).
+ * Displays only chords detected in the active song—never "Biblioteca" or "Insertar"—
+ * synced live with temporary transposition, active `capo`, and voicing positions.
+ */
+export function ChordSheetDetailChordsPanel({
+  id,
+  isDesktop,
+  isOpen,
+  onOpenChange,
+  capo,
+  transposeSemitones,
+  usedChords,
+  voicingBySymbol,
+  onVoicingChange,
+}: ChordSheetDetailChordsPanelProps) {
+  if (isDesktop) {
+    return (
+      <div
+        data-slot="detail-left-pane"
+        data-state={isOpen ? 'open' : 'closed'}
+        className={cn(
+          'flex min-h-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+          isOpen ? 'w-80 xl:w-[21rem]' : 'pointer-events-none w-0',
+        )}
+      >
+        <aside
+          id={id}
+          aria-label={CHORD_SHEET_COPY.usedChordsTitle}
+          aria-hidden={!isOpen}
+          inert={!isOpen}
+          data-slot="detail-chords-sidebar"
+          className={cn(
+            'flex min-h-0 w-80 shrink-0 flex-col border-r border-border/80 bg-card/65 duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] xl:w-[21rem] motion-reduce:transition-none',
+            isOpen
+              ? 'visible translate-x-0 opacity-100 transition-[translate,opacity]'
+              : 'invisible -translate-x-4 opacity-0 transition-[translate,opacity,visibility]',
+          )}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
+            <h2 className="font-heading text-sm font-semibold tracking-tight text-foreground">
+              {CHORD_SHEET_COPY.usedChordsTitle}
+            </h2>
+            <Badge
+              variant="secondary"
+              className="h-auto min-h-5 px-2 font-mono text-xs tabular-nums"
+            >
+              {usedChords.length}
+            </Badge>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col p-3.5">
+            <UsedChordsPanel
+              usedChords={usedChords}
+              capo={capo}
+              transposeSemitones={transposeSemitones}
+              voicingBySymbol={voicingBySymbol}
+              onVoicingChange={onVoicingChange}
+              variant="studio"
+            />
+          </div>
+        </aside>
+      </div>
+    )
+  }
+
+  return (
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="left"
+        data-slot="detail-chords-drawer"
+        className="gap-3 p-0"
+      >
+        <SheetHeader className="border-b border-border/80 pb-3">
+          <SheetTitle className="flex items-center gap-2">
+            <span>{CHORD_SHEET_COPY.usedChordsTitle}</span>
+            <Badge
+              variant="secondary"
+              className="h-auto min-h-5 px-2 font-mono text-xs tabular-nums"
+            >
+              {usedChords.length}
+            </Badge>
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {CHORD_SHEET_COPY.detailChordsDrawerDescription}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
+          <UsedChordsPanel
+            usedChords={usedChords}
+            capo={capo}
+            transposeSemitones={transposeSemitones}
+            voicingBySymbol={voicingBySymbol}
+            onVoicingChange={onVoicingChange}
+            variant="drawer"
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
