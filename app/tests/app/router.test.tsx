@@ -62,6 +62,30 @@ describe('app router (composición)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/login'))
   })
 
+  it('Spec 007 AC-1: /settings sin sesión redirige a /login y con sesión monta SettingsPage', async () => {
+    await router.navigate('/settings')
+    const { unmount } = render(<App />)
+
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+    unmount()
+
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'user-1',
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
+    await router.navigate('/settings')
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Configuración' }),
+    ).toBeInTheDocument()
+  })
+
   it('AC-5: / con sesión muestra el home dentro del shell del portal sin volver a iniciar sesión', async () => {
     useSessionStore.setState({
       isAuthenticated: true,

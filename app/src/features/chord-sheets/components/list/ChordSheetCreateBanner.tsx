@@ -18,8 +18,7 @@ export function ChordSheetCreateBanner() {
     <Link
       to={CHORD_SHEETS_ROUTES.create}
       style={{
-        backgroundImage:
-          'linear-gradient(135deg, oklch(0.47 0.21 288) 0%, oklch(0.35 0.17 302) 100%)',
+        backgroundImage: 'var(--brand-gradient)',
       }}
       className={cn(
         'group relative flex min-h-28 w-full scroll-mt-20 flex-col justify-between gap-4 overflow-hidden rounded-2xl px-5 py-5 text-white shadow-lg shadow-primary/20 ring-1 ring-white/15 transition-all duration-200 select-none',
@@ -61,7 +60,7 @@ export function ChordSheetCreateBanner() {
           {DECORATIVE_CHORDS}
         </span>
 
-        <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[oklch(0.35_0.18_294)] shadow-xs transition-colors duration-200 group-hover:bg-white/95 motion-reduce:transition-none">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-(--brand-gradient-ink) shadow-xs transition-colors duration-200 group-hover:bg-white/95 motion-reduce:transition-none">
           <span>{CHORD_SHEET_COPY.createBannerAction}</span>
           <ArrowRight
             aria-hidden="true"

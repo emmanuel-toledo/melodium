@@ -1,6 +1,6 @@
 import { Toaster } from 'sonner'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
-import { useThemeStore } from '@/shared/stores/theme.store'
+import { usePreferencesStore } from '@/shared/stores/preferences.store'
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 640px)'
 
@@ -12,7 +12,7 @@ const DESKTOP_MEDIA_QUERY = '(min-width: 640px)'
  * - Exposes manual `closeButton` for WCAG 2.2 control over transient messages.
  */
 export function AppToaster() {
-  const resolvedTheme = useThemeStore((state) => state.resolvedTheme)
+  const resolvedTheme = usePreferencesStore((state) => state.resolvedTheme)
   const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY)
 
   return (

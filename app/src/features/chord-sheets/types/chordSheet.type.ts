@@ -1,3 +1,5 @@
+import type { ReaderFontScale } from '@/shared/constants/preferences'
+
 export type CompositionType = 'chord-sheet'
 
 export type InstrumentId = 'guitar'
@@ -63,4 +65,4 @@ export type ChordSheetSort =
 
 export type ChordSheetFormMode = 'create' | 'edit'
 
-export type ChordSheetReaderFontScale = 'sm' | 'md' | 'lg' | 'xl'
+export type ChordSheetReaderFontScale = ReaderFontScale

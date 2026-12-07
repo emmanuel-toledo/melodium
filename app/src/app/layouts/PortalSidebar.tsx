@@ -3,7 +3,7 @@ import { LogOut, Music2 } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  PORTAL_BOTTOM_UPCOMING_ITEMS,
+  PORTAL_BOTTOM_NAV_LINKS,
   PORTAL_PRIMARY_NAV_LINKS,
   PORTAL_PRIMARY_UPCOMING_ITEMS,
   PORTAL_SHELL_COPY,
@@ -302,13 +302,14 @@ function SidebarNavContent({
           data-slot="portal-sidebar-bottom-list"
           className="mt-auto flex flex-col gap-1 pt-3"
         >
-          {PORTAL_BOTTOM_UPCOMING_ITEMS.map((item) => (
-            <SidebarUpcomingRow
+          {PORTAL_BOTTOM_NAV_LINKS.map((item) => (
+            <SidebarNavLinkRow
               key={item.id}
               item={item}
               isExpanded={isExpanded}
               showTooltip={showCollapsedTooltips}
               signingOut={signingOut}
+              onNavigate={onNavigate}
             />
           ))}
         </ul>

@@ -88,7 +88,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     const setlistsBtn = within(primaryList).getByRole('button', {
       name: 'Setlists',
     })
-    const settingsBtn = within(bottomList).getByRole('button', {
+    const settingsLink = within(bottomList).getByRole('link', {
       name: 'Configuración',
     })
 
@@ -101,7 +101,8 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     expect(sheetsLink).toHaveAttribute('href', '/chord-sheets')
     expect(sheetsLink).not.toHaveAttribute('aria-current')
     expect(setlistsBtn).toHaveAttribute('aria-description', 'Próximamente')
-    expect(settingsBtn).toHaveAttribute('aria-description', 'Próximamente')
+    expect(settingsLink).toHaveAttribute('href', '/settings')
+    expect(settingsLink).not.toHaveAttribute('aria-current')
     expect(bottomList).toHaveClass('mt-auto')
 
     // Account footer
@@ -128,7 +129,22 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 
-  it('fires Spanish Sonner toasts with stable IDs for Setlists and Configuración without navigating', async () => {
+  it('marks "Configuración" active on /settings while leaving other links inactive (Spec 007 FR-2)', () => {
+    renderSidebar({}, '/settings')
+
+    expect(screen.getByRole('link', { name: 'Configuración' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+    ).not.toHaveAttribute('aria-current')
+  })
+
+  it('fires Spanish Sonner toast with stable ID for Setlists without navigating', async () => {
     const user = userEvent.setup()
     renderSidebar({}, '/')
 
@@ -136,12 +152,6 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     expect(toastInfoMock).toHaveBeenCalledWith(
       'Setlists estará disponible próximamente.',
       { id: 'portal-nav-setlists' },
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Configuración' }))
-    expect(toastInfoMock).toHaveBeenCalledWith(
-      'Configuración estará disponible próximamente.',
-      { id: 'portal-nav-settings' },
     )
   })
 
@@ -182,9 +192,9 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     expect(navClick.defaultPrevented).toBe(true)
 
     expect(screen.getByRole('button', { name: 'Setlists' })).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: 'Configuración' }),
-    ).toBeDisabled()
+    const settingsLink = screen.getByRole('link', { name: 'Configuración' })
+    expect(settingsLink).toHaveAttribute('aria-disabled', 'true')
+    expect(settingsLink).toHaveAttribute('tabindex', '-1')
     expect(
       screen.getByRole('button', { name: 'Cerrando sesión…' }),
     ).toBeDisabled()

@@ -23,7 +23,10 @@ vi.mock('sonner', () => ({
 }))
 
 import { ChordSheetCreatePage } from '@/features/chord-sheets/pages/ChordSheetCreatePage'
-import { useChordSheetEditorStore } from '@/features/chord-sheets/stores/chordSheetEditor.store'
+import {
+  DEFAULT_PREFERENCES,
+  usePreferencesStore,
+} from '@/shared/stores/preferences.store'
 import { useSessionStore } from '@/shared/stores/session.store'
 
 function mockDesktopXlViewport() {
@@ -69,7 +72,7 @@ describe('ChordSheetCreatePage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    useChordSheetEditorStore.getState().resetPanelPreferences()
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockDesktopXlViewport()
     useSessionStore.setState({
       isAuthenticated: true,

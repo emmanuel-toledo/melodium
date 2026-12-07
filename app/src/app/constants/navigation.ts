@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 
 export interface PortalNavLinkItem {
-  id: 'home' | 'chord-sheets'
+  id: 'home' | 'chord-sheets' | 'settings'
   label: string
   to: string
   end: boolean
@@ -15,7 +15,7 @@ export interface PortalNavLinkItem {
 }
 
 export interface PortalNavUpcomingItem {
-  id: 'setlists' | 'settings'
+  id: 'setlists'
   label: string
   badgeLabel: string
   tooltipLabel: string
@@ -55,14 +55,12 @@ export const PORTAL_PRIMARY_UPCOMING_ITEMS: readonly PortalNavUpcomingItem[] = [
   },
 ] as const
 
-export const PORTAL_BOTTOM_UPCOMING_ITEMS: readonly PortalNavUpcomingItem[] = [
+export const PORTAL_BOTTOM_NAV_LINKS: readonly PortalNavLinkItem[] = [
   {
     id: 'settings',
     label: 'Configuración',
-    badgeLabel: 'Pronto',
-    tooltipLabel: 'Configuración · Próximamente',
-    toastId: 'portal-nav-settings',
-    toastMessage: 'Configuración estará disponible próximamente.',
+    to: '/settings',
+    end: false,
     icon: Settings,
   },
 ] as const

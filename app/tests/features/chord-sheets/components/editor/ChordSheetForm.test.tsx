@@ -15,8 +15,10 @@ import {
   type ChordSheetFormSubmitHelpers,
 } from '@/features/chord-sheets/components/editor/ChordSheetForm'
 import type { CreateChordSheetInput } from '@/features/chord-sheets/interfaces/chordSheet.interface'
-import { useChordSheetDetailStore } from '@/features/chord-sheets/stores/chordSheetDetail.store'
-import { useChordSheetEditorStore } from '@/features/chord-sheets/stores/chordSheetEditor.store'
+import {
+  DEFAULT_PREFERENCES,
+  usePreferencesStore,
+} from '@/shared/stores/preferences.store'
 import type { ChordSheetFormValues } from '@/features/chord-sheets/types/chordSheet.form.type'
 import { CHORD_SHEET_COPY } from '@/features/chord-sheets/utils/chordSheetConstants'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -94,8 +96,7 @@ function renderForm({
 describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
   beforeEach(() => {
     localStorage.clear()
-    useChordSheetDetailStore.getState().resetDetailPreferences()
-    useChordSheetEditorStore.getState().resetPanelPreferences()
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockViewport('xl')
     useSessionStore.setState({
       isAuthenticated: true,
@@ -519,7 +520,7 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
     unmount()
 
     // Verify lg (1024-1279px) initial adaptation before any manual toggle
-    useChordSheetEditorStore.getState().resetPanelPreferences()
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockViewport('lg')
 
     const createLg = renderForm({ mode: 'create' })
@@ -987,7 +988,7 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
     expect(resetBtn).toHaveTextContent('138%')
     expect(increaseBtn).toBeDisabled()
     expect(reader).toHaveAttribute('data-font-scale', 'xl')
-    expect(useChordSheetDetailStore.getState().readerFontScale).toBe('xl')
+    expect(usePreferencesStore.getState().readerFontScale).toBe('xl')
     expect(saveButton).toBeDisabled()
 
     // Return to Write mode -> font scale controls hidden, form still clean
@@ -1024,7 +1025,7 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
         name: CHORD_SHEET_COPY.detailFontScaleReset,
       }),
     ).toHaveTextContent('100%')
-    expect(useChordSheetDetailStore.getState().readerFontScale).toBe('md')
+    expect(usePreferencesStore.getState().readerFontScale).toBe('md')
     expect(saveButton).toBeDisabled()
   })
 })

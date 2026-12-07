@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Music2, Plus } from 'lucide-react'
+import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { cn } from '@/shared/utils/cn'
 import type { ChordDefinition } from '../../interfaces/chordDiagram.interface'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
@@ -18,6 +19,8 @@ export interface ChordDiagramCardProps {
   onVoicingChange?: (nextIndex: number) => void
   /** Omitted in read-only views (e.g. Detail page) to hide the `Insertar` action. */
   onInsert?: (symbol: string) => void
+  /** Optional explicit left-handed override; defaults to `usePreferencesStore.leftHandedChords`. */
+  leftHanded?: boolean
   disabled?: boolean
   className?: string
 }
@@ -37,9 +40,14 @@ export function ChordDiagramCard({
   voicingIndex,
   onVoicingChange,
   onInsert,
+  leftHanded,
   disabled = false,
   className,
 }: ChordDiagramCardProps) {
+  const storeLeftHanded = usePreferencesStore(
+    (state) => state.leftHandedChords,
+  )
+  const resolvedLeftHanded = leftHanded ?? storeLeftHanded
   const voicings = definition?.voicings ?? []
   const voicingCount = voicings.length
   const safeVoicingIndex =
@@ -120,6 +128,7 @@ export function ChordDiagramCard({
             capo={capo}
             transposedSymbol={transposedSymbol}
             isBaseFallback={isBaseFallback}
+            leftHanded={resolvedLeftHanded}
             className="mx-auto h-auto w-full max-w-[116px]"
           />
         ) : (

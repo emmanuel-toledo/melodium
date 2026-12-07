@@ -12,8 +12,9 @@ const STRING_COUNT = 6
 const STRING_SPACING = (GRID_RIGHT - GRID_LEFT) / (STRING_COUNT - 1)
 const STRING_STROKE_WIDTHS = [1.45, 1.32, 1.2, 1.08, 0.96, 0.85] as const
 
-function getStringX(stringIndex: number): number {
-  return GRID_LEFT + stringIndex * STRING_SPACING
+function getStringX(stringIndex: number, leftHanded: boolean): number {
+  const visualIndex = leftHanded ? STRING_COUNT - 1 - stringIndex : stringIndex
+  return GRID_LEFT + visualIndex * STRING_SPACING
 }
 
 export interface GuitarChordDiagramProps {
@@ -28,11 +29,14 @@ export interface GuitarChordDiagramProps {
   transposedSymbol?: string
   /** True when rendering a base-chord voicing for a slash chord (e.g. `G/B`). */
   isBaseFallback?: boolean
+  /** Mirrors strings horizontally (`1ª` high e → `6ª` low E) for left-handed players (Spec 007 FR-6). */
+  leftHanded?: boolean
   className?: string
 }
 
 /**
- * Pure, accessible, dual-theme inline SVG guitar fretboard diagram (Spec 003 FR-20, FR-22).
+ * Pure, accessible, dual-theme inline SVG guitar fretboard diagram (Spec 003 FR-20, FR-22;
+ * extended with left-handed horizontal mirroring in Spec 007 FR-6).
  * Uses a fixed uniform `viewBox` (`0 0 120 144`) so 4-fret and 5-fret voicings align
  * evenly in grids, dynamically renders a branded `Capo N` clamp bar for open-position
  * shapes (`baseFret === 1 && capo > 0`), and offsets fret labels (`Tr. N`) by `capo + baseFret`.
@@ -44,6 +48,7 @@ export function GuitarChordDiagram({
   capo,
   transposedSymbol,
   isBaseFallback = false,
+  leftHanded = false,
   className,
 }: GuitarChordDiagramProps) {
   const maxFret = getVoicingMaxFret(voicing)
@@ -79,6 +84,9 @@ export function GuitarChordDiagram({
   if (isBaseFallback && canonicalSymbol) {
     ariaParts.push(`digitación base de ${canonicalSymbol}`)
   }
+  if (leftHanded) {
+    ariaParts.push('vista para zurdos')
+  }
 
   const isStringCoveredByBarre = (stringIndex: number, fret: number): boolean =>
     barres.some(
@@ -99,11 +107,12 @@ export function GuitarChordDiagram({
       data-capo={capo}
       data-base-fret={voicing.baseFret}
       data-fret-rows={fretRows}
+      data-left-handed={leftHanded ? 'true' : 'false'}
       className={cn('block select-none overflow-visible', className)}
     >
       {/* Open (O) and muted (X) string indicators above nut/capo */}
       {voicing.frets.map((fret, stringIndex) => {
-        const x = getStringX(stringIndex)
+        const x = getStringX(stringIndex, leftHanded)
         if (fret === 0) {
           return (
             <circle
@@ -152,9 +161,9 @@ export function GuitarChordDiagram({
         )
       })}
 
-      {/* Vertical strings (Low E6 -> High e1 with subtle gauge taper) */}
+      {/* Vertical strings (Low E6 -> High e1 with subtle gauge taper; mirrored when leftHanded) */}
       {STRING_STROKE_WIDTHS.map((strokeWidth, stringIndex) => {
-        const x = getStringX(stringIndex)
+        const x = getStringX(stringIndex, leftHanded)
         return (
           <line
             key={`string-${stringIndex}`}
@@ -218,14 +227,16 @@ export function GuitarChordDiagram({
         </text>
       )}
 
-      {/* Rounded barre indicators */}
+      {/* Rounded barre indicators (clamped via min/max so left-handed mirroring keeps positive width) */}
       {barres.map((barre, barreIndex) => {
         const rowIndex = barre.fret - voicing.baseFret
         if (rowIndex < 0 || rowIndex >= fretRows) return null
         const cy = gridTop + (rowIndex + 0.5) * rowHeight
-        const x1 = getStringX(barre.fromString) - dotRadius
-        const x2 = getStringX(barre.toString) + dotRadius
-        const centerX = (getStringX(barre.fromString) + getStringX(barre.toString)) / 2
+        const rawStart = getStringX(barre.fromString, leftHanded)
+        const rawEnd = getStringX(barre.toString, leftHanded)
+        const x1 = Math.min(rawStart, rawEnd) - dotRadius
+        const x2 = Math.max(rawStart, rawEnd) + dotRadius
+        const centerX = (rawStart + rawEnd) / 2
 
         return (
           <g key={`barre-${barreIndex}`} data-slot="chord-barre">
@@ -257,7 +268,7 @@ export function GuitarChordDiagram({
         const rowIndex = fret - voicing.baseFret
         if (rowIndex < 0 || rowIndex >= fretRows) return null
 
-        const cx = getStringX(stringIndex)
+        const cx = getStringX(stringIndex, leftHanded)
         const cy = gridTop + (rowIndex + 0.5) * rowHeight
         const finger = voicing.fingers[stringIndex]
 

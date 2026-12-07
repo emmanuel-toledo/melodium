@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { Music2, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import {
   Link,
@@ -11,7 +11,6 @@ import {
   PORTAL_SHELL_COPY,
   PORTAL_SIDEBAR_ID,
 } from '@/app/constants/navigation'
-import { PortalSidebar } from '@/app/layouts/PortalSidebar'
 import { Spinner } from '@/shared/components/shadcn/ui/spinner'
 import {
   Tooltip,
@@ -23,6 +22,12 @@ import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useSidebarStore } from '@/shared/stores/sidebar.store'
 import { cn } from '@/shared/utils/cn'
+
+const PortalSidebar = lazy(() =>
+  import('@/app/layouts/PortalSidebar').then((module) => ({
+    default: module.PortalSidebar,
+  })),
+)
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
 
@@ -227,15 +232,29 @@ export function RootLayout() {
         {PORTAL_SHELL_COPY.skipToMain}
       </a>
 
-      <PortalSidebar
-        isDesktop={isDesktop}
-        isExpanded={isDesktopExpanded}
-        isMobileOpen={isMobileDrawerOpen}
-        profile={profile}
-        signingOut={signingOut}
-        onMobileOpenChange={handleMobileDrawerOpenChange}
-        onLogout={requestLogout}
-      />
+      <Suspense
+        fallback={
+          isDesktop ? (
+            <div
+              aria-hidden="true"
+              className={cn(
+                'sticky top-0 z-30 h-dvh shrink-0 border-r border-sidebar-border bg-sidebar/85',
+                isDesktopExpanded ? 'w-64' : 'w-[5.1rem]',
+              )}
+            />
+          ) : null
+        }
+      >
+        <PortalSidebar
+          isDesktop={isDesktop}
+          isExpanded={isDesktopExpanded}
+          isMobileOpen={isMobileDrawerOpen}
+          profile={profile}
+          signingOut={signingOut}
+          onMobileOpenChange={handleMobileDrawerOpenChange}
+          onLogout={requestLogout}
+        />
+      </Suspense>
 
       <div
         data-slot="portal-content-shell"

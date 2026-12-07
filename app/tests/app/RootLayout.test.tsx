@@ -176,7 +176,9 @@ describe('RootLayout (Spec 004 FR-1..FR-6)', () => {
     const { container, router } = renderLayout('/')
 
     expect(document.querySelector('[data-shell="portal"]')).toBeInTheDocument()
-    const sidebar = screen.getByRole('complementary', { name: 'Menú lateral' })
+    const sidebar = await screen.findByRole('complementary', {
+      name: 'Menú lateral',
+    })
     expect(sidebar).toHaveAttribute('data-state', 'expanded')
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
 
@@ -266,7 +268,9 @@ describe('RootLayout (Spec 004 FR-1..FR-6)', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
 
     await user.click(trigger)
-    const drawer = screen.getByRole('dialog', { name: 'Menú de navegación' })
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Menú de navegación',
+    })
     expect(drawer).toBeInTheDocument()
 
     await user.click(
