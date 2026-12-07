@@ -20,7 +20,7 @@ export function ChordSheetEmptyState({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 px-6 py-14 text-center sm:py-16">
-      <div className="inline-flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+      <div className="inline-flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/15">
         {isLibrary ? (
           <Music2 aria-hidden="true" className="size-6" />
         ) : (
@@ -46,9 +46,9 @@ export function ChordSheetEmptyState({
           type="button"
           variant="outline"
           onClick={onClearFilters}
-          className="scroll-mt-20"
+          className="flex justify-center items-center gap-2 text-center"
         >
-          <RotateCcw data-icon="inline-start" />
+          <RotateCcw />
           {CHORD_SHEET_COPY.clearFilters}
         </Button>
       )}
