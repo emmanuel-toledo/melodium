@@ -20,7 +20,10 @@ vi.mock('sonner', () => ({
 }))
 
 import { AppToaster } from '@/shared/components/feedback/AppToaster'
-import { useThemeStore } from '@/shared/stores/theme.store'
+import {
+  DEFAULT_PREFERENCES,
+  usePreferencesStore,
+} from '@/shared/stores/preferences.store'
 
 function mockDesktopMedia(initialDesktop: boolean) {
   let matches = initialDesktop
@@ -57,7 +60,11 @@ function mockDesktopMedia(initialDesktop: boolean) {
 describe('AppToaster', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useThemeStore.setState({ theme: 'system', resolvedTheme: 'light' })
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      systemTheme: 'light',
+      resolvedTheme: 'light',
+    })
   })
 
   it('FR-8/AC-8: renders with closeButton, resolved theme, and bottom-right on desktop', () => {
@@ -83,7 +90,7 @@ describe('AppToaster', () => {
     expect(toaster).toHaveAttribute('data-position', 'bottom-right')
 
     act(() => {
-      useThemeStore.getState().setResolvedTheme('dark')
+      usePreferencesStore.getState().setSystemAndResolvedTheme('dark', 'dark')
     })
     expect(toaster).toHaveAttribute('data-theme', 'dark')
   })

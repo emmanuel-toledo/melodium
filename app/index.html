@@ -8,33 +8,87 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
-      name="theme-color"
-      media="(prefers-color-scheme: light)"
-      content="#ffffff"
+      name="description"
+      content="Melodium — Composiciones musicales en un solo lugar"
     />
-    <meta
-      name="theme-color"
-      media="(prefers-color-scheme: dark)"
-      content="#171717"
-    />
-    <meta name="description" content="Melodium — Composiciones musicales en un solo lugar" />
     <title>Melodium</title>
     <script>
-      // Aplica el tema guardado antes del primer pintado para evitar parpadeo.
+      // Apply persisted theme, color-scheme, theme-color, and authenticated accent before first paint (zero FOUC).
       (function () {
+        var root = document.documentElement
+        var pref = 'system'
+        var accent = 'violet'
+        var ownerUid = null
         try {
-          var stored = JSON.parse(localStorage.getItem('theme') || '{}')
-          var pref = stored && stored.state && stored.state.theme
-          var dark =
-            pref === 'dark' ||
-            (pref !== 'light' &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches)
-          var root = document.documentElement
-          root.classList.toggle('dark', dark)
-          root.style.colorScheme = dark ? 'dark' : 'light'
+          var rawPrefs = localStorage.getItem('melodium:preferences')
+          if (rawPrefs) {
+            var parsed = JSON.parse(rawPrefs)
+            var state = parsed && parsed.state
+            if (state) {
+              if (
+                state.theme === 'light' ||
+                state.theme === 'dark' ||
+                state.theme === 'system'
+              ) {
+                pref = state.theme
+              }
+              if (
+                state.accentColor === 'violet' ||
+                state.accentColor === 'indigo' ||
+                state.accentColor === 'emerald' ||
+                state.accentColor === 'amber' ||
+                state.accentColor === 'coral'
+              ) {
+                accent = state.accentColor
+              }
+              if (typeof state.ownerUid === 'string' && state.ownerUid.length > 0) {
+                ownerUid = state.ownerUid
+              }
+            }
+          } else {
+            var legacyRaw = localStorage.getItem('theme')
+            if (legacyRaw) {
+              var legacy = JSON.parse(legacyRaw)
+              var legacyPref = legacy && legacy.state && legacy.state.theme
+              if (
+                legacyPref === 'light' ||
+                legacyPref === 'dark' ||
+                legacyPref === 'system'
+              ) {
+                pref = legacyPref
+              }
+            }
+          }
         } catch (e) {
-          /* localStorage corrupto: se respeta el tema del sistema */
+          /* Blocked or corrupt localStorage: keep safe system + violet defaults */
+        }
+
+        var prefersDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+        var dark = pref === 'dark' || (pref !== 'light' && prefersDark)
+        var resolved = dark ? 'dark' : 'light'
+
+        root.classList.toggle('dark', dark)
+        root.style.colorScheme = resolved
+        root.dataset.accent =
+          window.location.pathname !== '/login' && ownerUid !== null
+            ? accent
+            : 'violet'
+
+        var colorSchemeMeta = document.querySelector('meta[name="color-scheme"]')
+        if (colorSchemeMeta) {
+          colorSchemeMeta.setAttribute(
+            'content',
+            pref === 'system' ? 'light dark' : resolved,
+          )
+        }
+        var themeColorMeta = document.querySelector('meta[name="theme-color"]')
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute('content', dark ? '#171717' : '#ffffff')
         }
       })()
     </script>

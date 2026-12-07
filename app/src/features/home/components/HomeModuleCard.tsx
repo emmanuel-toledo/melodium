@@ -48,8 +48,7 @@ export function HomeModuleCard({
 
   const sharedStyle = isHero
     ? {
-        backgroundImage:
-          'linear-gradient(155deg, oklch(0.46 0.2 292) 0%, oklch(0.34 0.16 302) 100%)',
+        backgroundImage: 'var(--brand-gradient)',
       }
     : undefined
 

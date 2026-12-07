@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import { axe } from 'jest-axe'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { ChordDiagramCard } from '@/features/chord-sheets/components/chords/ChordDiagramCard'
 import { GuitarChordDiagram } from '@/features/chord-sheets/components/chords/GuitarChordDiagram'
 import { resolveChordDiagram } from '@/features/chord-sheets/utils/guitarChords'
+import {
+  DEFAULT_PREFERENCES,
+  usePreferencesStore,
+} from '@/shared/stores/preferences.store'
 
 describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
   it('renders open voicing at capo 0 with standard nut bar, uniform viewBox, finger numerals, and Spanish aria-label', async () => {
@@ -107,5 +112,89 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
     const svg = screen.getByRole('img', { name: /Fadd9/ })
     expect(svg).toHaveAttribute('viewBox', '0 0 120 144')
     expect(svg).toHaveAttribute('data-fret-rows', '5')
+  })
+
+  describe('left-handed mirroring (Spec 007 FR-6 / EC-16)', () => {
+    beforeEach(() => {
+      usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
+    })
+
+    it('mirrors string positions, gauge taper, finger dots, and partial barre with positive width while keeping text upright', async () => {
+      const bm = resolveChordDiagram('Bm').definition!
+      const barreVoicing = bm.voicings.find(
+        (v) => v.barres && v.barres.length > 0,
+      )!
+      expect(barreVoicing).toBeDefined()
+
+      const { container } = render(
+        <GuitarChordDiagram
+          displaySymbol="Bm"
+          canonicalSymbol={bm.symbol}
+          voicing={barreVoicing}
+          capo={2}
+          transposedSymbol="C#m"
+          leftHanded
+        />,
+      )
+
+      const svg = screen.getByRole('img', {
+        name: /Diagrama de guitarra para Bm .*, vista para zurdos$/,
+      })
+      expect(svg).toHaveAttribute('data-left-handed', 'true')
+
+      // Partial barre rect must have strictly positive width after mirroring
+      const barreRect = container.querySelector(
+        '[data-slot="chord-barre"] rect',
+      )
+      expect(barreRect).toBeInTheDocument()
+      expect(Number(barreRect?.getAttribute('width'))).toBeGreaterThan(0)
+
+      // Thickest string (Low E6, 1.45px) moves to rightmost column (x = 106)
+      const verticalStrings = Array.from(
+        container.querySelectorAll('line'),
+      ).filter((line) => line.getAttribute('x1') === line.getAttribute('x2'))
+      const thickest = verticalStrings.find(
+        (line) => line.getAttribute('stroke-width') === '1.45',
+      )
+      const thinnest = verticalStrings.find(
+        (line) => line.getAttribute('stroke-width') === '0.85',
+      )
+      expect(Number(thickest?.getAttribute('x1'))).toBe(106)
+      expect(Number(thinnest?.getAttribute('x1'))).toBe(26)
+
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('ChordDiagramCard reads leftHandedChords from usePreferencesStore and supports explicit prop override', () => {
+      const c = resolveChordDiagram('C').definition!
+      usePreferencesStore.setState({ leftHandedChords: true })
+
+      const { rerender } = render(
+        <ChordDiagramCard
+          displaySymbol="C"
+          definition={c}
+          capo={0}
+          voicingIndex={0}
+        />,
+      )
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'data-left-handed',
+        'true',
+      )
+
+      rerender(
+        <ChordDiagramCard
+          displaySymbol="C"
+          definition={c}
+          capo={0}
+          voicingIndex={0}
+          leftHanded={false}
+        />,
+      )
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'data-left-handed',
+        'false',
+      )
+    })
   })
 })

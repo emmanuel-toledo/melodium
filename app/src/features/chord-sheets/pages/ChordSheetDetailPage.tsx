@@ -10,6 +10,7 @@ import {
 import { Button } from '@/shared/components/shadcn/ui/button'
 import { Skeleton } from '@/shared/components/shadcn/ui/skeleton'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useDeleteChordSheet } from '../apis/mutations/chordSheet.mutations'
 import { useChordSheet } from '../apis/queries/chordSheet.queries'
@@ -28,7 +29,6 @@ import type {
   ChordSheet,
   ChordSheetNavState,
 } from '../interfaces/chordSheet.interface'
-import { useChordSheetDetailStore } from '../stores/chordSheetDetail.store'
 import {
   CHORD_SHEET_COPY,
   CHORD_SHEETS_ROUTES,
@@ -112,27 +112,20 @@ function ChordSheetDetailContent({
   const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY)
   const isWideDesktop = useMediaQuery(WIDE_DESKTOP_MEDIA_QUERY)
 
-  const persistedChordsOpen = useChordSheetDetailStore(
-    (state) => state.chordsPanelOpen,
+  const detailChordsPanelMode = usePreferencesStore(
+    (state) => state.detailChordsPanelMode,
   )
-  const hasCustomChordsLayout = useChordSheetDetailStore(
-    (state) => state.hasCustomChordsLayout,
+  const readerFontScale = usePreferencesStore((state) => state.readerFontScale)
+  const toggleChordsPanel = usePreferencesStore(
+    (state) => state.toggleDetailChordsPanel,
   )
-  const readerFontScale = useChordSheetDetailStore(
-    (state) => state.readerFontScale,
-  )
-  const toggleChordsPanel = useChordSheetDetailStore(
-    (state) => state.toggleChordsPanel,
-  )
-  const increaseFontScale = useChordSheetDetailStore(
+  const increaseFontScale = usePreferencesStore(
     (state) => state.increaseFontScale,
   )
-  const decreaseFontScale = useChordSheetDetailStore(
+  const decreaseFontScale = usePreferencesStore(
     (state) => state.decreaseFontScale,
   )
-  const resetFontScale = useChordSheetDetailStore(
-    (state) => state.resetFontScale,
-  )
+  const resetFontScale = usePreferencesStore((state) => state.resetFontScale)
 
   const [transposeSemitones, setTransposeSemitones] = useState(0)
   const [voicingBySymbol, setVoicingBySymbol] = useState<
@@ -163,9 +156,10 @@ function ChordSheetDetailContent({
       ? transposeMusicalKey(sheet.key, effectiveTransposeSemitones)
       : null
 
-  const desktopChordsOpen = hasCustomChordsLayout
-    ? persistedChordsOpen
-    : isWideDesktop
+  const desktopChordsOpen =
+    detailChordsPanelMode === 'auto'
+      ? isWideDesktop
+      : detailChordsPanelMode === 'open'
   const isChordsOpen = hasChords
     ? isDesktop
       ? desktopChordsOpen

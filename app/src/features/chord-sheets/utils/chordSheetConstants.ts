@@ -1,5 +1,8 @@
+import {
+  DEFAULT_READER_FONT_SCALE,
+  READER_FONT_SCALES,
+} from '@/shared/constants/preferences'
 import type {
-  ChordSheetReaderFontScale,
   ChordSheetSort,
   ChordSheetSortColumn,
   ChordSheetSortDirection,
@@ -8,6 +11,8 @@ import type {
   MinorMusicalKey,
   MusicalKey,
 } from '../types/chordSheet.type'
+
+export { DEFAULT_READER_FONT_SCALE, READER_FONT_SCALES }
 
 export const COMPOSITION_TYPE_CHORD_SHEET = 'chord-sheet' as const
 
@@ -95,19 +100,6 @@ export const CHORD_SHEETS_ROUTES = {
   detail: (chordSheetId: string) => `/chord-sheets/${chordSheetId}`,
   edit: (chordSheetId: string) => `/chord-sheets/${chordSheetId}/edit`,
 } as const
-
-export const DEFAULT_READER_FONT_SCALE: ChordSheetReaderFontScale = 'md'
-
-export const READER_FONT_SCALES: readonly {
-  id: ChordSheetReaderFontScale
-  label: string
-  percentage: number
-}[] = [
-  { id: 'sm', label: '88%', percentage: 88 },
-  { id: 'md', label: '100%', percentage: 100 },
-  { id: 'lg', label: '119%', percentage: 119 },
-  { id: 'xl', label: '138%', percentage: 138 },
-] as const
 
 export const CHORD_LIBRARY_BATCH_SIZE = 24 as const
 

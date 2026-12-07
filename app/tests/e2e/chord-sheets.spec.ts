@@ -771,10 +771,15 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(chordsSidebar).not.toBeVisible()
     await expect(metadataAside).toBeVisible()
 
-    // Verify lg (1024x720) clean adaptation when no custom layout is stored
-    await page.evaluate(() => localStorage.removeItem('melodium:chord-sheet-editor-ui'))
+    // Verify lg (1024x720) clean adaptation when panel modes are back on 'auto' (Spec 007 FR-8)
+    const editUrl = page.url()
+    await page.getByRole('link', { name: 'Configuración' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await page.getByRole('button', { name: 'Restablecer preferencias' }).click()
+    await page.getByRole('button', { name: 'Sí, restablecer' }).click()
+    await expect(page.getByText('Preferencias restablecidas.')).toBeVisible()
     await page.setViewportSize({ width: 1024, height: 720 })
-    await page.reload()
+    await page.goto(editUrl)
     // On lg Edit, left chords panel starts open and right metadata panel starts collapsed
     await expect(leftPane).toHaveAttribute('data-state', 'open')
     await expect(rightPane).toHaveAttribute('data-state', 'closed')

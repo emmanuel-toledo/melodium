@@ -15,14 +15,13 @@ import {
   SheetTitle,
 } from '@/shared/components/shadcn/ui/sheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
+import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { cn } from '@/shared/utils/cn'
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges'
 import type {
   ChordSheetNavState,
   CreateChordSheetInput,
 } from '../../interfaces/chordSheet.interface'
-import { useChordSheetDetailStore } from '../../stores/chordSheetDetail.store'
-import { useChordSheetEditorStore } from '../../stores/chordSheetEditor.store'
 import type { ChordSheetFormValues } from '../../types/chordSheet.form.type'
 import type { ChordSheetFormMode, MusicalKey } from '../../types/chordSheet.type'
 import {
@@ -135,27 +134,30 @@ export function ChordSheetForm({
   const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY)
   const isWideDesktop = useMediaQuery(WIDE_DESKTOP_MEDIA_QUERY)
 
-  const {
-    leftPanelOpen,
-    rightPanelOpen,
-    hasCustomPanelLayout,
-    toggleLeftPanel,
-    toggleRightPanel,
-    openRightPanel,
-  } = useChordSheetEditorStore()
-
-  const readerFontScale = useChordSheetDetailStore(
-    (state) => state.readerFontScale,
+  const editorLeftPanelMode = usePreferencesStore(
+    (state) => state.editorLeftPanelMode,
   )
-  const increaseFontScale = useChordSheetDetailStore(
+  const editorRightPanelMode = usePreferencesStore(
+    (state) => state.editorRightPanelMode,
+  )
+  const toggleLeftPanel = usePreferencesStore(
+    (state) => state.toggleEditorLeftPanel,
+  )
+  const toggleRightPanel = usePreferencesStore(
+    (state) => state.toggleEditorRightPanel,
+  )
+  const openRightPanel = usePreferencesStore(
+    (state) => state.openEditorRightPanel,
+  )
+
+  const readerFontScale = usePreferencesStore((state) => state.readerFontScale)
+  const increaseFontScale = usePreferencesStore(
     (state) => state.increaseFontScale,
   )
-  const decreaseFontScale = useChordSheetDetailStore(
+  const decreaseFontScale = usePreferencesStore(
     (state) => state.decreaseFontScale,
   )
-  const resetFontScale = useChordSheetDetailStore(
-    (state) => state.resetFontScale,
-  )
+  const resetFontScale = usePreferencesStore((state) => state.resetFontScale)
 
   const {
     control,
@@ -231,18 +233,20 @@ export function ChordSheetForm({
   const currentMusicalKey: MusicalKey | null =
     watchedKey === NO_KEY_VALUE ? null : watchedKey
 
-  // Effective desktop panel visibility (adapts on `lg` until first manual toggle)
-  const desktopLeftOpen = hasCustomPanelLayout
-    ? leftPanelOpen
-    : isWideDesktop
-      ? true
-      : mode === 'edit'
+  // Effective desktop panel visibility (independent tri-state per panel, Spec 007 FR-8)
+  const desktopLeftOpen =
+    editorLeftPanelMode === 'auto'
+      ? isWideDesktop
+        ? true
+        : mode === 'edit'
+      : editorLeftPanelMode === 'open'
 
-  const desktopRightOpen = hasCustomPanelLayout
-    ? rightPanelOpen
-    : isWideDesktop
-      ? true
-      : mode === 'create'
+  const desktopRightOpen =
+    editorRightPanelMode === 'auto'
+      ? isWideDesktop
+        ? true
+        : mode === 'create'
+      : editorRightPanelMode === 'open'
 
   const isChordsOpen = isDesktop ? desktopLeftOpen : mobileDrawer === 'chords'
   const isMetadataOpen = isDesktop
@@ -282,7 +286,7 @@ export function ChordSheetForm({
 
   const handleToggleChords = () => {
     if (isDesktop) {
-      toggleLeftPanel(desktopLeftOpen, desktopRightOpen)
+      toggleLeftPanel(desktopLeftOpen)
     } else {
       setMobileDrawer((prev) => (prev === 'chords' ? null : 'chords'))
     }
@@ -290,7 +294,7 @@ export function ChordSheetForm({
 
   const handleToggleMetadata = () => {
     if (isDesktop) {
-      toggleRightPanel(desktopLeftOpen, desktopRightOpen)
+      toggleRightPanel(desktopRightOpen)
     } else {
       setMobileDrawer((prev) => (prev === 'metadata' ? null : 'metadata'))
     }
@@ -298,7 +302,7 @@ export function ChordSheetForm({
 
   const handleOpenMetadata = () => {
     if (isDesktop) {
-      openRightPanel(desktopLeftOpen)
+      openRightPanel()
     } else {
       setMobileDrawer('metadata')
     }
@@ -654,7 +658,7 @@ export function ChordSheetForm({
 
     if (METADATA_FIELDS.has(firstField) && !isMetadataOpen) {
       if (isDesktop) {
-        openRightPanel(desktopLeftOpen)
+        openRightPanel()
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             setFocus(firstField)

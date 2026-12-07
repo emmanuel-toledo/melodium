@@ -226,3 +226,144 @@ describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
     )
   })
 })
+
+function validPreferencesPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    theme: 'system',
+    accentColor: 'violet',
+    readerFontScale: 'md',
+    leftHandedChords: false,
+    detailChordsPanelMode: 'auto',
+    editorLeftPanelMode: 'auto',
+    editorRightPanelMode: 'auto',
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  }
+}
+
+describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 Red-Team Audit)', () => {
+  let testEnv: RulesTestEnvironment
+
+  beforeAll(async () => {
+    const rules = readFileSync(RULES_PATH, 'utf8')
+    testEnv = await initializeTestEnvironment({
+      projectId: 'melodium-rules-prefs-test',
+      firestore: {
+        rules,
+        host: '127.0.0.1',
+        port: 8080,
+      },
+    })
+  })
+
+  afterEach(async () => {
+    await testEnv.clearFirestore()
+  })
+
+  afterAll(async () => {
+    await testEnv.cleanup()
+  })
+
+  it('denies unauthenticated access to userPreferences', async () => {
+    const anonDb = testEnv.unauthenticatedContext().firestore()
+
+    await assertFails(getDoc(doc(anonDb, 'userPreferences/alice')))
+    await assertFails(getDocs(collection(anonDb, 'userPreferences')))
+    await assertFails(
+      setDoc(doc(anonDb, 'userPreferences/alice'), validPreferencesPayload()),
+    )
+  })
+
+  it('allows owner get on non-existent doc, full create, full setDoc update, and partial updateDoc while denying list and delete', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
+    const aliceRef = doc(aliceDb, 'userPreferences/alice')
+
+    // First-time get returns cleanly instead of permission-denied
+    await assertSucceeds(getDoc(aliceRef))
+
+    // List collection is always denied (prevents UID enumeration)
+    await assertFails(getDocs(collection(aliceDb, 'userPreferences')))
+
+    // Valid 8-field create
+    await assertSucceeds(setDoc(aliceRef, validPreferencesPayload()))
+    await assertSucceeds(getDoc(aliceRef))
+
+    // Valid partial updateDoc (Firestore validates merged 8-field post-update doc)
+    await assertSucceeds(
+      updateDoc(aliceRef, {
+        accentColor: 'amber',
+        leftHandedChords: true,
+        detailChordsPanelMode: 'closed',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+
+    // Valid full setDoc reset
+    await assertSucceeds(setDoc(aliceRef, validPreferencesPayload()))
+
+    // Delete is denied even for the owner (least-privilege FR-11)
+    await assertFails(deleteDoc(aliceRef))
+  })
+
+  it('blocks cross-user get, create, update, and delete on another userPreferences doc', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
+    const bobDb = testEnv.authenticatedContext('bob').firestore()
+
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'userPreferences/alice'), validPreferencesPayload()),
+    )
+
+    await assertFails(getDoc(doc(bobDb, 'userPreferences/alice')))
+    await assertFails(
+      setDoc(doc(bobDb, 'userPreferences/alice'), validPreferencesPayload()),
+    )
+    await assertFails(
+      updateDoc(doc(bobDb, 'userPreferences/alice'), {
+        theme: 'dark',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(deleteDoc(doc(bobDb, 'userPreferences/alice')))
+  })
+
+  it('blocks invalid enums, wrong types, extra keys, missing keys, and forged updatedAt on BOTH create and update', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
+    const aliceRef = doc(aliceDb, 'userPreferences/alice')
+    await assertSucceeds(setDoc(aliceRef, validPreferencesPayload()))
+
+    const invalidPatches: Array<[string, Record<string, unknown>]> = [
+      ['invalid theme', { theme: 'midnight' }],
+      ['invalid accentColor', { accentColor: 'neon' }],
+      ['invalid readerFontScale', { readerFontScale: 'xxl' }],
+      ['non-boolean leftHandedChords', { leftHandedChords: 'true' }],
+      ['invalid detailChordsPanelMode', { detailChordsPanelMode: 'pinned' }],
+      ['invalid editorLeftPanelMode', { editorLeftPanelMode: true }],
+      ['invalid editorRightPanelMode', { editorRightPanelMode: 'hidden' }],
+      ['extra field', { role: 'admin' }],
+      [
+        'forged updatedAt',
+        { updatedAt: Timestamp.fromDate(new Date(2020, 0, 1)) },
+      ],
+    ]
+
+    for (const [label, patch] of invalidPatches) {
+      const bobDb = testEnv.authenticatedContext(`user-${label.replace(/\W+/g, '-')}`).firestore()
+      await assertFails(
+        setDoc(
+          doc(bobDb, `userPreferences/user-${label.replace(/\W+/g, '-')}`),
+          validPreferencesPayload(patch),
+        ),
+      )
+      await assertFails(
+        updateDoc(aliceRef, { updatedAt: serverTimestamp(), ...patch }),
+      )
+    }
+
+    // Missing required field on create
+    const { accentColor: _omitted, ...missingField } = validPreferencesPayload()
+    const charlieDb = testEnv.authenticatedContext('charlie').firestore()
+    await assertFails(
+      setDoc(doc(charlieDb, 'userPreferences/charlie'), missingField),
+    )
+  })
+})

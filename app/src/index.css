@@ -7,7 +7,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,7 +18,7 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  /* Paleta creativa: violeta vibrante (sin hex de marca fijo aún) */
+  /* Default creative palette: Violeta Estudio (WCAG 2.2 AA sRGB verified) */
   --primary: oklch(0.541 0.245 276.9);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
@@ -40,13 +40,19 @@
   --sidebar: oklch(0.985 0.004 285);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.541 0.245 276.9);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.955 0.015 285);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.915 0.008 285);
   --sidebar-ring: oklch(0.541 0.245 276.9);
   --scrollbar-thumb: oklch(0.55 0 0);
   --scrollbar-track: oklch(0.96 0 0);
+  --brand-gradient: linear-gradient(
+    155deg,
+    oklch(0.46 0.2 292) 0%,
+    oklch(0.34 0.16 302) 100%
+  );
+  --brand-gradient-ink: oklch(0.35 0.18 294);
   --page-ambient-glow: radial-gradient(
     ellipse 65% 90% at 50% 0%,
     oklch(0.541 0.245 276.9 / 0.14) 0%,
@@ -137,7 +143,7 @@ body {
   --sidebar: oklch(0.185 0.008 285);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.7 0.18 285);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.21 0.06 285);
   --sidebar-accent: oklch(0.255 0.018 285);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
@@ -152,14 +158,202 @@ body {
   );
 }
 
+/* Curated creative accent palettes (Spec 007 FR-4 / Plan §3 — sRGB WCAG 2.2 AA verified) */
+:root[data-accent='indigo'] {
+  --primary: oklch(0.49 0.21 258);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.955 0.03 258);
+  --accent-foreground: oklch(0.3 0.11 258);
+  --ring: oklch(0.49 0.21 258);
+  --sidebar: oklch(0.985 0.004 258);
+  --sidebar-primary: oklch(0.49 0.21 258);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.015 258);
+  --sidebar-border: oklch(0.915 0.008 258);
+  --sidebar-ring: oklch(0.49 0.21 258);
+  --brand-gradient: linear-gradient(
+    155deg,
+    oklch(0.44 0.19 258) 0%,
+    oklch(0.33 0.15 268) 100%
+  );
+  --brand-gradient-ink: oklch(0.34 0.16 258);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.49 0.21 258 / 0.13) 0%,
+    oklch(0.49 0.21 258 / 0.05) 45%,
+    transparent 75%
+  );
+}
+
+.dark[data-accent='indigo'] {
+  --primary: oklch(0.73 0.155 255);
+  --primary-foreground: oklch(0.19 0.05 258);
+  --accent: oklch(0.27 0.055 258);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.73 0.155 255);
+  --sidebar: oklch(0.185 0.008 258);
+  --sidebar-primary: oklch(0.73 0.155 255);
+  --sidebar-primary-foreground: oklch(0.19 0.05 258);
+  --sidebar-accent: oklch(0.255 0.018 258);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.73 0.155 255);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.68 0.18 255 / 0.22) 0%,
+    oklch(0.54 0.16 262 / 0.08) 45%,
+    transparent 75%
+  );
+}
+
+:root[data-accent='emerald'] {
+  --primary: oklch(0.45 0.135 162);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.955 0.03 162);
+  --accent-foreground: oklch(0.28 0.09 162);
+  --ring: oklch(0.45 0.135 162);
+  --sidebar: oklch(0.985 0.004 162);
+  --sidebar-primary: oklch(0.45 0.135 162);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.015 162);
+  --sidebar-border: oklch(0.915 0.008 162);
+  --sidebar-ring: oklch(0.45 0.135 162);
+  --brand-gradient: linear-gradient(
+    155deg,
+    oklch(0.41 0.125 162) 0%,
+    oklch(0.31 0.095 175) 100%
+  );
+  --brand-gradient-ink: oklch(0.31 0.1 162);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.45 0.135 162 / 0.13) 0%,
+    oklch(0.45 0.135 162 / 0.05) 45%,
+    transparent 75%
+  );
+}
+
+.dark[data-accent='emerald'] {
+  --primary: oklch(0.75 0.145 162);
+  --primary-foreground: oklch(0.18 0.04 162);
+  --accent: oklch(0.26 0.05 162);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.75 0.145 162);
+  --sidebar: oklch(0.185 0.008 162);
+  --sidebar-primary: oklch(0.75 0.145 162);
+  --sidebar-primary-foreground: oklch(0.18 0.04 162);
+  --sidebar-accent: oklch(0.255 0.018 162);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.75 0.145 162);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.7 0.15 162 / 0.2) 0%,
+    oklch(0.54 0.13 170 / 0.08) 45%,
+    transparent 75%
+  );
+}
+
+:root[data-accent='amber'] {
+  --primary: oklch(0.47 0.15 48);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.96 0.035 65);
+  --accent-foreground: oklch(0.31 0.1 48);
+  --ring: oklch(0.47 0.15 48);
+  --sidebar: oklch(0.985 0.004 60);
+  --sidebar-primary: oklch(0.47 0.15 48);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.016 60);
+  --sidebar-border: oklch(0.915 0.008 60);
+  --sidebar-ring: oklch(0.47 0.15 48);
+  --brand-gradient: linear-gradient(
+    155deg,
+    oklch(0.43 0.14 48) 0%,
+    oklch(0.33 0.11 38) 100%
+  );
+  --brand-gradient-ink: oklch(0.34 0.12 48);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.47 0.15 48 / 0.13) 0%,
+    oklch(0.47 0.15 48 / 0.05) 45%,
+    transparent 75%
+  );
+}
+
+.dark[data-accent='amber'] {
+  --primary: oklch(0.78 0.15 70);
+  --primary-foreground: oklch(0.2 0.05 55);
+  --accent: oklch(0.28 0.055 55);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.78 0.15 70);
+  --sidebar: oklch(0.185 0.008 55);
+  --sidebar-primary: oklch(0.78 0.15 70);
+  --sidebar-primary-foreground: oklch(0.2 0.05 55);
+  --sidebar-accent: oklch(0.255 0.018 55);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.78 0.15 70);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.74 0.15 65 / 0.2) 0%,
+    oklch(0.56 0.13 50 / 0.08) 45%,
+    transparent 75%
+  );
+}
+
+:root[data-accent='coral'] {
+  --primary: oklch(0.49 0.195 16);
+  --primary-foreground: oklch(1 0 0);
+  --accent: oklch(0.96 0.03 16);
+  --accent-foreground: oklch(0.32 0.12 16);
+  --ring: oklch(0.49 0.195 16);
+  --sidebar: oklch(0.985 0.004 16);
+  --sidebar-primary: oklch(0.49 0.195 16);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.955 0.015 16);
+  --sidebar-border: oklch(0.915 0.008 16);
+  --sidebar-ring: oklch(0.49 0.195 16);
+  --brand-gradient: linear-gradient(
+    155deg,
+    oklch(0.44 0.175 16) 0%,
+    oklch(0.33 0.135 8) 100%
+  );
+  --brand-gradient-ink: oklch(0.35 0.15 16);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.49 0.195 16 / 0.13) 0%,
+    oklch(0.49 0.195 16 / 0.05) 45%,
+    transparent 75%
+  );
+}
+
+.dark[data-accent='coral'] {
+  --primary: oklch(0.73 0.165 16);
+  --primary-foreground: oklch(0.2 0.05 16);
+  --accent: oklch(0.28 0.055 16);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.73 0.165 16);
+  --sidebar: oklch(0.185 0.008 16);
+  --sidebar-primary: oklch(0.73 0.165 16);
+  --sidebar-primary-foreground: oklch(0.2 0.05 16);
+  --sidebar-accent: oklch(0.255 0.018 16);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.73 0.165 16);
+  --page-ambient-glow: radial-gradient(
+    ellipse 65% 90% at 50% 0%,
+    oklch(0.68 0.18 16 / 0.22) 0%,
+    oklch(0.54 0.15 10 / 0.08) 45%,
+    transparent 75%
+  );
+}
+
+/* Placed after [data-accent] blocks so high-contrast overrides always win (Spec 007 FR-4 / EC-22) */
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root[data-accent] {
     --page-ambient-glow: none;
     --scrollbar-thumb: #000000;
     --scrollbar-track: #ffffff;
   }
 
-  .dark {
+  .dark,
+  .dark[data-accent] {
     --page-ambient-glow: none;
     --scrollbar-thumb: #ffffff;
     --scrollbar-track: #000000;
@@ -220,6 +414,7 @@ body {
   }
   html {
     @apply font-sans;
+    accent-color: var(--primary);
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }

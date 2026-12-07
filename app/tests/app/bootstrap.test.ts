@@ -1,23 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
-  initThemeMock,
+  initPreferencesDomMock,
   initAuthSessionMock,
+  initPreferencesSyncMock,
+  disposeDomMock,
   disposeAuthMock,
+  disposeSyncMock,
   toastDismissMock,
 } = vi.hoisted(() => ({
-  initThemeMock: vi.fn(() => vi.fn()),
+  initPreferencesDomMock: vi.fn(),
   initAuthSessionMock: vi.fn(),
+  initPreferencesSyncMock: vi.fn(),
+  disposeDomMock: vi.fn(),
   disposeAuthMock: vi.fn(),
+  disposeSyncMock: vi.fn(),
   toastDismissMock: vi.fn(),
 }))
 
-vi.mock('@/shared/stores/theme.store', () => ({
-  initTheme: initThemeMock,
+vi.mock('@/shared/stores/preferences.store', () => ({
+  initPreferencesDom: initPreferencesDomMock,
 }))
 
 vi.mock('@/features/auth', () => ({
   initAuthSession: initAuthSessionMock,
+}))
+
+vi.mock('@/features/settings', () => ({
+  initPreferencesSync: initPreferencesSyncMock,
 }))
 
 vi.mock('sonner', () => ({
@@ -39,17 +49,20 @@ async function loadBootstrap() {
 describe('bootstrapApp', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    initPreferencesDomMock.mockReturnValue(disposeDomMock)
     initAuthSessionMock.mockReturnValue(disposeAuthMock)
+    initPreferencesSyncMock.mockReturnValue(disposeSyncMock)
   })
 
-  it('initializes theme and auth once (idempotent)', async () => {
+  it('initializes preferences DOM, auth, and preferences sync once (idempotent)', async () => {
     const { bootstrapApp } = await loadBootstrap()
 
     bootstrapApp()
     bootstrapApp()
 
-    expect(initThemeMock).toHaveBeenCalledTimes(1)
+    expect(initPreferencesDomMock).toHaveBeenCalledTimes(1)
     expect(initAuthSessionMock).toHaveBeenCalledTimes(1)
+    expect(initPreferencesSyncMock).toHaveBeenCalledTimes(1)
   })
 
   it('FR-10/EC-11/EC-12: onSignOut clears React Query cache and dismisses active toasts', async () => {

@@ -54,16 +54,21 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
       'page',
     )
 
-    // AC-4: Setlists & Configuración show Spanish toasts without navigation
+    // AC-4: Setlists shows Spanish toast without navigation; Configuración navigates to /settings (Spec 007 FR-2)
     await sidebar.getByRole('button', { name: 'Setlists' }).click()
     await expect(
       page.getByText('Setlists estará disponible próximamente.'),
     ).toBeVisible()
-    await sidebar.getByRole('button', { name: 'Configuración' }).click()
-    await expect(
-      page.getByText('Configuración estará disponible próximamente.'),
-    ).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
+
+    await sidebar.getByRole('link', { name: 'Configuración' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(
+      sidebar.getByRole('link', { name: 'Configuración' }),
+    ).toHaveAttribute('aria-current', 'page')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Configuración' }),
+    ).toBeVisible()
 
     // AC-3 & AC-9: Navigate to Mis hojas de acordes (no redundant "Volver al inicio")
     await sidebar.getByRole('link', { name: 'Mis hojas de acordes' }).click()

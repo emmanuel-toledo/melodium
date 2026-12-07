@@ -28,7 +28,10 @@ vi.mock('sonner', () => ({
 
 import type { ChordSheet } from '@/features/chord-sheets/interfaces/chordSheet.interface'
 import { ChordSheetDetailPage } from '@/features/chord-sheets/pages/ChordSheetDetailPage'
-import { useChordSheetDetailStore } from '@/features/chord-sheets/stores/chordSheetDetail.store'
+import {
+  DEFAULT_PREFERENCES,
+  usePreferencesStore,
+} from '@/shared/stores/preferences.store'
 import { CHORD_SHEET_COPY } from '@/features/chord-sheets/utils/chordSheetConstants'
 import { useSessionStore } from '@/shared/stores/session.store'
 
@@ -104,7 +107,7 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    useChordSheetDetailStore.getState().resetDetailPreferences()
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockViewport('xl')
     useSessionStore.setState({
       isAuthenticated: true,
@@ -370,7 +373,7 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     await user.click(decreaseBtn)
     expect(resetScaleBtn).toHaveTextContent('88%')
     expect(decreaseBtn).toBeDisabled()
-    expect(useChordSheetDetailStore.getState().readerFontScale).toBe('sm')
+    expect(usePreferencesStore.getState().readerFontScale).toBe('sm')
 
     // Desktop toggle hides & restores left chords panel and persists in store
     await user.click(screen.getByRole('button', { name: 'Ocultar acordes' }))
@@ -380,13 +383,13 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       screen.queryByRole('complementary', { name: 'Acordes en esta hoja' }),
     ).not.toBeInTheDocument()
-    expect(useChordSheetDetailStore.getState().chordsPanelOpen).toBe(false)
+    expect(usePreferencesStore.getState().detailChordsPanelMode).toBe('closed')
 
     await user.click(screen.getByRole('button', { name: 'Mostrar acordes (4)' }))
     expect(
       screen.getByRole('complementary', { name: 'Acordes en esta hoja' }),
     ).toBeInTheDocument()
-    expect(useChordSheetDetailStore.getState().chordsPanelOpen).toBe(true)
+    expect(usePreferencesStore.getState().detailChordsPanelMode).toBe('open')
 
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -415,7 +418,7 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     lgView.unmount()
 
     // 2) Mobile (< lg): left Sheet drawer opens from Acordes toggle & shares voicing state with modal
-    useChordSheetDetailStore.getState().resetDetailPreferences()
+    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockViewport('mobile')
     getMock.mockResolvedValueOnce(SHEET_WITH_CHORDS)
     const { container } = renderDetailPage()

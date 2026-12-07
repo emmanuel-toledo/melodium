@@ -6,6 +6,35 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStudioPanelMode(mode) {
+      return mode is string && mode in ['auto', 'open', 'closed'];
+    }
+
+    function isValidUserPreferences(data) {
+      return data.keys().hasAll([
+          'theme', 'accentColor', 'readerFontScale', 'leftHandedChords',
+          'detailChordsPanelMode', 'editorLeftPanelMode', 'editorRightPanelMode',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'theme', 'accentColor', 'readerFontScale', 'leftHandedChords',
+          'detailChordsPanelMode', 'editorLeftPanelMode', 'editorRightPanelMode',
+          'updatedAt'
+        ])
+        && data.theme is string && data.theme in ['system', 'light', 'dark']
+        && data.accentColor is string && data.accentColor in ['violet', 'indigo', 'emerald', 'amber', 'coral']
+        && data.readerFontScale is string && data.readerFontScale in ['sm', 'md', 'lg', 'xl']
+        && data.leftHandedChords is bool
+        && isValidStudioPanelMode(data.detailChordsPanelMode)
+        && isValidStudioPanelMode(data.editorLeftPanelMode)
+        && isValidStudioPanelMode(data.editorRightPanelMode)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidMusicalKey(key) {
       return key == null || (
         key is string && key in [
@@ -65,6 +94,22 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /userPreferences/{userId} {
+      // Direct O(1) owner read; returns exists() == false cleanly on first login (Spec 007 FR-11).
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidUserPreferences(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidUserPreferences(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
     }
 
     match /{document=**} {
