@@ -1,7 +1,7 @@
 # Spec 007 — Platform Configuration
 
-**Status:** Draft
-**Version:** 1.1.0
+**Status:** Implemented
+**Version:** 1.1.1
 **Amends / Supersedes:**
 - `specs/004-portal-sidebar/spec.md` (`FR-3`, `AC-2`, `AC-4`, `EC-3`) — graduates **Configuración** in the bottom-anchored sidebar list from an upcoming toast-trigger button (`"Pronto"` badge) into an active `<NavLink to="/settings">` route link, removing empty `PORTAL_BOTTOM_UPCOMING_ITEMS`.
 - `specs/001-login-mvp/spec.md` (`FR-8`, `FR-9`, `§8 Theme Toggle`) — preserves `ThemeToggle` in the global `RootLayout` header as a quick shortcut, unifies its accessible labels to `"sistema"` / `"modo día"` / `"modo noche"`, migrates persistence to `usePreferencesStore` (`localStorage['melodium:preferences']`, with one-time legacy migration), and syncs authenticated changes to Cloud Firestore. *(`§5 UI/UX` official Melodium violet branding on `/login` is explicitly preserved intact.)*
@@ -113,11 +113,12 @@ Specifically, this specification delivers:
     - **Live guitar diagram preview:** Renders a crisp inline `<svg role="img">` of the asymmetric **`C` major** open chord (`frets: [-1, 3, 2, 0, 1, 0]`, `fingers: [0, 3, 2, 0, 1, 0]`) with `×`/`○` markers, tapered strings, upright finger numbers `1`, `2`, `3`, explicit `data-left-handed="true" | "false"`, descriptive Spanish `aria-label` (`"Vista previa del acorde C en guitarra, vista para diestros"` / `"...vista para zurdos"`), and visible orientation badge: `"Diestro (6ª → 1ª)"` or `"Zurdo (1ª → 6ª)"`.
   - Responsive layout: 2-column split on desktop (`lg:grid-cols-[1.15fr_0.85fr]`) and stacked cleanly on mobile/tablet (`< lg`) with contained horizontal scroll inside the snippet and zero page-level horizontal overflow at `320px`.
 
-- **FR-8 (Lectura y estudio musical — 3 Independent Tri-State Desktop Studio Panel Controls):**
-  - Below the reading preview card, render a cleanly grouped list of 3 independent accessible segmented `shadcn` `RadioGroup` rows under subheading `<h3>Paneles del estudio</h3>` with helper text `"Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir el estudio en pantallas de escritorio."` (kept **visible and editable on mobile `< lg`** so musicians can configure desktop studio defaults from their phone and sync them):
-    1. **Panel de acordes en lectura** (`detailChordsPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Panel lateral «Acordes en esta hoja» al consultar una canción."`
-    2. **Panel de acordes en el editor** (`editorLeftPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Herramientas y biblioteca de acordes al crear o editar."`
-    3. **Panel de información en el editor** (`editorRightPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Datos musicales (tonalidad, BPM y capotraste) en el editor."`
+- **FR-8 (Lectura y estudio musical — 3 Independent Tri-State Desktop Studio Panel Controls grouped by module):**
+  - Below the reading preview card, render an extensible module-grouped list under subheading `<h3>Paneles del estudio</h3>` with helper text `"Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir cada estudio en pantallas de escritorio."` (kept **visible and editable on mobile `< lg`** so musicians can configure desktop studio defaults from their phone and sync them).
+  - Group the 3 chord-sheet panel rows inside a clearly labeled **`Hojas de acordes`** module block (`<h4>Hojas de acordes</h4>` + `SixteenthNotes` icon + `"Módulo"` badge, `data-slot="studio-panel-group-chord-sheets"`), establishing a clean structure for future Melodium modules:
+    1. **Panel de acordes en lectura** (`detailChordsPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Panel lateral «Acordes en esta hoja» al consultar una hoja de acordes."`
+    2. **Panel de acordes en el editor** (`editorLeftPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Herramientas y biblioteca de acordes al crear o editar una hoja de acordes."`
+    3. **Panel de información en el editor** (`editorRightPanelMode`: `'auto' | 'open' | 'closed'`, default `'auto'`) — `"Datos musicales (tonalidad, BPM y capotraste) en el editor de hojas de acordes."`
   - Each row presents 3 segmented `RadioGroupItem` choices: **`Automático`** (`'auto'`), **`Abierto`** (`'open'`), **`Cerrado`** (`'closed'`).
   - **Zero hidden flags & zero cross-panel side effects:**
     - `ChordSheetDetailPage` resolves: `desktopChordsOpen = detailChordsPanelMode === 'auto' ? isWideDesktop : detailChordsPanelMode === 'open'`. Toggling inside Detail sets `detailChordsPanelMode` directly to `'open'` or `'closed'`.
@@ -259,11 +260,12 @@ Specifically, this specification delivers:
     - Sample snippet: section `[Coro]`, chord line 1 `[C]  [G]` + lyric `"Toca cada canción con claridad"`, chord line 2 `[Am]  [F]` + lyric `"desde cualquier escenario"`
     - Diagram caption: `"Diestro (6ª → 1ª)"` / `"Zurdo (1ª → 6ª)"`
     - Diagram SVG `aria-label`: `"Vista previa del acorde C en guitarra, vista para diestros"` / `"Vista previa del acorde C en guitarra, vista para zurdos"`
-  - Panels subheading (`h3`): `"Paneles del estudio"` · helper `"Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir el estudio en pantallas de escritorio."`
+  - Panels subheading (`h3`): `"Paneles del estudio"` · helper `"Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir cada estudio en pantallas de escritorio."`
+    - Module group (`h4`): `"Hojas de acordes"` · badge `"Módulo"`
     - Segment options per row: `"Automático"`, `"Abierto"`, `"Cerrado"`
-    - `"Panel de acordes en lectura"` · `"Panel lateral «Acordes en esta hoja» al consultar una canción."`
-    - `"Panel de acordes en el editor"` · `"Herramientas y biblioteca de acordes al crear o editar."`
-    - `"Panel de información en el editor"` · `"Datos musicales (tonalidad, BPM y capotraste) en el editor."`
+    - `"Panel de acordes en lectura"` · `"Panel lateral «Acordes en esta hoja» al consultar una hoja de acordes."`
+    - `"Panel de acordes en el editor"` · `"Herramientas y biblioteca de acordes al crear o editar una hoja de acordes."`
+    - `"Panel de información en el editor"` · `"Datos musicales (tonalidad, BPM y capotraste) en el editor de hojas de acordes."`
 - **Section 3 — Cuenta y restablecimiento:**
   - Heading (`h2`): `"Cuenta y restablecimiento"`
   - Account card: `"Cuenta conectada"`, badge `"Cuenta de Google"`, buttons `"Cerrar sesión"` / `"Cerrando sesión…"`

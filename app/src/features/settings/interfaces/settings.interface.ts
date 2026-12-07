@@ -34,8 +34,16 @@ export type StudioPanelField =
   | 'editorLeftPanelMode'
   | 'editorRightPanelMode'
 
+export type StudioPanelModuleId = 'chord-sheets'
+
 export interface StudioPanelOption {
   field: StudioPanelField
   label: string
   description: string
+}
+
+export interface StudioPanelGroup {
+  id: StudioPanelModuleId
+  moduleLabel: string
+  panels: readonly StudioPanelOption[]
 }

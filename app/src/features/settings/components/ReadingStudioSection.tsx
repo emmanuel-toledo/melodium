@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { SixteenthNotes } from 'lucide-react'
+import { Badge } from '@/shared/components/shadcn/ui/badge'
 import {
   RadioGroup,
   RadioGroupItem,
@@ -14,8 +16,8 @@ import type { StudioPanelField } from '../interfaces/settings.interface'
 import {
   FONT_SCALE_OPTIONS,
   SETTINGS_COPY,
+  STUDIO_PANEL_GROUPS,
   STUDIO_PANEL_MODE_OPTIONS,
-  STUDIO_PANEL_OPTIONS,
 } from '../utils/settingsConstants'
 import { SettingsMusicalPreview } from './SettingsMusicalPreview'
 
@@ -173,70 +175,95 @@ export function ReadingStudioSection({
             </p>
           </div>
 
-          <div className="flex flex-col divide-y divide-border/70">
-            {STUDIO_PANEL_OPTIONS.map((panel) => {
-              const labelId = `settings-panel-label-${panel.field}`
-              const descId = `settings-panel-desc-${panel.field}`
-              const currentMode = panelValues[panel.field]
-
-              return (
-                <div
-                  key={panel.field}
-                  data-slot={`studio-panel-row-${panel.field}`}
-                  className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span
-                      id={labelId}
-                      className="text-sm font-medium text-foreground"
-                    >
-                      {panel.label}
-                    </span>
-                    <span
-                      id={descId}
-                      className="text-xs leading-relaxed text-muted-foreground"
-                    >
-                      {panel.description}
-                    </span>
+          <div className="flex flex-col gap-4">
+            {STUDIO_PANEL_GROUPS.map((group) => (
+              <div
+                key={group.id}
+                data-slot={`studio-panel-group-${group.id}`}
+                className="flex flex-col rounded-xl border border-border/70 bg-background/55 px-4 py-3.5 sm:px-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+                  <div className="flex items-center gap-2">
+                    <SixteenthNotes
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-primary"
+                    />
+                    <h4 className="font-heading text-sm font-semibold tracking-tight text-foreground">
+                      {group.moduleLabel}
+                    </h4>
                   </div>
-
-                  <RadioGroup
-                    value={currentMode}
-                    disabled={disabled}
-                    aria-labelledby={labelId}
-                    aria-describedby={descId}
-                    onValueChange={(next) =>
-                      onPanelModeChange(
-                        panel.field,
-                        panel.label,
-                        next as StudioPanelMode,
-                      )
-                    }
-                    className="grid w-full shrink-0 grid-cols-3 gap-1 rounded-xl border border-border/80 bg-muted/50 p-1 sm:w-auto sm:min-w-[17rem]"
-                  >
-                    {STUDIO_PANEL_MODE_OPTIONS.map((option) => {
-                      const isSelected = currentMode === option.id
-                      return (
-                        <RadioGroupItem
-                          key={option.id}
-                          value={option.id}
-                          data-slot={`panel-mode-${panel.field}-${option.id}`}
-                          className={cn(
-                            'flex min-h-9 items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] duration-150 select-none',
-                            'motion-reduce:transition-none',
-                            isSelected
-                              ? 'bg-background font-semibold text-foreground shadow-xs ring-1 ring-border'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          {option.label}
-                        </RadioGroupItem>
-                      )
-                    })}
-                  </RadioGroup>
+                  <Badge variant="secondary" className="text-[11px] font-medium">
+                    {SETTINGS_COPY.panelsModuleBadge}
+                  </Badge>
                 </div>
-              )
-            })}
+
+                <div className="flex flex-col divide-y divide-border/70">
+                  {group.panels.map((panel) => {
+                    const labelId = `settings-panel-label-${panel.field}`
+                    const descId = `settings-panel-desc-${panel.field}`
+                    const currentMode = panelValues[panel.field]
+
+                    return (
+                      <div
+                        key={panel.field}
+                        data-slot={`studio-panel-row-${panel.field}`}
+                        className="flex flex-col gap-3 py-4 last:pb-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            id={labelId}
+                            className="text-sm font-medium text-foreground"
+                          >
+                            {panel.label}
+                          </span>
+                          <span
+                            id={descId}
+                            className="text-xs leading-relaxed text-muted-foreground"
+                          >
+                            {panel.description}
+                          </span>
+                        </div>
+
+                        <RadioGroup
+                          value={currentMode}
+                          disabled={disabled}
+                          aria-labelledby={labelId}
+                          aria-describedby={descId}
+                          onValueChange={(next) =>
+                            onPanelModeChange(
+                              panel.field,
+                              panel.label,
+                              next as StudioPanelMode,
+                            )
+                          }
+                          className="grid w-full shrink-0 grid-cols-3 gap-1 rounded-xl border border-border/80 bg-muted/50 p-1 sm:w-auto sm:min-w-[17rem]"
+                        >
+                          {STUDIO_PANEL_MODE_OPTIONS.map((option) => {
+                            const isSelected = currentMode === option.id
+                            return (
+                              <RadioGroupItem
+                                key={option.id}
+                                value={option.id}
+                                data-slot={`panel-mode-${panel.field}-${option.id}`}
+                                className={cn(
+                                  'flex min-h-9 items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] duration-150 select-none',
+                                  'motion-reduce:transition-none',
+                                  isSelected
+                                    ? 'bg-background font-semibold text-foreground shadow-xs ring-1 ring-border'
+                                    : 'text-muted-foreground hover:text-foreground',
+                                )}
+                              >
+                                {option.label}
+                              </RadioGroupItem>
+                            )
+                          })}
+                        </RadioGroup>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
