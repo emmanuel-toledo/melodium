@@ -131,7 +131,10 @@ sheet contains no bracketed chords.
     characters after trim; must contain at least one non-whitespace character;
     duplicate names by the same author are allowed).
   - `instrument`: `'guitar'` (fixed canonical value in v1; displayed in UI as
-    `"Guitarra"`).
+    `"Guitarra"`). *(Amended by Spec `008-piano-instrument` `FR-1`: expanded to
+    `'guitar' | 'piano'` displayed as `"Guitarra"` / `"Piano"` under
+    `"Instrumento original"`, with `capo === 0` enforced when
+    `instrument === 'piano'`.)*
   - `key`: `MusicalKey | null` (optional; `null` when unselected; American
     cipher catalog of 24 canonical sharp-notation keys: 12 major `C`, `C#`, `D`,
     `D#`, `E`, `F`, `F#`, `G`, `G#`, `A`, `A#`, `B` and 12 minor `Cm`, `C#m`,
@@ -166,7 +169,9 @@ sheet contains no bracketed chords.
     `instrument == 'guitar'`, `name` trimmed `1–120` non-blank with
     `data.name == data.name.trim()`, `key` null or in 24-key enum, `tempo` null
     or int `20–300`, `capo` int `0–12`, `content` `1–50,000` non-blank), and
-    `createdAt == request.time && updatedAt == request.time`.
+    `createdAt == request.time && updatedAt == request.time`. *(Amended by Spec
+    `008-piano-instrument` `FR-1`: `instrument in ['guitar', 'piano']` and
+    `capo == 0` when `instrument == 'piano'` on both `create` and `update`.)*
   - `update`: `request.auth != null && resource.data.authorId == request.auth.uid && resource.data.type == 'chord-sheet'`,
     immutable guards (`authorId`, `type`, `createdAt` unchanged), the **exact
     same** `isValidChordSheet(request.resource.data)` validator (eliminating
@@ -261,7 +266,11 @@ sheet contains no bracketed chords.
        max 120 chars after trim.
     2. **Instrumento** *(fixed `'guitar'`)* — `<Select>` pre-selected to
        `"Guitarra"` (`'guitar'`), disabled with helper text
-       `"Más instrumentos próximamente"`.
+       `"Más instrumentos próximamente"`. *(Amended by Spec
+       `008-piano-instrument` `FR-4`/`FR-5`: renamed to `"Instrumento original"`,
+       enabled with `"Guitarra"` and `"Piano"`, hides `Capotraste` for piano,
+       and prompts via `GuitarToPianoCapoDialog` when switching from Guitarra
+       with `capo > 0` and ≥ 1 chord to Piano.)*
     3. **Tonalidad** *(optional)* — `<Select>` using sentinel value `'none'`
        for `"Sin tonalidad"` (never `value=""`, preventing Radix Select runtime
        errors) + grouped `"Mayores"` (`C`–`B`) and `"Menores"` (`Cm`–`Bm`).
@@ -532,6 +541,9 @@ sheet contains no bracketed chords.
   - Resolves available chords dynamically from an instrument-keyed registry
     (`CHORD_CATALOG_BY_INSTRUMENT[instrument]`), starting with Guitarra
     (`'guitar'`) so future instruments plug in cleanly without UI refactoring.
+    *(Amended by Spec `008-piano-instrument` `FR-2`/`FR-3`: registers the
+    132-chord + real slash-bass Piano catalog with 2-octave SVG keyboard
+    diagrams and inversions alongside Guitarra.)*
   - Includes a curated, music-theory-verified catalog of **132 canonical guitar
     chords** (`12` roots `C`–`B` × `11` qualities: `Mayor`, `Menor`, `7`,
     `maj7`, `m7`, `sus2`, `sus4`, `dim`, `aug`, `add9`, `5`), each with `2–3`
@@ -690,7 +702,11 @@ sheet contains no bracketed chords.
     - Available in `Lectura` (`−`, current offset pill + live key preview
       `Em → F#m` when `Tonalidad` is set, `+`, `"Restablecer"`, and
       `"Aplicar transposición"`), disabled cleanly when the sheet has `0` valid
-      bracketed chords.
+      bracketed chords. *(Amended by Spec `008-piano-instrument` `FR-6`/`FR-7`:
+      `Lectura` toolbar also mounts `ReadingInstrumentSwitcher` (`Guitarra` |
+      `Piano`), automatically adapting Guitar sheets with `capo > 0` to real
+      sounding pitch when viewed in Piano while keeping `"Aplicar
+      transposición"` scoped strictly to `transposeSemitones`.)*
     - Preview changes (`semitones ≠ 0`) never mutate the underlying content or
       `isDirty`, persist across `Lectura ↔ Escritura` toggles, temporarily sync
       transposed chords into the left `"Acordes en esta hoja"` panel (with a
@@ -1227,7 +1243,9 @@ all layers → shared
   catalog / chord insertion on the read-only Detail page
   (`/chord-sheets/:chordSheetId`).
 - Instruments other than Guitarra (`piano`, `ukulele`, `bass`), although the
-  catalog registry is keyed by `InstrumentId` for future instruments.
+  catalog registry is keyed by `InstrumentId` for future instruments. *(`piano`
+  delivered in Spec `008-piano-instrument`; `ukulele` and `bass` remain out of
+  scope.)*
 - Audio playback/strumming of chord diagrams.
 - Sharing, public links, or collaborative editing between users.
 - Server-side cursor pagination or list virtualization (to be evaluated when
