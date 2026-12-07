@@ -69,7 +69,10 @@ user on `/`.
 - FR-6: Visual hierarchy — **Hojas de acordes** is visually highlighted as the
   Hero card of the Bento Grid using a filled brand violet gradient surface with
   constant white text in both light and dark themes (matching the brand panel of
-  `LoginPage`), larger desktop column span, a high-contrast
+  `LoginPage`) *(amended by Spec `007-configuration` `FR-4`: tokenized via
+  `var(--brand-gradient)` so the Hero card harmonizes with all 5 curated accent
+  palettes while preserving constant white text contrast `≥ 7.8:1`)*, larger
+  desktop column span, a high-contrast
   `"Próximo lanzamiento"` badge *(amended to `"Disponible"` by Spec `003-chord-sheets-mvp` `FR-2`)*, and the decorative monospace chord progression
   `"Am · G · C · F"` marked `aria-hidden="true"`. The other 4 module cards share
   a consistent theme-adapted surface and neutral `"Próximamente"` badge

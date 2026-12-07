@@ -27,3 +27,4 @@ specs/
 - `004-portal-sidebar` — Draft.
 - `005-chord-sheets-list` — Draft.
 - `006-chord-sheet-detail` — Draft.
+- `007-configuration` — Draft.

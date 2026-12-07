@@ -498,7 +498,13 @@ sheet contains no bracketed chords.
     (`leftPanelOpen`, `rightPanelOpen`, `hasCustomPanelLayout`) persist in
     `localStorage` via feature-scoped Zustand store
     (`features/chord-sheets/stores/chordSheetEditor.store.ts`) with safe
-    fallback on corrupted storage (zero `useEffect`):
+    fallback on corrupted storage (zero `useEffect`) *(amended by Spec
+    `007-configuration` `FR-8`/`FR-12`: upgraded to two independent tri-state
+    modes `editorLeftPanelMode` and `editorRightPanelMode`
+    (`'auto' | 'open' | 'closed'`), consolidated into shared
+    `usePreferencesStore` under `localStorage['melodium:preferences']` with
+    legacy migration/cleanup, cross-device Firestore sync via
+    `userPreferences/{uid}`, and configurable controls in `/settings`)*:
     - On `xl+` (`≥ 1280px`), both panels default to **open**.
     - On `lg` (`1024px–1279px`) before the user customizes layout
       (`!hasCustomPanelLayout`), starts adapted to preserve comfortable center
@@ -586,6 +592,9 @@ sheet contains no bracketed chords.
         transposing the chord's root (and optional slash bass) by `+capo`
         semitones into canonical sharp notation (e.g., `G` + Capo 2 → `"Suena
         como A"`, `D/F#` + Capo 2 → `"Suena como E/G#"`).
+  - *(Amended by Spec `007-configuration` `FR-6`: capo clamp bar `"Capo N"` and
+    Spanish `"Tr. N"` fret labels remain upright and legible when
+    `leftHandedChords` mirrors string positions horizontally.)*
 - **FR-21 (Live `"Acordes en esta hoja"` panel):**
   - Continuously extracts unique written bracketed chord symbols (`[Am]`, `[G]`)
     from `deferredContent` (`useDeferredValue(watchedContent)`, reusing the
@@ -623,7 +632,11 @@ sheet contains no bracketed chords.
   - Uses semantic CSS theme tokens with WCAG AA contrast in both light and dark
     modes, exposes a descriptive Spanish `aria-label` on `<svg role="img">`,
     requires zero external image/network requests, and adds zero new npm
-    packages.
+    packages. *(Amended by Spec `007-configuration` `FR-6`: supports the global
+    `leftHandedChords` preference—mirroring strings `1ª`→`6ª` left-to-right,
+    gauge taper, open/muted indicators, dots, and positive-width barres while
+    keeping finger numerals, `"Tr. N"`, and `"Capo N"` upright and appending
+    `", vista para zurdos"` to `aria-label`.)*
 - **FR-23 (Always-visible read-only used chords on Detail page `/chord-sheets/:chordSheetId`, v1.3.0):**
   *(Amended by Spec `006-chord-sheet-detail` `FR-3`: desktop `lg+` now mounts
   the read-only `<UsedChordsPanel variant="studio" />` in a collapsible animated

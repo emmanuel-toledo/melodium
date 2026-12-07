@@ -26,7 +26,9 @@ The login screen supports light/dark theme toggle (system default, persisted).
 - FR-7: On sign-in failure, show an error message (Spanish) without leaking
   details. Canceling the popup is ignored silently (no error banner).
 - FR-8: A theme toggle (light/dark/system) is available globally (RootLayout).
+  *(Amended by Spec `007-configuration` `FR-3`: remains in the global `RootLayout` header as a quick shortcut synchronized bidirectionally with `/settings` theme preview cards, backed by `usePreferencesStore`, and unifying its accessible labels to `"sistema"`, `"modo día"`, and `"modo noche"`. `§5 UI/UX` official Melodium violet branding on `/login` remains intact.)*
 - FR-9: Theme preference persists in `localStorage` and defaults to system.
+  *(Amended by Spec `007-configuration` `FR-11`/`FR-12`: persists in `localStorage['melodium:preferences']` with one-time legacy `theme` migration/cleanup and synchronizes per authenticated user via Firestore `userPreferences/{uid}`.)*
 - FR-10: Route `/` (protected) renders "Hola mundo" and a basic logout button.
   *(Amended: placeholder superseded by Spec `002-home-mvp`; logout behavior preserved.)*
 
@@ -74,7 +76,7 @@ The login screen supports light/dark theme toggle (system default, persisted).
 - Redirects are declarative (no `useEffect`).
 
 ## 8. Theme Toggle
-- Store preference in `localStorage` key `theme`.
+- Store preference in `localStorage` key `theme`. *(Amended by Spec `007-configuration` `FR-12`: consolidated into `localStorage['melodium:preferences']` with one-time migration and removal of legacy key `theme`, dynamic `<meta name="theme-color">`, and cross-device Firestore sync when authenticated.)*
 - Default: `system` (respect `prefers-color-scheme`).
 - Apply class on `<html>` (`light`/`dark`).
 - Tailwind dark mode via `class` strategy.
