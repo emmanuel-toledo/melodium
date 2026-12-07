@@ -99,6 +99,20 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
         name: 'Cuenta y restablecimiento',
       }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Paneles del estudio' }),
+    ).toBeInTheDocument()
+    const chordSheetsPanelGroup = document.querySelector(
+      '[data-slot="studio-panel-group-chord-sheets"]',
+    ) as HTMLElement
+    expect(chordSheetsPanelGroup).toBeInTheDocument()
+    expect(
+      within(chordSheetsPanelGroup).getByRole('heading', {
+        level: 4,
+        name: 'Hojas de acordes',
+      }),
+    ).toBeInTheDocument()
+    expect(within(chordSheetsPanelGroup).getByText('Módulo')).toBeInTheDocument()
 
     // Sistema card accurately reflects OS systemTheme ('Modo noche') even while pinned to 'Modo día'
     expect(

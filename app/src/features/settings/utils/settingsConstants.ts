@@ -9,6 +9,7 @@ import {
 import type {
   AccentColorOption,
   FontScaleOption,
+  StudioPanelGroup,
   StudioPanelModeOption,
   StudioPanelOption,
   ThemeCardOption,
@@ -85,17 +86,28 @@ export const STUDIO_PANEL_OPTIONS: readonly StudioPanelOption[] = [
   {
     field: 'detailChordsPanelMode',
     label: 'Panel de acordes en lectura',
-    description: 'Panel lateral «Acordes en esta hoja» al consultar una canción.',
+    description:
+      'Panel lateral «Acordes en esta hoja» al consultar una hoja de acordes.',
   },
   {
     field: 'editorLeftPanelMode',
     label: 'Panel de acordes en el editor',
-    description: 'Herramientas y biblioteca de acordes al crear o editar.',
+    description:
+      'Herramientas y biblioteca de acordes al crear o editar una hoja de acordes.',
   },
   {
     field: 'editorRightPanelMode',
     label: 'Panel de información en el editor',
-    description: 'Datos musicales (tonalidad, BPM y capotraste) en el editor.',
+    description:
+      'Datos musicales (tonalidad, BPM y capotraste) en el editor de hojas de acordes.',
+  },
+] as const
+
+export const STUDIO_PANEL_GROUPS: readonly StudioPanelGroup[] = [
+  {
+    id: 'chord-sheets',
+    moduleLabel: 'Hojas de acordes',
+    panels: STUDIO_PANEL_OPTIONS,
   },
 ] as const
 
@@ -172,7 +184,8 @@ export const SETTINGS_COPY = {
       : 'Vista previa del acorde C en guitarra, vista para diestros',
   panelsHeading: 'Paneles del estudio',
   panelsHelper:
-    'Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir el estudio en pantallas de escritorio.',
+    'Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir cada estudio en pantallas de escritorio.',
+  panelsModuleBadge: 'Módulo',
 
   accountSectionHeading: 'Cuenta y restablecimiento',
   accountCardTitle: 'Cuenta conectada',
