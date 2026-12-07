@@ -1,0 +1,17 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  base = "app"
+  command = "pnpm build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[context.development]
+  command = "pnpm build && printf '/*\\n  X-Robots-Tag: noindex, nofollow\\n' > dist/_headers"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
