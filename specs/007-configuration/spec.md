@@ -105,7 +105,7 @@ Specifically, this specification delivers:
     - Barre `<rect>` bounds use `Math.min(xStart, xEnd) - dotRadius` and `Math.max(xStart, xEnd) + dotRadius` so full and partial barres always render with strictly positive width when `fromString` and `toString` swap sides.
     - Text glyphs — finger numerals (`1–4`), Spanish left fret label (`"Tr. N"`), and branded Capo bar (`"Capo N"`) — remain **upright and unmirrored** (never CSS `scaleX(-1)`).
     - `<svg role="img">` appends `", vista para zurdos"` to the end of its Spanish `aria-label` when `leftHanded === true` and exposes `data-left-handed="true" | "false"`.
-  - Automatically applies to **every** chord diagram in Melodium: `UsedChordsPanel` (Detail & Editor), `ChordLibraryPanel` (Editor), `ChordPreviewHoverCard` (hover preview), and `ChordDiagramModal` (click/tap modal).
+  - Automatically applies to **every** chord diagram in Melodium: `UsedChordsPanel` (Detail & Editor), `ChordLibraryPanel` (Editor), `ChordPreviewHoverCard` (hover preview), and `ChordDiagramModal` (click/tap modal). *(Clarified by Spec `008-piano-instrument` `FR-3`: applies strictly to guitar fretboard diagrams; `PianoChordDiagram` is never mirrored.)*
 
 - **FR-7 (Lectura y estudio musical — Self-contained Live Musical Preview):**
   - Inside the **Lectura y estudio musical** section, pair the font scale and left-handed controls alongside a self-contained **Vista previa en vivo** card (`SettingsMusicalPreview.tsx` inside `features/settings/components/`, importing **zero** modules from `features/chord-sheets`):
