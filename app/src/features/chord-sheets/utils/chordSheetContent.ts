@@ -1,4 +1,4 @@
-import type { MusicalKey } from '../types/chordSheet.type'
+import type { InstrumentId, MusicalKey } from '../types/chordSheet.type'
 import { normalizeChordSheetContent } from './chordSheet.schema'
 import {
   CHORD_SHEET_LIMITS,
@@ -6,7 +6,7 @@ import {
   MINOR_MUSICAL_KEYS,
 } from './chordSheetConstants'
 import { isValidChordToken } from './detectMusicalKey'
-import { normalizeChordAccidentals, transposeChordSymbol } from './guitarChords'
+import { normalizeChordAccidentals, transposeChordSymbol } from './chordTheory'
 
 export interface ChordSheetSectionOption {
   readonly id:
@@ -225,6 +225,73 @@ export function formatSemitoneOffset(semitones: number): string {
   const value = Math.trunc(semitones)
   if (value > 0) return `+${value}`
   return String(value)
+}
+
+export interface ReadingInstrumentStateInput {
+  readonly originalInstrument: InstrumentId
+  readonly originalCapo: number
+  readonly viewInstrument: InstrumentId
+  readonly transposeSemitones: number
+  readonly hasChords: boolean
+}
+
+export interface ReadingInstrumentState {
+  /** True when a Guitar sheet with effective capo (`1..11`) and chords is viewed in Piano mode. */
+  readonly isCapoAdaptedToPiano: boolean
+  /** Capo fret shown in adaptation notices when `isCapoAdaptedToPiano` is true, else `null`. */
+  readonly adaptedFromCapo: number | null
+  /** Semitone shift added automatically for capo-to-real-pitch piano adaptation (`0` or `1..11`). */
+  readonly capoAdaptationSemitones: number
+  /** Active capo passed to chord diagrams (`originalCapo` only when original & view are both `'guitar'`, else `0`). */
+  readonly effectiveDiagramCapo: number
+  /** User's transposition offset gated by `hasChords`. */
+  readonly effectiveTransposeSemitones: number
+  /** Total semitone shift passed to `ChordSheetReader` and `UsedChordsPanel` (`capoAdaptationSemitones + effectiveTransposeSemitones`). */
+  readonly totalDisplaySemitones: number
+  /** Effective chromatic shift modulo 12 (`0..11`); when `0`, key arrows like `Am → Am` are suppressed. */
+  readonly effectivePitchShiftMod12: number
+}
+
+/**
+ * Pure multi-instrument reading-state derivation shared by Detail and Editor Read mode
+ * (Spec 008 FR-7 / D6 / D12, zero `useEffect`).
+ */
+export function computeReadingInstrumentState({
+  originalInstrument,
+  originalCapo,
+  viewInstrument,
+  transposeSemitones,
+  hasChords,
+}: ReadingInstrumentStateInput): ReadingInstrumentState {
+  const safeCapo =
+    originalInstrument === 'guitar' && originalCapo > 0 ? originalCapo : 0
+  const capoMod12 = safeCapo % 12
+  const isCapoAdaptedToPiano =
+    hasChords &&
+    originalInstrument === 'guitar' &&
+    capoMod12 > 0 &&
+    viewInstrument === 'piano'
+
+  const capoAdaptationSemitones = isCapoAdaptedToPiano ? capoMod12 : 0
+  const effectiveDiagramCapo =
+    originalInstrument === 'guitar' && viewInstrument === 'guitar'
+      ? safeCapo
+      : 0
+  const effectiveTransposeSemitones = hasChords ? transposeSemitones : 0
+  const totalDisplaySemitones = hasChords
+    ? capoAdaptationSemitones + effectiveTransposeSemitones
+    : 0
+  const effectivePitchShiftMod12 = normalizeSemitoneShift(totalDisplaySemitones)
+
+  return {
+    isCapoAdaptedToPiano,
+    adaptedFromCapo: isCapoAdaptedToPiano ? safeCapo : null,
+    capoAdaptationSemitones,
+    effectiveDiagramCapo,
+    effectiveTransposeSemitones,
+    totalDisplaySemitones,
+    effectivePitchShiftMod12,
+  }
 }
 
 interface MatchedChordSpan {

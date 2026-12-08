@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Guitar, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Badge } from "@/shared/components/shadcn/ui/badge";
 import { Input } from "@/shared/components/shadcn/ui/input";
 import {
@@ -28,8 +28,10 @@ import {
   CHORD_QUALITIES,
   DEFAULT_CHORD_LIBRARY_FILTERS,
   filterChordLibrary,
-} from "../../utils/guitarChords";
+  getVoicingStorageKey,
+} from "../../utils/chordCatalog";
 import { ChordDiagramCard } from "../chords/ChordDiagramCard";
+import { InstrumentIcon } from "../common/InstrumentIcon";
 
 export interface ChordLibraryPanelProps {
   instrument: InstrumentId;
@@ -84,13 +86,15 @@ export function ChordLibraryPanel({
   const setVisibleCount = onVisibleCountChange ?? setInternalVisibleCount;
 
   const isEmbedded = variant === "drawer" || variant === "studio";
+  const isPiano = instrument === "piano";
+  const effectiveCapo = isPiano ? 0 : capo;
   const catalog = CHORD_CATALOG_BY_INSTRUMENT[instrument];
   const isFiltered =
     filters.query.trim().length > 0 ||
     filters.root !== "all" ||
     filters.quality !== "all";
 
-  const filteredChords = filterChordLibrary(catalog, filters);
+  const filteredChords = filterChordLibrary(catalog, filters, instrument);
   const displayedChords = isFiltered
     ? filteredChords
     : filteredChords.slice(0, visibleCount);
@@ -120,6 +124,7 @@ export function ChordLibraryPanel({
       aria-labelledby={isEmbedded ? undefined : headingId}
       aria-label={isEmbedded ? CHORD_SHEET_COPY.chordLibraryTitle : undefined}
       data-slot="chord-library-panel"
+      data-instrument={instrument}
       className={cn(
         "flex flex-col gap-4",
         isEmbedded
@@ -139,18 +144,18 @@ export function ChordLibraryPanel({
 
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="secondary" className="gap-1 p-3">
-                <Guitar aria-hidden="true" className="size-3" />
+                <InstrumentIcon instrument={instrument} className="size-3" />
                 {formatInstrument(instrument)}
               </Badge>
-              {capo > 0 && (
+              {effectiveCapo > 0 && (
                 <Badge variant="default" className="text-[11px]">
-                  {CHORD_SHEET_COPY.capoBarLabel(capo)}
+                  {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
                 </Badge>
               )}
             </div>
           </div>
 
-          {capo > 0 && (
+          {effectiveCapo > 0 && (
             <p className="text-xs text-muted-foreground">
               {CHORD_SHEET_COPY.capoRelativeNote}
             </p>
@@ -161,16 +166,16 @@ export function ChordLibraryPanel({
       {isEmbedded && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <Badge variant="secondary" className="gap-1 p-3">
-            <Guitar aria-hidden="true" className="size-3" />
+            <InstrumentIcon instrument={instrument} className="size-3" />
             {formatInstrument(instrument)}
           </Badge>
-          {capo > 0 && (
+          {effectiveCapo > 0 && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">
                 {CHORD_SHEET_COPY.capoRelativeNote}
               </span>
               <Badge variant="default" className="text-[11px]">
-                {CHORD_SHEET_COPY.capoBarLabel(capo)}
+                {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
               </Badge>
             </div>
           )}
@@ -308,21 +313,31 @@ export function ChordLibraryPanel({
             isEmbedded ? "min-h-0 flex-1" : "max-h-[28rem]",
           )}
         >
-          <div className="grid grid-cols-2 gap-2.5">
-            {displayedChords.map((chord) => (
-              <ChordDiagramCard
-                key={chord.symbol}
-                displaySymbol={chord.symbol}
-                definition={chord}
-                capo={capo}
-                voicingIndex={voicingBySymbol[chord.symbol] ?? 0}
-                onVoicingChange={(nextIndex) =>
-                  onVoicingChange(chord.symbol, nextIndex)
-                }
-                onInsert={onInsertChord}
-                disabled={disabled}
-              />
-            ))}
+          <div
+            data-slot="chord-library-grid"
+            className={cn(
+              "grid gap-2.5",
+              isPiano ? "grid-cols-1" : "grid-cols-2",
+            )}
+          >
+            {displayedChords.map((chord) => {
+              const voicingKey = getVoicingStorageKey(instrument, chord.symbol);
+              return (
+                <ChordDiagramCard
+                  key={voicingKey}
+                  displaySymbol={chord.symbol}
+                  definition={chord}
+                  instrument={instrument}
+                  capo={effectiveCapo}
+                  voicingIndex={voicingBySymbol[voicingKey] ?? 0}
+                  onVoicingChange={(nextIndex) =>
+                    onVoicingChange(voicingKey, nextIndex)
+                  }
+                  onInsert={onInsertChord}
+                  disabled={disabled}
+                />
+              );
+            })}
           </div>
 
           {hasMore && (

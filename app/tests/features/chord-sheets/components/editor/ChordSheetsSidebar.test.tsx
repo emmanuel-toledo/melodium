@@ -360,4 +360,136 @@ describe('ChordSheetsSidebar (Spec 003 v1.4.0 FR-18..FR-22)', () => {
     await user.keyboard('{Escape}')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('Spec 008 FR-2/FR-5: resets library visibleCount on instrument change, renders 1-column Piano cards without capo hints, and scopes voicing indexes per instrument', async () => {
+    const user = userEvent.setup()
+    const guitarChords = extractUsedChords('[G] [G/B]', 'guitar')
+    const pianoChords = extractUsedChords('[G] [G/B]', 'piano')
+
+    const { rerender } = render(
+      <ChordSheetsSidebar
+        isDesktop
+        isOpen
+        initialTab="library"
+        instrument="guitar"
+        capo={2}
+        usedChords={guitarChords}
+        onInsertChord={vi.fn()}
+      />,
+    )
+
+    const sidebar = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+    const libraryPanel = sidebar.querySelector(
+      '[data-slot="chord-library-panel"]',
+    ) as HTMLElement
+
+    // Expand guitar library from 24 -> 48
+    await user.click(
+      within(libraryPanel).getByRole('button', { name: /Mostrar más/ }),
+    )
+    expect(
+      libraryPanel.querySelectorAll('[data-slot="chord-diagram-card"]'),
+    ).toHaveLength(48)
+
+    // Cycle G guitar voicing 1/3 -> 2/3
+    await user.click(within(libraryPanel).getByRole('button', { name: 'G' }))
+    const guitarGCard = within(libraryPanel)
+      .getByRole('heading', { name: 'G' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    await user.click(
+      within(guitarGCard).getByRole('button', {
+        name: 'Siguiente posición de G',
+      }),
+    )
+    expect(within(guitarGCard).getByText('2/3')).toBeInTheDocument()
+
+    // Clear filter so full library is shown, then switch instrument prop to 'piano'
+    await user.click(
+      within(libraryPanel).getByRole('button', {
+        name: CHORD_SHEET_COPY.clearFilters,
+      }),
+    )
+    rerender(
+      <ChordSheetsSidebar
+        isDesktop
+        isOpen
+        initialTab="library"
+        instrument="piano"
+        capo={0}
+        usedChords={pianoChords}
+        onInsertChord={vi.fn()}
+      />,
+    )
+
+    // Visible count resets to 24, grid switches to piano 1-column with PianoChordDiagram SVGs
+    expect(
+      libraryPanel.querySelectorAll('[data-slot="chord-diagram-card"]'),
+    ).toHaveLength(24)
+    expect(libraryPanel).toHaveAttribute('data-instrument', 'piano')
+    expect(
+      libraryPanel.querySelector('[data-slot="chord-library-grid"]')?.className,
+    ).toContain('grid-cols-1')
+    expect(
+      libraryPanel.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBe(24)
+
+    // Switch to En esta hoja -> G starts at 1/3 independently for piano, G/B shows MI 5 · MD, no Capo hints
+    await user.click(within(sidebar).getByRole('tab', { name: /En esta hoja/ }))
+    const usedPanel = sidebar.querySelector(
+      '[data-slot="used-chords-panel"]',
+    ) as HTMLElement
+    expect(usedPanel).toHaveAttribute('data-instrument', 'piano')
+    expect(
+      usedPanel.querySelector('[data-slot="used-chords-grid"]')?.className,
+    ).toContain('grid-cols-1')
+    const pianoGCard = within(usedPanel)
+      .getByRole('heading', { name: 'G' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    expect(within(pianoGCard).getByText('1/3')).toBeInTheDocument()
+    expect(within(usedPanel).getByText('MI 5 · MD')).toBeInTheDocument()
+    expect(
+      within(usedPanel).queryByText(CHORD_SHEET_COPY.capoRelativeNote),
+    ).not.toBeInTheDocument()
+
+    // FR-4: active libraryFilters (search query) are preserved when switching instruments
+    await user.click(
+      within(sidebar).getByRole('tab', {
+        name: CHORD_SHEET_COPY.chordLibraryTabLabel,
+      }),
+    )
+    const reopenedLibraryPanel = sidebar.querySelector(
+      '[data-slot="chord-library-panel"]',
+    ) as HTMLElement
+    const searchInput = within(reopenedLibraryPanel).getByLabelText(
+      CHORD_SHEET_COPY.chordLibrarySearchLabel,
+    )
+    await user.type(searchInput, 'Am')
+    expect(searchInput).toHaveValue('Am')
+
+    rerender(
+      <ChordSheetsSidebar
+        isDesktop
+        isOpen
+        initialTab="library"
+        instrument="guitar"
+        capo={0}
+        usedChords={guitarChords}
+        onInsertChord={vi.fn()}
+      />,
+    )
+    const switchedLibraryPanel = sidebar.querySelector(
+      '[data-slot="chord-library-panel"]',
+    ) as HTMLElement
+    expect(
+      within(switchedLibraryPanel).getByLabelText(
+        CHORD_SHEET_COPY.chordLibrarySearchLabel,
+      ),
+    ).toHaveValue('Am')
+    expect(
+      switchedLibraryPanel.querySelectorAll('[data-slot="guitar-chord-diagram"]')
+        .length,
+    ).toBeGreaterThan(0)
+  })
 })

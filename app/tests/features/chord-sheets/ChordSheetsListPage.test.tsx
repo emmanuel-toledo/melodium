@@ -331,4 +331,76 @@ describe('ChordSheetsListPage (Spec 005)', () => {
     ).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('Canción de Otoño')
   })
+
+  it('Spec 008 FR-9: displays multi-instrument subtitle, filters by ?instrument=piano via combobox, and resets instrument on Limpiar filtros while preserving sort', async () => {
+    const user = userEvent.setup()
+    const pianoSheet: ChordSheet = {
+      id: 'cs-piano',
+      type: 'chord-sheet',
+      authorId: 'u1',
+      name: 'Balada en Piano',
+      instrument: 'piano',
+      key: 'C',
+      tempo: 90,
+      capo: 0,
+      content: '[C] [G/B] [Am]',
+      createdAt: new Date(2026, 10, 22),
+      updatedAt: new Date(2026, 10, 25),
+    }
+    listMock.mockResolvedValue([...SAMPLE_SHEETS, pianoSheet])
+
+    const { container } = renderListPage('/chord-sheets?instrument=piano&sort=name-asc')
+
+    expect(
+      await screen.findByText('Balada en Piano'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Crea, consulta y organiza tus hojas de acordes para guitarra y piano.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Canción de Otoño')).not.toBeInTheDocument()
+
+    // Clear filters brings back Guitar sheets while preserving sort=name-asc
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    expect(await screen.findByText('Canción de Otoño')).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Nombre' }),
+    ).toHaveAttribute('aria-sort', 'ascending')
+
+    // Filter interactively via Instrumento original combobox -> Guitarra
+    await user.click(
+      screen.getByRole('combobox', { name: 'Instrumento original' }),
+    )
+    await user.click(screen.getByRole('option', { name: 'Guitarra' }))
+    expect(screen.getByText('Canción de Otoño')).toBeInTheDocument()
+    expect(screen.queryByText('Balada en Piano')).not.toBeInTheDocument()
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('Spec 008 FR-9 / EC-13: silently falls back from invalid ?instrument=ukulele URL parameter to "Todos los instrumentos"', async () => {
+    const pianoSheet: ChordSheet = {
+      id: 'cs-piano-ec13',
+      type: 'chord-sheet',
+      authorId: 'u1',
+      name: 'Preludio en Piano',
+      instrument: 'piano',
+      key: 'C',
+      tempo: 88,
+      capo: 0,
+      content: '[C] [Am]',
+      createdAt: new Date(2026, 10, 22),
+      updatedAt: new Date(2026, 10, 25),
+    }
+    listMock.mockResolvedValue([...SAMPLE_SHEETS, pianoSheet])
+
+    renderListPage('/chord-sheets?instrument=ukulele')
+
+    expect(await screen.findByText('Preludio en Piano')).toBeInTheDocument()
+    expect(screen.getByText('Canción de Otoño')).toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', { name: 'Instrumento original' }),
+    ).toHaveTextContent('Todos los instrumentos')
+  })
 })

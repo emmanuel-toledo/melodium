@@ -18,11 +18,13 @@ import { Textarea } from "@/shared/components/shadcn/ui/textarea";
 import { cn } from "@/shared/utils/cn";
 import type {
   ChordSheetReaderFontScale,
+  InstrumentId,
   MusicalKey,
 } from "../../types/chordSheet.type";
 import {
   CHORD_SHEET_COPY,
   CHORD_SHEET_LIMITS,
+  DEFAULT_INSTRUMENT,
   DEFAULT_READER_FONT_SCALE,
 } from "../../utils/chordSheetConstants";
 import {
@@ -35,6 +37,7 @@ import {
   type ChordInteractionEvent,
 } from "../chords/ChordSheetReader";
 import { ReaderFontScaleControls } from "../chords/ReaderFontScaleControls";
+import { ReadingInstrumentSwitcher } from "../chords/ReadingInstrumentSwitcher";
 
 export type ChordSheetEditorViewMode = "write" | "read";
 
@@ -79,6 +82,12 @@ export interface ChordSheetContentEditorProps {
   onDecreaseFontScale?: () => void;
   onIncreaseFontScale?: () => void;
   onResetFontScale?: () => void;
+  /** Non-destructive viewing-instrument controls in Read mode (Spec 008 FR-6/FR-7). */
+  originalInstrument?: InstrumentId;
+  viewInstrument?: InstrumentId;
+  onViewInstrumentChange?: (nextInstrument: InstrumentId) => void;
+  capoAdaptationSemitones?: number;
+  adaptedFromCapo?: number | null;
 }
 
 const NOOP = () => {};
@@ -118,14 +127,33 @@ export function ChordSheetContentEditor({
   onDecreaseFontScale = NOOP,
   onIncreaseFontScale = NOOP,
   onResetFontScale = NOOP,
+  originalInstrument = DEFAULT_INSTRUMENT,
+  viewInstrument = originalInstrument,
+  onViewInstrumentChange = NOOP,
+  capoAdaptationSemitones = 0,
+  adaptedFromCapo = null,
 }: ChordSheetContentEditorProps) {
-  const [fontScaleStatus, setFontScaleStatus] = useState("");
+  const [toolbarStatus, setToolbarStatus] = useState("");
   const isWriteMode = viewMode === "write";
   const readerContent = deferredValue ?? value;
   const formattedOffset = formatSemitoneOffset(transposeSemitones);
+  const totalDisplaySemitones = hasChords
+    ? transposeSemitones + capoAdaptationSemitones
+    : 0;
+  const effectiveShiftMod12 = ((totalDisplaySemitones % 12) + 12) % 12;
   const transposedKeyPreview =
-    currentKey && transposeSemitones !== 0
-      ? transposeMusicalKey(currentKey, transposeSemitones)
+    currentKey && hasChords && effectiveShiftMod12 !== 0
+      ? transposeMusicalKey(currentKey, totalDisplaySemitones)
+      : null;
+
+  const capoAdaptationNotice =
+    hasChords && adaptedFromCapo !== null
+      ? transposeSemitones !== 0
+        ? CHORD_SHEET_COPY.capoAdaptedAndTransposedNotice(
+            adaptedFromCapo,
+            formattedOffset,
+          )
+        : CHORD_SHEET_COPY.capoAdaptedNotice(adaptedFromCapo)
       : null;
 
   const canDecrease =
@@ -247,87 +275,107 @@ export function ChordSheetContentEditor({
             className="flex w-full shrink-0 flex-col gap-2 rounded-xl border border-border/75 bg-muted/40 px-3 py-2"
           >
             <p role="status" aria-atomic="true" className="sr-only">
-              {fontScaleStatus}
+              {toolbarStatus}
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="group"
-                aria-label={CHORD_SHEET_COPY.transposeToolbarAriaLabel}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <span className="text-xs font-medium text-foreground">
-                  {CHORD_SHEET_COPY.transposeLabel}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <ReadingInstrumentSwitcher
+                  originalInstrument={originalInstrument}
+                  value={viewInstrument}
+                  disabled={disabled || !hasChords}
+                  onChange={onViewInstrumentChange}
+                  onAnnounce={setToolbarStatus}
+                />
 
-                <div className="inline-flex items-center gap-1 rounded-full border border-border bg-background/90 p-0.5">
-                  <button
-                    type="button"
-                    disabled={!canDecrease}
-                    aria-label={CHORD_SHEET_COPY.transposeDownLabel}
-                    onClick={() =>
-                      onTransposeSemitonesChange(
-                        Math.max(
-                          CHORD_SHEET_LIMITS.transposeMin,
-                          transposeSemitones - 1,
-                        ),
-                      )
-                    }
-                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
-                  >
-                    <Minus aria-hidden="true" className="size-3.5" />
-                  </button>
-
-                  <span
-                    data-slot="transpose-offset-value"
-                    aria-live="polite"
-                    className={cn(
-                      "min-w-10 px-1 text-center font-mono text-xs font-semibold tabular-nums",
-                      transposeSemitones !== 0 && hasChords
-                        ? "text-primary"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {formattedOffset} st
+                <div
+                  role="group"
+                  aria-label={CHORD_SHEET_COPY.transposeToolbarAriaLabel}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="text-xs font-medium text-foreground">
+                    {CHORD_SHEET_COPY.transposeLabel}
                   </span>
 
-                  <button
-                    type="button"
-                    disabled={!canIncrease}
-                    aria-label={CHORD_SHEET_COPY.transposeUpLabel}
-                    onClick={() =>
-                      onTransposeSemitonesChange(
-                        Math.min(
-                          CHORD_SHEET_LIMITS.transposeMax,
-                          transposeSemitones + 1,
-                        ),
-                      )
-                    }
-                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
-                  >
-                    <Plus aria-hidden="true" className="size-3.5" />
-                  </button>
-                </div>
+                  <div className="inline-flex items-center gap-1 rounded-full border border-border bg-background/90 p-0.5">
+                    <button
+                      type="button"
+                      disabled={!canDecrease}
+                      aria-label={CHORD_SHEET_COPY.transposeDownLabel}
+                      onClick={() =>
+                        onTransposeSemitonesChange(
+                          Math.max(
+                            CHORD_SHEET_LIMITS.transposeMin,
+                            transposeSemitones - 1,
+                          ),
+                        )
+                      }
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
+                    >
+                      <Minus aria-hidden="true" className="size-3.5" />
+                    </button>
 
-                {!hasChords && (
-                  <span className="text-xs text-muted-foreground">
-                    {CHORD_SHEET_COPY.transposeNoChordsHint}
-                  </span>
-                )}
-
-                {hasChords && transposedKeyPreview !== null && currentKey && (
-                  <Badge
-                    variant="secondary"
-                    data-slot="transpose-key-preview"
-                    className="gap-1 font-mono text-[11px]"
-                  >
-                    <span>{currentKey}</span>
-                    <ArrowRight aria-hidden="true" className="size-3" />
-                    <span className="font-semibold text-primary">
-                      {transposedKeyPreview}
+                    <span
+                      data-slot="transpose-offset-value"
+                      aria-live="polite"
+                      className={cn(
+                        "min-w-10 px-1 text-center font-mono text-xs font-semibold tabular-nums",
+                        transposeSemitones !== 0 && hasChords
+                          ? "text-primary"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {formattedOffset} st
                     </span>
-                  </Badge>
-                )}
+
+                    <button
+                      type="button"
+                      disabled={!canIncrease}
+                      aria-label={CHORD_SHEET_COPY.transposeUpLabel}
+                      onClick={() =>
+                        onTransposeSemitonesChange(
+                          Math.min(
+                            CHORD_SHEET_LIMITS.transposeMax,
+                            transposeSemitones + 1,
+                          ),
+                        )
+                      }
+                      className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
+                    >
+                      <Plus aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </div>
+
+                  {!hasChords && (
+                    <span className="text-xs text-muted-foreground">
+                      {CHORD_SHEET_COPY.transposeNoChordsHint}
+                    </span>
+                  )}
+
+                  {hasChords && transposedKeyPreview !== null && currentKey && (
+                    <Badge
+                      variant="secondary"
+                      data-slot="transpose-key-preview"
+                      className="gap-1 font-mono text-[11px]"
+                    >
+                      <span>{currentKey}</span>
+                      <ArrowRight aria-hidden="true" className="size-3" />
+                      <span className="font-semibold text-primary">
+                        {transposedKeyPreview}
+                      </span>
+                    </Badge>
+                  )}
+
+                  {capoAdaptationNotice !== null && (
+                    <Badge
+                      variant="outline"
+                      data-slot="reader-capo-adapted-badge"
+                      className="h-auto max-w-full text-left text-[11px] leading-snug font-medium whitespace-normal text-primary"
+                    >
+                      {capoAdaptationNotice}
+                    </Badge>
+                  )}
+                </div>
               </div>
 
               <ReaderFontScaleControls
@@ -336,7 +384,7 @@ export function ChordSheetContentEditor({
                 onDecrease={onDecreaseFontScale}
                 onIncrease={onIncreaseFontScale}
                 onReset={onResetFontScale}
-                onAnnounce={setFontScaleStatus}
+                onAnnounce={setToolbarStatus}
               />
             </div>
 
@@ -445,7 +493,7 @@ export function ChordSheetContentEditor({
         <>
           <ChordSheetReader
             content={readerContent}
-            transposeSemitones={transposeSemitones}
+            transposeSemitones={totalDisplaySemitones}
             fontScale={fontScale}
             onChordHover={onChordHover}
             onChordHoverEnd={onChordHoverEnd}

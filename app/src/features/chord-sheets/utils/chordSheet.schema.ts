@@ -12,6 +12,7 @@ import {
   CHORD_SHEET_COPY,
   CHORD_SHEET_LIMITS,
   DEFAULT_INSTRUMENT,
+  INSTRUMENT_IDS,
   MUSICAL_KEYS,
   NO_KEY_VALUE,
 } from './chordSheetConstants'
@@ -42,47 +43,57 @@ export function normalizeChordSheetContent(raw: string): string {
   return raw.replace(/\r\n?/g, '\n')
 }
 
-export const chordSheetFormSchema = z.object({
-  name: z
-    .string()
-    .refine(
-      (value) => value.trim().length >= CHORD_SHEET_LIMITS.nameMin,
-      CHORD_SHEET_COPY.validation.nameRequired,
-    )
-    .refine(
-      (value) => value.trim().length <= CHORD_SHEET_LIMITS.nameMax,
-      CHORD_SHEET_COPY.validation.nameMax,
-    ),
-  instrument: z.literal(DEFAULT_INSTRUMENT),
-  key: z.enum(VALID_KEY_SELECT_VALUES),
-  tempo: z.string().refine((value) => {
-    const trimmed = value.trim()
-    if (trimmed === '') return true
-    if (!/^\d+$/.test(trimmed)) return false
-    const parsed = Number.parseInt(trimmed, 10)
-    return (
-      parsed >= CHORD_SHEET_LIMITS.tempoMin &&
-      parsed <= CHORD_SHEET_LIMITS.tempoMax
-    )
-  }, CHORD_SHEET_COPY.validation.tempoInvalid),
-  capo: z.enum(VALID_CAPO_VALUES, {
-    error: CHORD_SHEET_COPY.validation.capoInvalid,
-  }),
-  content: z
-    .string()
-    .refine(
-      (value) =>
-        normalizeChordSheetContent(value).trim().length >=
-        CHORD_SHEET_LIMITS.contentMin,
-      CHORD_SHEET_COPY.validation.contentRequired,
-    )
-    .refine(
-      (value) =>
-        normalizeChordSheetContent(value).length <=
-        CHORD_SHEET_LIMITS.contentMax,
-      CHORD_SHEET_COPY.validation.contentMax,
-    ),
-})
+export const chordSheetFormSchema = z
+  .object({
+    name: z
+      .string()
+      .refine(
+        (value) => value.trim().length >= CHORD_SHEET_LIMITS.nameMin,
+        CHORD_SHEET_COPY.validation.nameRequired,
+      )
+      .refine(
+        (value) => value.trim().length <= CHORD_SHEET_LIMITS.nameMax,
+        CHORD_SHEET_COPY.validation.nameMax,
+      ),
+    instrument: z.enum(INSTRUMENT_IDS as [InstrumentId, ...InstrumentId[]]),
+    key: z.enum(VALID_KEY_SELECT_VALUES),
+    tempo: z.string().refine((value) => {
+      const trimmed = value.trim()
+      if (trimmed === '') return true
+      if (!/^\d+$/.test(trimmed)) return false
+      const parsed = Number.parseInt(trimmed, 10)
+      return (
+        parsed >= CHORD_SHEET_LIMITS.tempoMin &&
+        parsed <= CHORD_SHEET_LIMITS.tempoMax
+      )
+    }, CHORD_SHEET_COPY.validation.tempoInvalid),
+    capo: z.enum(VALID_CAPO_VALUES, {
+      error: CHORD_SHEET_COPY.validation.capoInvalid,
+    }),
+    content: z
+      .string()
+      .refine(
+        (value) =>
+          normalizeChordSheetContent(value).trim().length >=
+          CHORD_SHEET_LIMITS.contentMin,
+        CHORD_SHEET_COPY.validation.contentRequired,
+      )
+      .refine(
+        (value) =>
+          normalizeChordSheetContent(value).length <=
+          CHORD_SHEET_LIMITS.contentMax,
+        CHORD_SHEET_COPY.validation.contentMax,
+      ),
+  })
+  .superRefine((data, ctx) => {
+    if (data.instrument === 'piano' && data.capo !== '0') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['capo'],
+        message: CHORD_SHEET_COPY.validation.capoInvalid,
+      })
+    }
+  })
 
 export const DEFAULT_CHORD_SHEET_FORM_VALUES = {
   name: '',
@@ -102,7 +113,7 @@ export function toChordSheetInput(
     instrument: values.instrument,
     key: values.key === NO_KEY_VALUE ? null : (values.key as MusicalKey),
     tempo: trimmedTempo === '' ? null : Number.parseInt(trimmedTempo, 10),
-    capo: Number.parseInt(values.capo, 10),
+    capo: values.instrument === 'piano' ? 0 : Number.parseInt(values.capo, 10),
     content: normalizeChordSheetContent(values.content),
   }
 }
@@ -110,13 +121,21 @@ export function toChordSheetInput(
 export function toChordSheetFormValues(
   sheet: ChordSheet,
 ): z.infer<typeof chordSheetFormSchema> {
+  const instrument: InstrumentId = INSTRUMENT_IDS.includes(sheet.instrument)
+    ? sheet.instrument
+    : DEFAULT_INSTRUMENT
   const capoStr = String(sheet.capo) as (typeof VALID_CAPO_VALUES)[number]
   return {
     name: sheet.name,
-    instrument: sheet.instrument,
+    instrument,
     key: sheet.key ?? NO_KEY_VALUE,
     tempo: sheet.tempo === null ? '' : String(sheet.tempo),
-    capo: VALID_CAPO_VALUES.includes(capoStr) ? capoStr : '0',
+    capo:
+      instrument === 'piano'
+        ? '0'
+        : VALID_CAPO_VALUES.includes(capoStr)
+          ? capoStr
+          : '0',
     content: sheet.content,
   }
 }

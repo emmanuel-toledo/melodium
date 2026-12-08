@@ -40,6 +40,27 @@ describe('extractUsedChords & insertChordIntoText (Spec 003 v1.2.2 FR-19/FR-21/D
     expect(items[5].resolved.definition?.symbol).toBe('Dsus4')
   })
 
+  it('Spec 008 FR-2/FR-5: resolves real two-hand piano slash chords (isBaseFallback: false) alongside enharmonics, aliases, and unavailable chords', () => {
+    const items = extractUsedChords('[Bb] [G/B] [C13b9] [Dsus]', 'piano')
+    expect(items.map((i) => i.symbol)).toEqual(['Bb', 'G/B', 'C13b9', 'Dsus'])
+
+    expect(items[0].resolved.definition?.instrument).toBe('piano')
+    expect(items[0].resolved.definition?.symbol).toBe('A#')
+    expect(items[0].resolved.isBaseFallback).toBe(false)
+
+    // G/B on piano synthesizes a real two-hand slash voicing (MI 5 on B + MD G triad)
+    const gbDef = items[1].resolved.definition
+    expect(gbDef?.instrument).toBe('piano')
+    expect(items[1].resolved.isBaseFallback).toBe(false)
+    expect(gbDef?.symbol).toBe('G/B')
+    if (gbDef?.instrument === 'piano') {
+      expect(gbDef.voicings[0]?.bassKey).toBe(11)
+    }
+
+    expect(items[2].resolved.definition).toBeNull()
+    expect(items[3].resolved.definition?.symbol).toBe('Dsus4')
+  })
+
   it('recognizes any single bracketed chord including [A] and [E], while ignoring unbracketed chords and section tags', () => {
     expect(extractUsedChords('[C]').map((i) => i.symbol)).toEqual(['C'])
     expect(extractUsedChords('[A]').map((i) => i.symbol)).toEqual(['A'])

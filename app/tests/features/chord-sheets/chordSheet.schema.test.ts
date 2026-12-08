@@ -179,4 +179,72 @@ describe('chordSheet.schema', () => {
       content: '  Am  G',
     })
   })
+
+  it('Spec 008 FR-1/FR-3: accepts piano with capo "0", rejects piano with capo > 0, and coerces/sanitizes instrument & piano capo safely', () => {
+    const validPiano = chordSheetFormSchema.safeParse({
+      ...DEFAULT_CHORD_SHEET_FORM_VALUES,
+      name: 'Balada Piano',
+      instrument: 'piano',
+      capo: '0',
+      content: '[C] [G/B] [Am]',
+    })
+    expect(validPiano.success).toBe(true)
+    expect(toChordSheetInput(validPiano.data!)).toMatchObject({
+      instrument: 'piano',
+      capo: 0,
+    })
+
+    const invalidPianoCapo = chordSheetFormSchema.safeParse({
+      ...DEFAULT_CHORD_SHEET_FORM_VALUES,
+      name: 'Balada Piano',
+      instrument: 'piano',
+      capo: '2',
+      content: '[C] [G]',
+    })
+    expect(invalidPianoCapo.success).toBe(false)
+    expect(invalidPianoCapo.error?.issues[0]?.path).toEqual(['capo'])
+
+    // Defensive coercion in toChordSheetInput & toChordSheetFormValues
+    expect(
+      toChordSheetInput({
+        ...DEFAULT_CHORD_SHEET_FORM_VALUES,
+        name: 'Coerced Piano',
+        instrument: 'piano',
+        capo: '5',
+        content: '[C]',
+      }),
+    ).toMatchObject({
+      instrument: 'piano',
+      capo: 0,
+    })
+
+    const legacySheet = {
+      id: 'cs-legacy',
+      type: 'chord-sheet',
+      authorId: 'u1',
+      name: 'Corrupt',
+      instrument: 'ukulele',
+      key: null,
+      tempo: null,
+      capo: 3,
+      content: '[C]',
+      createdAt: new Date(2026, 10, 1),
+      updatedAt: new Date(2026, 10, 1),
+    } as unknown as ChordSheet
+    expect(toChordSheetFormValues(legacySheet)).toMatchObject({
+      instrument: 'guitar',
+      capo: '3',
+    })
+
+    expect(
+      toChordSheetFormValues({
+        ...legacySheet,
+        instrument: 'piano',
+        capo: 4,
+      }),
+    ).toMatchObject({
+      instrument: 'piano',
+      capo: '0',
+    })
+  })
 })

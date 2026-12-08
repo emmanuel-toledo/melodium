@@ -5,7 +5,7 @@ import { extractChordTokens } from './detectMusicalKey'
 import {
   normalizeChordAccidentals,
   resolveChordDiagram,
-} from './guitarChords'
+} from './chordCatalog'
 
 /**
  * Extracts unique written chord symbols from `content` in order of first
@@ -30,8 +30,8 @@ export function extractUsedChordSymbols(content: string): string[] {
 
 /**
  * Extracts unique written chord symbols from `content` in order of first
- * appearance and resolves each symbol to its guitar fretboard diagram
- * (Spec 003 FR-21 / D27 / D30).
+ * appearance and resolves each symbol to its active instrument diagram
+ * (Spec 003 FR-21, Spec 008 FR-2).
  */
 export function extractUsedChords(
   content: string,

@@ -5,11 +5,13 @@ import {
   CHORD_CATALOG_BY_INSTRUMENT,
   CHORD_QUALITIES,
   filterChordLibrary,
+  resolveChordDiagram,
+  transposeChordSymbol,
+} from '@/features/chord-sheets/utils/chordCatalog'
+import {
   getVoicingMaxFret,
   GUITAR_CHORD_CATALOG,
   GUITAR_OPEN_STRINGS_SEMITONES,
-  resolveChordDiagram,
-  transposeChordSymbol,
 } from '@/features/chord-sheets/utils/guitarChords'
 
 /** All valid pitch-class intervals (relative to root) per chord quality. */

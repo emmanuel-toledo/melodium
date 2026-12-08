@@ -1,4 +1,5 @@
 import type {
+  ChordSheetInstrumentFilter,
   ChordSheetKeyFilter,
   ChordSheetSort,
   CompositionType,
@@ -33,6 +34,7 @@ export type UpdateChordSheetInput = CreateChordSheetInput
 
 export interface ChordSheetFilters {
   q: string
+  instrument: ChordSheetInstrumentFilter
   key: ChordSheetKeyFilter
   sort: ChordSheetSort
 }

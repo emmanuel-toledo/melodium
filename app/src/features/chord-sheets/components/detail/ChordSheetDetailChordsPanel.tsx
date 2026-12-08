@@ -8,6 +8,7 @@ import {
 } from '@/shared/components/shadcn/ui/sheet'
 import { cn } from '@/shared/utils/cn'
 import type { UsedChordItem } from '../../interfaces/chordDiagram.interface'
+import type { InstrumentId } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { UsedChordsPanel } from '../chords/UsedChordsPanel'
 
@@ -16,11 +17,13 @@ export interface ChordSheetDetailChordsPanelProps {
   isDesktop: boolean
   isOpen: boolean
   onOpenChange: (open: boolean) => void
+  instrument?: InstrumentId
   capo: number
+  capoAdaptedFrom?: number | null
   transposeSemitones: number
   usedChords: readonly UsedChordItem[]
   voicingBySymbol: Readonly<Record<string, number>>
-  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
+  onVoicingChange: (voicingKey: string, nextIndex: number) => void
 }
 
 /**
@@ -34,7 +37,9 @@ export function ChordSheetDetailChordsPanel({
   isDesktop,
   isOpen,
   onOpenChange,
+  instrument = 'guitar',
   capo,
+  capoAdaptedFrom = null,
   transposeSemitones,
   usedChords,
   voicingBySymbol,
@@ -78,7 +83,9 @@ export function ChordSheetDetailChordsPanel({
           <div className="flex min-h-0 flex-1 flex-col p-3.5">
             <UsedChordsPanel
               usedChords={usedChords}
+              instrument={instrument}
               capo={capo}
+              capoAdaptedFrom={capoAdaptedFrom}
               transposeSemitones={transposeSemitones}
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={onVoicingChange}
@@ -115,7 +122,9 @@ export function ChordSheetDetailChordsPanel({
         <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">
           <UsedChordsPanel
             usedChords={usedChords}
+            instrument={instrument}
             capo={capo}
+            capoAdaptedFrom={capoAdaptedFrom}
             transposeSemitones={transposeSemitones}
             voicingBySymbol={voicingBySymbol}
             onVoicingChange={onVoicingChange}

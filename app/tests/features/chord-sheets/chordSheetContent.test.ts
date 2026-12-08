@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHORD_SHEET_SECTIONS,
+  computeReadingInstrumentState,
   formatSemitoneOffset,
   insertSectionIntoText,
   parseChordSheetDocument,
@@ -205,6 +206,141 @@ describe('chordSheetContent utilities (Spec 003 v1.5.0 FR-24)', () => {
     expect(parsed[12]).toEqual({
       type: 'chords-only',
       tokens: [{ type: 'chord', chord: { symbol: 'B', originalSymbol: 'A' } }],
+    })
+  })
+
+  it('Spec 008 FR-7: computeReadingInstrumentState adapts guitar capo 1..11 to piano, handles capo 12 & 0-chord sheets, and tracks mod-12 net key shift', () => {
+    // Guitar capo 7 viewed in Guitar: keeps capo 7, 0 adaptation
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'guitar',
+        originalCapo: 7,
+        transposeSemitones: 0,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: false,
+      adaptedFromCapo: null,
+      capoAdaptationSemitones: 0,
+      effectiveDiagramCapo: 7,
+      effectiveTransposeSemitones: 0,
+      totalDisplaySemitones: 0,
+      effectivePitchShiftMod12: 0,
+    })
+
+    // Guitar capo 7 viewed in Piano: +7 adaptation, capo 0
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'piano',
+        originalCapo: 7,
+        transposeSemitones: 0,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: true,
+      adaptedFromCapo: 7,
+      capoAdaptationSemitones: 7,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: 0,
+      totalDisplaySemitones: 7,
+      effectivePitchShiftMod12: 7,
+    })
+
+    // Guitar capo 7 viewed in Piano + manual +2 st: total +9 st
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'piano',
+        originalCapo: 7,
+        transposeSemitones: 2,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: true,
+      adaptedFromCapo: 7,
+      capoAdaptationSemitones: 7,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: 2,
+      totalDisplaySemitones: 9,
+      effectivePitchShiftMod12: 9,
+    })
+
+    // Guitar capo 7 viewed in Piano + manual -7 st: net 0 mod 12 suppresses Am -> Am
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'piano',
+        originalCapo: 7,
+        transposeSemitones: -7,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: true,
+      adaptedFromCapo: 7,
+      capoAdaptationSemitones: 7,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: -7,
+      totalDisplaySemitones: 0,
+      effectivePitchShiftMod12: 0,
+    })
+
+    // Guitar capo 12 (exact octave) viewed in Piano: no adaptation needed
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'piano',
+        originalCapo: 12,
+        transposeSemitones: 0,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: false,
+      adaptedFromCapo: null,
+      capoAdaptationSemitones: 0,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: 0,
+      totalDisplaySemitones: 0,
+      effectivePitchShiftMod12: 0,
+    })
+
+    // 0-chord Guitar capo 7 sheet viewed in Piano: no adaptation
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'guitar',
+        viewInstrument: 'piano',
+        originalCapo: 7,
+        transposeSemitones: 0,
+        hasChords: false,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: false,
+      adaptedFromCapo: null,
+      capoAdaptationSemitones: 0,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: 0,
+      totalDisplaySemitones: 0,
+      effectivePitchShiftMod12: 0,
+    })
+
+    // Piano original viewed in Guitar: capo remains 0
+    expect(
+      computeReadingInstrumentState({
+        originalInstrument: 'piano',
+        viewInstrument: 'guitar',
+        originalCapo: 0,
+        transposeSemitones: 3,
+        hasChords: true,
+      }),
+    ).toEqual({
+      isCapoAdaptedToPiano: false,
+      adaptedFromCapo: null,
+      capoAdaptationSemitones: 0,
+      effectiveDiagramCapo: 0,
+      effectiveTransposeSemitones: 3,
+      totalDisplaySemitones: 3,
+      effectivePitchShiftMod12: 3,
     })
   })
 })

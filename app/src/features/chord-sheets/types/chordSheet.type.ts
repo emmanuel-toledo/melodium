@@ -2,7 +2,7 @@ import type { ReaderFontScale } from '@/shared/constants/preferences'
 
 export type CompositionType = 'chord-sheet'
 
-export type InstrumentId = 'guitar'
+export type InstrumentId = 'guitar' | 'piano'
 
 export type MajorMusicalKey =
   | 'C'
@@ -36,6 +36,8 @@ export type MusicalKey = MajorMusicalKey | MinorMusicalKey
 
 /** Sentinel `'none'` avoids empty-string Radix `<SelectItem>` runtime errors (D24). */
 export type ChordSheetKeySelectValue = 'none' | MusicalKey
+
+export type ChordSheetInstrumentFilter = 'all' | InstrumentId
 
 export type ChordSheetKeyFilter = 'all' | 'none' | MusicalKey
 

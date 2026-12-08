@@ -13,6 +13,7 @@ import {
 describe('formatChordSheet (FR-5 / FR-10 / EC-5 / EC-26 / EC-27)', () => {
   it('formats instrument, capo, capo badge, and tempo labels', () => {
     expect(formatInstrument('guitar')).toBe('Guitarra')
+    expect(formatInstrument('piano')).toBe('Piano')
     expect(formatCapo(0)).toBe('Sin capo')
     expect(formatCapo(3)).toBe('Traste 3')
     expect(formatCapoBadge(0)).toBeNull()

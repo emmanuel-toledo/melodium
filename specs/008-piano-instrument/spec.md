@@ -1,6 +1,6 @@
 # Spec 008 — Piano Instrument Support for Chord Sheets
 
-**Status:** Draft
+**Status:** Done
 **Version:** 1.2.0
 **Amends / Supersedes:**
 - `specs/003-chord-sheets-mvp/spec.md` (`FR-3`, `FR-4`, `FR-8`, `FR-18`, `FR-19`, `FR-20`, `FR-21`, `FR-22`, `FR-24`, `§9 Out of Scope`) — expands `InstrumentId` from fixed `'guitar'` to `'guitar' | 'piano'`, updates Firestore Security Rules to enforce `instrument in ['guitar', 'piano']` with `capo == 0` when `instrument == 'piano'`, renames the editor metadata field to **"Instrumento original"** with an interactive selector, hides **Capotraste** for piano sheets, adds a Guitar-with-capo → Piano conversion confirmation dialog (`GuitarToPianoCapoDialog`), plugs a 132-chord + real slash-bass Piano catalog and 2-octave SVG keyboard diagram into the multi-instrument registry, and adds a non-destructive viewing-instrument switcher to Editor `Lectura` mode.
@@ -98,7 +98,7 @@ Expand Melodium's **Hojas de acordes** (`features/chord-sheets`) beyond guitar t
     - **Strict zero-overlap marker geometry inside the `12px` white-key pitch:** white-key `MD` circle radius `r = 4.4` (`8.8px` dia), concentric root outer halo ring `r = 5.4` with `strokeWidth = 0.9` (`11.7px < 12px` outer dia), white-key `MI` rounded square `9.0 × 9.0` (`rx = 2.2`, guaranteeing `10.35px < 12px` even next to an adjacent `MD` root ring, e.g., `C/B`, `Cadd9`, `Csus2`); black-key `MD` circle `r = 4.0`, root halo `r = 4.9` (`strokeWidth = 0.85`), black-key `MI` rounded square `8.2 × 8.2` (`rx = 2.0`).
     - **Standard Right Hand (`MD`) chord tone:** filled `fill-primary` circular badge with bold `1–5` numeral (`fill-primary-foreground`).
     - **Right Hand (`MD`) root tone (`key === rootKey`):** filled `fill-primary` circular badge surrounded by the crisp **concentric outer halo ring** (`stroke-primary`) with bold `1–5` numeral, plus a highlighted root pill in the note strip below so the root stands out in every inversion.
-    - **Left Hand (`MI`) slash bass tone (`hand === 'left'`, `key === bassKey`):** distinct **rounded square badge** in high-contrast foreground/background styling (`fill-foreground` badge with `fill-background` numeral `5`)—differentiated in **both shape and contrast** from circular `MD` markers—plus a subtle bass-styled note pill and concise `"MI · MD"` cue below the keyboard only when a slash bass is active.
+    - **Left Hand (`MI`) slash bass tone (`hand === 'left'`, `key === bassKey`):** distinct **rounded square badge** in key-adaptive high-contrast styling (dark badge with white numeral `5` on ivory white keys; light badge with dark numeral `5` on ebony black keys)—differentiated in **both shape and contrast** from circular `MD` markers in both themes—plus a subtle bass-styled note pill and concise `"MI 5 · MD"` cue below the keyboard only when a slash bass is active.
   - Expose a complete Spanish `aria-label` on `<svg role="img">` enumerating hands, notes, and fingers:
     - Standard chord: `"Diagrama de piano para C (Posición fundamental): mano derecha, C con dedo 1, E con dedo 3, G con dedo 5"`.
     - Slash chord: `"Diagrama de piano para G/B (Bajo en B): mano izquierda B con dedo 5; mano derecha D con dedo 1, G con dedo 3, B con dedo 5"`.
@@ -180,7 +180,7 @@ Expand Melodium's **Hojas de acordes** (`features/chord-sheets`) beyond guitar t
   - Update the page subtitle in `ChordSheetsListPage` to `"Crea, consulta y organiza tus hojas de acordes para guitarra y piano."`.
   - Extend `ChordSheetFilters` and `useChordSheetFilters` (`nuqs`) with `instrument: 'all' | 'guitar' | 'piano'` (URL param `?instrument=`, default `'all'`, `clearOnDefault: true`, `history: 'replace'`, invalid values fall back silently to `'all'`).
   - Include `instrument` in `hasActiveFilters`, `clearFilters()` (resets `q`, `instrument`, `key` while preserving `sort`), and `currentSearch` (preserved on Detail/Edit round-trips).
-  - Add a compact rounded-full **`Instrumento original`** `<Select>` (`"Todos los instrumentos"`, `"Guitarra"`, `"Piano"`) to `ChordSheetToolbar` alongside the `Tonalidad` filter, stacking vertically below `md` (`flex-col md:flex-row`) with compact `md:w-48` filter widths so the search input always retains comfortable horizontal space on `sm`–`xl` viewports.
+  - Add a compact rounded-full **`Instrumento original`** `<Select>` (`"Todos los instrumentos"`, `"Guitarra"`, `"Piano"`) to `ChordSheetToolbar` alongside the `Tonalidad` filter, stacking vertically below `md` (`flex-col md:flex-row`) with compact `md:w-56` (instrument) / `md:w-48` (key) filter widths so `"Todos los instrumentos"` never clips and the search input retains comfortable horizontal space on `sm`–`xl` viewports.
   - Update `ChordSheetsTable` & `filterAndSortChordSheets`:
     - Rename the sortable `instrument` column header (desktop table & mobile sort select) to **`"Instrumento original"`** and render dynamic `<InstrumentIcon />` per row.
     - For piano rows (`sheet.instrument === 'piano'`):

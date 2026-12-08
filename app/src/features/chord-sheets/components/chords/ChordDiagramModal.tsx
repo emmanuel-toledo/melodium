@@ -6,9 +6,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/shadcn/ui/dialog'
+import { cn } from '@/shared/utils/cn'
 import type { InstrumentId } from '../../types/chordSheet.type'
+import {
+  getVoicingStorageKey,
+  resolveChordDiagram,
+} from '../../utils/chordCatalog'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
-import { resolveChordDiagram } from '../../utils/guitarChords'
+import { formatSemitoneOffset } from '../../utils/chordSheetContent'
 import { ChordDiagramCard } from './ChordDiagramCard'
 import type { ChordInteractionEvent } from './ChordSheetReader'
 
@@ -17,20 +22,27 @@ export interface ChordDiagramModalProps {
   chord: ChordInteractionEvent | null
   instrument: InstrumentId
   capo: number
+  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch (Spec 008 FR-7). */
+  capoAdaptedFrom?: number | null
+  /** Optional active manual transposition offset for combined adaptation notice. */
+  transposeSemitones?: number
   voicingBySymbol: Readonly<Record<string, number>>
-  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
+  onVoicingChange: (voicingKey: string, nextIndex: number) => void
   onClose: () => void
 }
 
 /**
  * Centered accessible chord diagram modal (`Dialog`) opened on click/tap/keyboard
  * from `ChordSheetReader`, optimized for mobile/tablet ergonomics and sharing
- * voicing selection (`< 1/N >`) with the left studio sidebar (Spec 003 v1.5.0 FR-24 / D38).
+ * instrument-scoped voicing selection (`< 1/N >`) with the left studio sidebar
+ * (Spec 003 v1.5.0 FR-24 / Spec 008 FR-3).
  */
 export function ChordDiagramModal({
   chord,
   instrument,
   capo,
+  capoAdaptedFrom = null,
+  transposeSemitones = 0,
   voicingBySymbol,
   onVoicingChange,
   onClose,
@@ -38,6 +50,8 @@ export function ChordDiagramModal({
   const symbol = chord?.symbol ?? ''
   const originalSymbol = chord?.originalSymbol ?? ''
   const isTransposed = chord !== null && symbol !== originalSymbol
+  const isPiano = instrument === 'piano'
+  const effectiveCapo = isPiano ? 0 : capo
 
   const resolved =
     chord !== null
@@ -45,9 +59,20 @@ export function ChordDiagramModal({
       : { definition: null, isBaseFallback: false }
 
   const canonicalSymbol = resolved.definition?.symbol
-  const voicingIndex = canonicalSymbol
-    ? (voicingBySymbol[canonicalSymbol] ?? 0)
-    : 0
+  const voicingKey = canonicalSymbol
+    ? getVoicingStorageKey(instrument, canonicalSymbol)
+    : undefined
+  const voicingIndex = voicingKey ? (voicingBySymbol[voicingKey] ?? 0) : 0
+
+  const adaptationBadgeText =
+    capoAdaptedFrom === null
+      ? null
+      : transposeSemitones !== 0
+        ? CHORD_SHEET_COPY.capoAdaptedAndTransposedNotice(
+            capoAdaptedFrom,
+            formatSemitoneOffset(transposeSemitones),
+          )
+        : CHORD_SHEET_COPY.capoAdaptedNotice(capoAdaptedFrom)
 
   return (
     <Dialog
@@ -56,7 +81,11 @@ export function ChordDiagramModal({
         if (!open) onClose()
       }}
     >
-      <DialogContent data-slot="chord-diagram-modal" className="max-w-xs sm:max-w-sm">
+      <DialogContent
+        data-slot="chord-diagram-modal"
+        data-instrument={instrument}
+        className="max-w-xs sm:max-w-sm"
+      >
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 px-5">
             <DialogTitle className="font-mono text-xl">{symbol}</DialogTitle>
@@ -65,30 +94,41 @@ export function ChordDiagramModal({
                 {CHORD_SHEET_COPY.transposeOriginalChordLabel(originalSymbol)}
               </Badge>
             )}
-            {capo > 0 && (
-              <Badge variant="default" className="text-[11px] ml-2">
-                {CHORD_SHEET_COPY.capoBarLabel(capo)}
+            {effectiveCapo > 0 && (
+              <Badge variant="default" className="ml-2 text-[11px]">
+                {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
+              </Badge>
+            )}
+            {adaptationBadgeText !== null && (
+              <Badge variant="outline" className="text-[11px] text-primary">
+                {adaptationBadgeText}
               </Badge>
             )}
           </div>
           <DialogDescription className="px-5 text-sm text-muted-foreground">
-            {capo > 0
+            {effectiveCapo > 0
               ? CHORD_SHEET_COPY.capoRelativeNote
-              : CHORD_SHEET_COPY.chordModalDescription(symbol)}
+              : CHORD_SHEET_COPY.chordModalDescription(symbol, instrument)}
           </DialogDescription>
         </DialogHeader>
 
         {chord !== null && (
-          <div className="mx-auto w-full max-w-[240px]">
+          <div
+            className={cn(
+              'mx-auto w-full',
+              isPiano ? 'max-w-[300px]' : 'max-w-[240px]',
+            )}
+          >
             <ChordDiagramCard
               displaySymbol={symbol}
               definition={resolved.definition}
+              instrument={instrument}
               isBaseFallback={resolved.isBaseFallback}
-              capo={capo}
+              capo={effectiveCapo}
               voicingIndex={voicingIndex}
               onVoicingChange={
-                canonicalSymbol
-                  ? (nextIndex) => onVoicingChange(canonicalSymbol, nextIndex)
+                voicingKey
+                  ? (nextIndex) => onVoicingChange(voicingKey, nextIndex)
                   : undefined
               }
             />

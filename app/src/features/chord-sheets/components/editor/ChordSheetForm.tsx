@@ -23,7 +23,11 @@ import type {
   CreateChordSheetInput,
 } from '../../interfaces/chordSheet.interface'
 import type { ChordSheetFormValues } from '../../types/chordSheet.form.type'
-import type { ChordSheetFormMode, MusicalKey } from '../../types/chordSheet.type'
+import type {
+  ChordSheetFormMode,
+  InstrumentId,
+  MusicalKey,
+} from '../../types/chordSheet.type'
 import {
   chordSheetFormSchema,
   DEFAULT_CHORD_SHEET_FORM_VALUES,
@@ -37,6 +41,7 @@ import {
   NO_KEY_VALUE,
 } from '../../utils/chordSheetConstants'
 import {
+  computeReadingInstrumentState,
   formatSemitoneOffset,
   insertSectionIntoText,
   transposeChordSheetContent,
@@ -45,6 +50,7 @@ import {
 import { detectMusicalKey } from '../../utils/detectMusicalKey'
 import {
   extractUsedChords,
+  extractUsedChordSymbols,
   insertChordIntoText,
 } from '../../utils/extractUsedChords'
 import { formatCharacterCounter } from '../../utils/formatChordSheet'
@@ -59,6 +65,7 @@ import { ChordSheetEditorHeader } from './ChordSheetEditorHeader'
 import { ChordSheetMetadataPanel } from './ChordSheetMetadataPanel'
 import type { ChordInteractionEvent } from '../chords/ChordSheetReader'
 import { ChordSheetsSidebar, type ChordSidebarTab } from './ChordSheetsSidebar'
+import { GuitarToPianoCapoDialog } from './GuitarToPianoCapoDialog'
 import { KeyDetectionBanner } from './KeyDetectionBanner'
 import { KeyDetectionDialog } from './KeyDetectionDialog'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
@@ -182,14 +189,17 @@ export function ChordSheetForm({
   const deferredContent = useDeferredValue(watchedContent)
 
   const parsedCapo = Number.parseInt(watchedCapo, 10)
-  const activeCapo = Number.isNaN(parsedCapo)
-    ? 0
-    : Math.min(
-        CHORD_SHEET_LIMITS.capoMax,
-        Math.max(CHORD_SHEET_LIMITS.capoMin, parsedCapo),
-      )
+  const activeCapo =
+    watchedInstrument === 'piano' || Number.isNaN(parsedCapo)
+      ? 0
+      : Math.min(
+          CHORD_SHEET_LIMITS.capoMax,
+          Math.max(CHORD_SHEET_LIMITS.capoMin, parsedCapo),
+        )
 
   const [viewMode, setViewMode] = useState<ChordSheetEditorViewMode>('write')
+  const [readViewInstrumentOverride, setReadViewInstrumentOverride] =
+    useState<InstrumentId | null>(null)
   const [transposeSemitones, setTransposeSemitones] = useState<number>(0)
   const [voicingBySymbol, setVoicingBySymbol] = useState<
     Record<string, number>
@@ -199,6 +209,10 @@ export function ChordSheetForm({
   const [modalChord, setModalChord] = useState<ChordInteractionEvent | null>(
     null,
   )
+  const [pendingCapoConversion, setPendingCapoConversion] = useState<{
+    capo: number
+    sampleChord: string
+  } | null>(null)
   const [applyTranspositionOpen, setApplyTranspositionOpen] =
     useState<boolean>(false)
   const [pendingTranspositionSubmit, setPendingTranspositionSubmit] =
@@ -213,19 +227,33 @@ export function ChordSheetForm({
     'chords' | 'metadata' | null
   >(null)
 
-  const rawUsedChords = extractUsedChords(deferredContent, watchedInstrument)
-  const hasChords = rawUsedChords.length > 0
-  const effectiveTransposeSemitones = hasChords ? transposeSemitones : 0
+  const effectiveViewInstrument: InstrumentId =
+    viewMode === 'read'
+      ? (readViewInstrumentOverride ?? watchedInstrument)
+      : watchedInstrument
+  const baseChordSymbols = extractUsedChordSymbols(deferredContent)
+  const hasChords = baseChordSymbols.length > 0
 
+  const readingState = computeReadingInstrumentState({
+    originalInstrument: watchedInstrument,
+    originalCapo: activeCapo,
+    viewInstrument: effectiveViewInstrument,
+    transposeSemitones,
+    hasChords,
+  })
+
+  const effectiveTransposeSemitones = readingState.effectiveTransposeSemitones
   const effectiveSidebarContent =
-    effectiveTransposeSemitones !== 0
-      ? transposeChordSheetContent(deferredContent, effectiveTransposeSemitones)
-          .nextContent
+    readingState.totalDisplaySemitones !== 0
+      ? transposeChordSheetContent(
+          deferredContent,
+          readingState.totalDisplaySemitones,
+        ).nextContent
       : deferredContent
-  const usedChords =
-    effectiveTransposeSemitones !== 0
-      ? extractUsedChords(effectiveSidebarContent, watchedInstrument)
-      : rawUsedChords
+  const usedChords = extractUsedChords(
+    effectiveSidebarContent,
+    effectiveViewInstrument,
+  )
 
   const liveDetectedKey =
     watchedKey === NO_KEY_VALUE ? detectMusicalKey(deferredContent) : null
@@ -311,7 +339,141 @@ export function ChordSheetForm({
   const handleViewModeChange = (nextMode: ChordSheetEditorViewMode) => {
     setHoveredChord(null)
     setModalChord(null)
+    if (nextMode === 'write') {
+      setReadViewInstrumentOverride(null)
+    }
     setViewMode(nextMode)
+  }
+
+  const handleReadViewInstrumentChange = (nextInstrument: InstrumentId) => {
+    setHoveredChord(null)
+    setModalChord(null)
+    setReadViewInstrumentOverride(
+      nextInstrument === watchedInstrument ? null : nextInstrument,
+    )
+  }
+
+  const handleInstrumentChange = (nextInstrument: InstrumentId) => {
+    if (isSubmitting || nextInstrument === watchedInstrument) return
+
+    if (nextInstrument === 'guitar') {
+      setValue('instrument', 'guitar', {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      setTransposeSemitones(0)
+      setReadViewInstrumentOverride(null)
+      setHoveredChord(null)
+      setModalChord(null)
+      return
+    }
+
+    const currentContent = getValues('content') ?? ''
+    const currentChords = extractUsedChordSymbols(currentContent)
+
+    if (
+      activeCapo > 0 &&
+      activeCapo % 12 !== 0 &&
+      currentChords.length > 0
+    ) {
+      setHoveredChord(null)
+      setModalChord(null)
+      setPendingCapoConversion({
+        capo: activeCapo,
+        sampleChord: currentChords[0],
+      })
+      return
+    }
+
+    setValue('instrument', 'piano', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setValue('capo', '0', {
+      shouldDirty: activeCapo !== 0,
+      shouldValidate: true,
+    })
+    setTransposeSemitones(0)
+    setReadViewInstrumentOverride(null)
+    setHoveredChord(null)
+    setModalChord(null)
+  }
+
+  const handleConfirmTransposeToPiano = () => {
+    if (!pendingCapoConversion) return
+    const { capo } = pendingCapoConversion
+    const currentValues = getValues()
+    const result = transposeChordSheetContent(
+      currentValues.content,
+      capo,
+      CHORD_SHEET_LIMITS.contentMax,
+    )
+
+    if (result.exceedsLimit) {
+      setPendingCapoConversion(null)
+      toast.error(CHORD_SHEET_COPY.toastContentLimitReached, {
+        id: 'chord-sheet-content-limit',
+      })
+      return
+    }
+
+    setValue('content', result.nextContent, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+
+    if (currentValues.key !== NO_KEY_VALUE) {
+      const nextKey = transposeMusicalKey(currentValues.key, capo)
+      if (nextKey !== currentValues.key) {
+        setValue('key', nextKey, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+      }
+    }
+
+    setValue('instrument', 'piano', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setValue('capo', '0', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+
+    setPendingCapoConversion(null)
+    setTransposeSemitones(0)
+    setDismissedKey(null)
+    setReadViewInstrumentOverride(null)
+    setHoveredChord(null)
+    setModalChord(null)
+    toast.success(CHORD_SHEET_COPY.toastCapoTransposedToPiano(capo), {
+      id: 'chord-sheet-piano-capo-transposed',
+    })
+  }
+
+  const handleKeepOriginalToPiano = () => {
+    if (!pendingCapoConversion) return
+    setValue('instrument', 'piano', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setValue('capo', '0', {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setPendingCapoConversion(null)
+    setTransposeSemitones(0)
+    setReadViewInstrumentOverride(null)
+    setHoveredChord(null)
+    setModalChord(null)
+    toast.success(CHORD_SHEET_COPY.toastSwitchedToPianoKept, {
+      id: 'chord-sheet-piano-capo-kept',
+    })
+  }
+
+  const handleCancelCapoConversion = () => {
+    setPendingCapoConversion(null)
   }
 
   const handleTransposeSemitonesChange = (nextSemitones: number) => {
@@ -485,11 +647,12 @@ export function ChordSheetForm({
     setFocus(fieldToFocus)
   }
 
-  // Hide FR-9 inline suggestion while unapplied visual transposition is active (QA audit)
+  // Hide FR-9 inline suggestion while unapplied visual transposition or capo-to-piano adaptation is active (Spec 008 FR-7)
   const showInlineSuggestion =
     liveDetectedKey !== null &&
     dismissedKey !== liveDetectedKey &&
-    effectiveTransposeSemitones === 0
+    effectiveTransposeSemitones === 0 &&
+    !readingState.isCapoAdaptedToPiano
 
   const hasMetadataErrors = Boolean(
     errors.name ||
@@ -787,8 +950,9 @@ export function ChordSheetForm({
               }
             }}
             initialTab={initialLeftTab}
-            instrument={watchedInstrument}
-            capo={activeCapo}
+            instrument={effectiveViewInstrument}
+            capo={readingState.effectiveDiagramCapo}
+            capoAdaptedFrom={readingState.adaptedFromCapo}
             transposeSemitones={effectiveTransposeSemitones}
             isReadMode={viewMode === 'read'}
             voicingBySymbol={voicingBySymbol}
@@ -857,6 +1021,11 @@ export function ChordSheetForm({
                   onDecreaseFontScale={decreaseFontScale}
                   onIncreaseFontScale={increaseFontScale}
                   onResetFontScale={resetFontScale}
+                  originalInstrument={watchedInstrument}
+                  viewInstrument={effectiveViewInstrument}
+                  onViewInstrumentChange={handleReadViewInstrumentChange}
+                  capoAdaptationSemitones={readingState.capoAdaptationSemitones}
+                  adaptedFromCapo={readingState.adaptedFromCapo}
                 />
               )}
             />
@@ -891,6 +1060,8 @@ export function ChordSheetForm({
                   formId={formId}
                   control={control}
                   errors={errors}
+                  selectedInstrument={watchedInstrument}
+                  onInstrumentChange={handleInstrumentChange}
                   isSubmitting={isSubmitting}
                   showInlineKeySuggestion={
                     showInlineSuggestion && desktopRightOpen
@@ -919,7 +1090,9 @@ export function ChordSheetForm({
               <SheetHeader className="border-b border-border/80 pb-3">
                 <SheetTitle>{CHORD_SHEET_COPY.metadataDrawerTitle}</SheetTitle>
                 <SheetDescription className="sr-only">
-                  {CHORD_SHEET_COPY.metadataDrawerDescription}
+                  {watchedInstrument === 'piano'
+                    ? CHORD_SHEET_COPY.metadataDrawerDescriptionPiano
+                    : CHORD_SHEET_COPY.metadataDrawerDescription}
                 </SheetDescription>
               </SheetHeader>
 
@@ -928,6 +1101,8 @@ export function ChordSheetForm({
                   formId={formId}
                   control={control}
                   errors={errors}
+                  selectedInstrument={watchedInstrument}
+                  onInstrumentChange={handleInstrumentChange}
                   isSubmitting={isSubmitting}
                   showInlineKeySuggestion={showInlineSuggestion}
                   liveDetectedKey={liveDetectedKey}
@@ -944,18 +1119,31 @@ export function ChordSheetForm({
       {/* Parent-owned Read-mode chord overlays (decoupled from ChordSheetContentEditor) */}
       <ChordPreviewHoverCard
         hoveredChord={modalChord === null ? hoveredChord : null}
-        instrument={watchedInstrument}
-        capo={activeCapo}
+        instrument={effectiveViewInstrument}
+        capo={readingState.effectiveDiagramCapo}
+        capoAdaptedFrom={readingState.adaptedFromCapo}
         voicingBySymbol={voicingBySymbol}
       />
 
       <ChordDiagramModal
         chord={modalChord}
-        instrument={watchedInstrument}
-        capo={activeCapo}
+        instrument={effectiveViewInstrument}
+        capo={readingState.effectiveDiagramCapo}
+        capoAdaptedFrom={readingState.adaptedFromCapo}
+        transposeSemitones={effectiveTransposeSemitones}
         voicingBySymbol={voicingBySymbol}
         onVoicingChange={handleVoicingChange}
         onClose={() => setModalChord(null)}
+      />
+
+      <GuitarToPianoCapoDialog
+        open={pendingCapoConversion !== null}
+        capo={pendingCapoConversion?.capo ?? 0}
+        sampleChord={pendingCapoConversion?.sampleChord ?? ''}
+        currentKey={currentMusicalKey}
+        onTransposeAndSwitch={handleConfirmTransposeToPiano}
+        onKeepOriginalAndSwitch={handleKeepOriginalToPiano}
+        onCancel={handleCancelCapoConversion}
       />
 
       <ApplyTranspositionDialog

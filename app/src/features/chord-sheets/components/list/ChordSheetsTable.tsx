@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Guitar,
   Pencil,
   Trash2,
 } from 'lucide-react'
@@ -61,6 +60,7 @@ import {
   formatShortSpanishDate,
   formatTempo,
 } from '../../utils/formatChordSheet'
+import { InstrumentIcon } from '../common/InstrumentIcon'
 
 const DESKTOP_TABLE_MEDIA_QUERY = '(min-width: 768px)'
 
@@ -294,8 +294,8 @@ export function ChordSheetsTable({
 
                     <TableCell className="py-3.5">
                       <span className="inline-flex items-center gap-1.5 text-sm text-foreground/85">
-                        <Guitar
-                          aria-hidden="true"
+                        <InstrumentIcon
+                          instrument={sheet.instrument}
                           className="size-3.5 shrink-0 text-primary/80"
                         />
                         {formatInstrument(sheet.instrument)}
@@ -334,7 +334,14 @@ export function ChordSheetsTable({
                     </TableCell>
 
                     <TableCell className="py-3.5">
-                      {sheet.capo > 0 ? (
+                      {sheet.instrument === 'piano' ? (
+                        <span className="text-muted-foreground/70">
+                          <span className="sr-only">
+                            {CHORD_SHEET_COPY.noCapoNotApplicable}
+                          </span>
+                          <span aria-hidden="true">—</span>
+                        </span>
+                      ) : sheet.capo > 0 ? (
                         <Badge
                           variant="outline"
                           className="font-normal text-foreground/90"
@@ -499,8 +506,8 @@ export function ChordSheetsTable({
 
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1 text-foreground/85">
-                      <Guitar
-                        aria-hidden="true"
+                      <InstrumentIcon
+                        instrument={sheet.instrument}
                         className="size-3.5 shrink-0 text-primary/80"
                       />
                       {formatInstrument(sheet.instrument)}
@@ -521,16 +528,17 @@ export function ChordSheetsTable({
                       </span>
                     )}
 
-                    {sheet.capo > 0 ? (
-                      <Badge
-                        variant="outline"
-                        className="px-2 py-0 text-[11px] font-normal text-foreground/90"
-                      >
-                        {formatCapo(sheet.capo)}
-                      </Badge>
-                    ) : (
-                      <span>{CHORD_SHEET_COPY.noCapo}</span>
-                    )}
+                    {sheet.instrument === 'guitar' &&
+                      (sheet.capo > 0 ? (
+                        <Badge
+                          variant="outline"
+                          className="px-2 py-0 text-[11px] font-normal text-foreground/90"
+                        >
+                          {formatCapo(sheet.capo)}
+                        </Badge>
+                      ) : (
+                        <span>{CHORD_SHEET_COPY.noCapo}</span>
+                      ))}
 
                     <time
                       dateTime={sheet.updatedAt.toISOString()}

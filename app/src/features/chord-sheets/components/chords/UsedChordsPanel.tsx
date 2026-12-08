@@ -2,17 +2,22 @@ import { useId } from 'react'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import { cn } from '@/shared/utils/cn'
 import type { UsedChordItem } from '../../interfaces/chordDiagram.interface'
+import type { InstrumentId } from '../../types/chordSheet.type'
+import { getVoicingStorageKey } from '../../utils/chordCatalog'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { formatSemitoneOffset } from '../../utils/chordSheetContent'
 import { ChordDiagramCard } from './ChordDiagramCard'
 
 export interface UsedChordsPanelProps {
   usedChords: readonly UsedChordItem[]
+  instrument?: InstrumentId
   capo: number
-  /** Non-zero when displaying temporarily transposed chords from Read preview (Spec 003 v1.5.0). */
+  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch (Spec 008 FR-7). */
+  capoAdaptedFrom?: number | null
+  /** Non-zero when displaying temporarily transposed chords from Read/Detail preview. */
   transposeSemitones?: number
   voicingBySymbol: Readonly<Record<string, number>>
-  onVoicingChange: (canonicalSymbol: string, nextIndex: number) => void
+  onVoicingChange: (voicingKey: string, nextIndex: number) => void
   /** Omitted in read-only views (Detail page) to hide `Insertar` actions. */
   onInsertChord?: (symbol: string) => void
   disabled?: boolean
@@ -25,7 +30,9 @@ export interface UsedChordsPanelProps {
  */
 export function UsedChordsPanel({
   usedChords,
+  instrument = 'guitar',
   capo,
+  capoAdaptedFrom = null,
   transposeSemitones = 0,
   voicingBySymbol,
   onVoicingChange,
@@ -35,12 +42,31 @@ export function UsedChordsPanel({
 }: UsedChordsPanelProps) {
   const headingId = useId()
   const isEmbedded = variant === 'drawer' || variant === 'studio'
+  const isPiano = instrument === 'piano'
+  const effectiveCapo = isPiano ? 0 : capo
+
+  const combinedShiftNotice =
+    usedChords.length === 0
+      ? null
+      : capoAdaptedFrom !== null && transposeSemitones !== 0
+        ? CHORD_SHEET_COPY.capoAdaptedAndTransposedNotice(
+            capoAdaptedFrom,
+            formatSemitoneOffset(transposeSemitones),
+          )
+        : capoAdaptedFrom !== null
+          ? CHORD_SHEET_COPY.capoAdaptedNotice(capoAdaptedFrom)
+          : transposeSemitones !== 0
+            ? CHORD_SHEET_COPY.transposeSidebarNotice(
+                formatSemitoneOffset(transposeSemitones),
+              )
+            : null
 
   return (
     <section
       aria-labelledby={isEmbedded ? undefined : headingId}
       aria-label={isEmbedded ? CHORD_SHEET_COPY.usedChordsTitle : undefined}
       data-slot="used-chords-panel"
+      data-instrument={instrument}
       className={cn(
         'flex flex-col gap-3',
         isEmbedded
@@ -63,14 +89,14 @@ export function UsedChordsPanel({
               </Badge>
             </div>
 
-            {capo > 0 && (
+            {effectiveCapo > 0 && (
               <Badge variant="default" className="text-[11px]">
-                {CHORD_SHEET_COPY.capoBarLabel(capo)}
+                {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
               </Badge>
             )}
           </div>
 
-          {capo > 0 && (
+          {effectiveCapo > 0 && (
             <p className="text-xs text-muted-foreground">
               {CHORD_SHEET_COPY.capoRelativeNote}
             </p>
@@ -78,25 +104,21 @@ export function UsedChordsPanel({
         </div>
       )}
 
-      {isEmbedded && capo > 0 && (
+      {isEmbedded && effectiveCapo > 0 && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-accent/50 px-3 py-2 text-xs text-accent-foreground">
           <span>{CHORD_SHEET_COPY.capoRelativeNote}</span>
           <Badge variant="default" className="text-[11px]">
-            {CHORD_SHEET_COPY.capoBarLabel(capo)}
+            {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
           </Badge>
         </div>
       )}
 
-      {isEmbedded && transposeSemitones !== 0 && usedChords.length > 0 && (
+      {isEmbedded && combinedShiftNotice !== null && (
         <div
           data-slot="used-chords-transpose-notice"
           className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/8 px-3 py-1.5 text-xs font-medium text-primary"
         >
-          <span>
-            {CHORD_SHEET_COPY.transposeSidebarNotice(
-              formatSemitoneOffset(transposeSemitones),
-            )}
-          </span>
+          <span>{combinedShiftNotice}</span>
         </div>
       )}
 
@@ -108,8 +130,10 @@ export function UsedChordsPanel({
         </div>
       ) : (
         <div
+          data-slot="used-chords-grid"
           className={cn(
-            'studio-scroll grid grid-cols-2 gap-2.5 overflow-y-auto pr-1',
+            'studio-scroll grid gap-2.5 overflow-y-auto pr-1',
+            isPiano ? 'grid-cols-1' : 'grid-cols-2',
             isEmbedded
               ? 'min-h-0 flex-1 content-start'
               : variant === 'detail-desktop'
@@ -120,8 +144,11 @@ export function UsedChordsPanel({
           {usedChords.map((item) => {
             const definition = item.resolved.definition
             const canonicalSymbol = definition?.symbol
-            const voicingIndex = canonicalSymbol
-              ? (voicingBySymbol[canonicalSymbol] ?? 0)
+            const voicingKey = canonicalSymbol
+              ? getVoicingStorageKey(instrument, canonicalSymbol)
+              : undefined
+            const voicingIndex = voicingKey
+              ? (voicingBySymbol[voicingKey] ?? 0)
               : 0
 
             return (
@@ -129,12 +156,13 @@ export function UsedChordsPanel({
                 key={item.symbol}
                 displaySymbol={item.symbol}
                 definition={definition}
+                instrument={instrument}
                 isBaseFallback={item.resolved.isBaseFallback}
-                capo={capo}
+                capo={effectiveCapo}
                 voicingIndex={voicingIndex}
                 onVoicingChange={
-                  canonicalSymbol
-                    ? (nextIndex) => onVoicingChange(canonicalSymbol, nextIndex)
+                  voicingKey
+                    ? (nextIndex) => onVoicingChange(voicingKey, nextIndex)
                     : undefined
                 }
                 onInsert={onInsertChord}

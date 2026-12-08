@@ -12,14 +12,21 @@ import {
   SelectValue,
 } from '@/shared/components/shadcn/ui/select'
 import type { ChordSheetFilters } from '../../interfaces/chordSheet.interface'
-import type { ChordSheetKeyFilter } from '../../types/chordSheet.type'
+import type {
+  ChordSheetInstrumentFilter,
+  ChordSheetKeyFilter,
+} from '../../types/chordSheet.type'
 import {
+  ALL_INSTRUMENTS_FILTER_VALUE,
   ALL_KEYS_FILTER_VALUE,
   CHORD_SHEET_COPY,
+  INSTRUMENT_IDS,
   MAJOR_MUSICAL_KEYS,
   MINOR_MUSICAL_KEYS,
   NO_KEY_VALUE,
 } from '../../utils/chordSheetConstants'
+import { formatInstrument } from '../../utils/formatChordSheet'
+import { InstrumentIcon } from '../common/InstrumentIcon'
 
 interface ChordSheetToolbarProps {
   filters: ChordSheetFilters
@@ -27,6 +34,7 @@ interface ChordSheetToolbarProps {
   visibleCount: number
   totalCount: number
   onQueryChange: (value: string) => void
+  onInstrumentChange: (value: ChordSheetInstrumentFilter) => void
   onKeyChange: (value: ChordSheetKeyFilter) => void
   onClearFilters: () => void
 }
@@ -51,12 +59,13 @@ export function ChordSheetToolbar({
   visibleCount,
   totalCount,
   onQueryChange,
+  onInstrumentChange,
   onKeyChange,
   onClearFilters,
 }: ChordSheetToolbarProps) {
   return (
     <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:px-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex min-w-0 flex-1 items-center">
           <Label htmlFor="chord-sheets-search" className="sr-only">
             {CHORD_SHEET_COPY.searchLabel}
@@ -86,49 +95,88 @@ export function ChordSheetToolbar({
           )}
         </div>
 
-        <div className="shrink-0 sm:w-52">
-          <Label htmlFor="chord-sheets-key-filter" className="sr-only">
-            {CHORD_SHEET_COPY.keyFilterLabel}
-          </Label>
-          <Select
-            value={filters.key}
-            onValueChange={(value) => onKeyChange(value as ChordSheetKeyFilter)}
-          >
-            <SelectTrigger
-              id="chord-sheets-key-filter"
-              className="h-10! w-full scroll-mt-20 rounded-full bg-background/80 text-sm"
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:flex md:shrink-0 md:items-center">
+          <div className="md:w-56">
+            <Label htmlFor="chord-sheets-instrument-filter" className="sr-only">
+              {CHORD_SHEET_COPY.instrumentFilterLabel}
+            </Label>
+            <Select
+              value={filters.instrument}
+              onValueChange={(value) =>
+                onInstrumentChange(value as ChordSheetInstrumentFilter)
+              }
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                <SelectItem value={ALL_KEYS_FILTER_VALUE}>
-                  {CHORD_SHEET_COPY.allKeysOption}
-                </SelectItem>
-                <SelectItem value={NO_KEY_VALUE}>
-                  {CHORD_SHEET_COPY.noKeyOption}
-                </SelectItem>
-              </SelectGroup>
-              <SelectSeparator />
-              <SelectGroup>
-                <SelectLabel>{CHORD_SHEET_COPY.majorKeysGroup}</SelectLabel>
-                {MAJOR_MUSICAL_KEYS.map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {key}
+              <SelectTrigger
+                id="chord-sheets-instrument-filter"
+                className="h-10! w-full scroll-mt-20 rounded-full bg-background/80 text-sm"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  <SelectItem value={ALL_INSTRUMENTS_FILTER_VALUE}>
+                    {CHORD_SHEET_COPY.allInstrumentsOption}
                   </SelectItem>
-                ))}
-              </SelectGroup>
-              <SelectSeparator />
-              <SelectGroup>
-                <SelectLabel>{CHORD_SHEET_COPY.minorKeysGroup}</SelectLabel>
-                {MINOR_MUSICAL_KEYS.map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {key}
+                  {INSTRUMENT_IDS.map((instrumentId) => (
+                    <SelectItem key={instrumentId} value={instrumentId}>
+                      <span className="inline-flex items-center gap-2">
+                        <InstrumentIcon
+                          instrument={instrumentId}
+                          className="size-3.5 shrink-0 text-primary"
+                        />
+                        <span>{formatInstrument(instrumentId)}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="md:w-48">
+            <Label htmlFor="chord-sheets-key-filter" className="sr-only">
+              {CHORD_SHEET_COPY.keyFilterLabel}
+            </Label>
+            <Select
+              value={filters.key}
+              onValueChange={(value) => onKeyChange(value as ChordSheetKeyFilter)}
+            >
+              <SelectTrigger
+                id="chord-sheets-key-filter"
+                className="h-10! w-full scroll-mt-20 rounded-full bg-background/80 text-sm"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  <SelectItem value={ALL_KEYS_FILTER_VALUE}>
+                    {CHORD_SHEET_COPY.allKeysOption}
                   </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+                  <SelectItem value={NO_KEY_VALUE}>
+                    {CHORD_SHEET_COPY.noKeyOption}
+                  </SelectItem>
+                </SelectGroup>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>{CHORD_SHEET_COPY.majorKeysGroup}</SelectLabel>
+                  {MAJOR_MUSICAL_KEYS.map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {key}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>{CHORD_SHEET_COPY.minorKeysGroup}</SelectLabel>
+                  {MINOR_MUSICAL_KEYS.map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {key}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 

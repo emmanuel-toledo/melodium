@@ -29,15 +29,20 @@ import type {
   ChordSheet,
   ChordSheetNavState,
 } from '../interfaces/chordSheet.interface'
+import type { InstrumentId } from '../types/chordSheet.type'
 import {
   CHORD_SHEET_COPY,
   CHORD_SHEETS_ROUTES,
 } from '../utils/chordSheetConstants'
 import {
+  computeReadingInstrumentState,
   transposeChordSheetContent,
   transposeMusicalKey,
 } from '../utils/chordSheetContent'
-import { extractUsedChords } from '../utils/extractUsedChords'
+import {
+  extractUsedChords,
+  extractUsedChordSymbols,
+} from '../utils/extractUsedChords'
 
 const DETAIL_USED_CHORDS_ASIDE_ID = 'detail-used-chords-aside'
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
@@ -127,6 +132,9 @@ function ChordSheetDetailContent({
   )
   const resetFontScale = usePreferencesStore((state) => state.resetFontScale)
 
+  const [viewInstrument, setViewInstrument] = useState<InstrumentId>(
+    sheet.instrument,
+  )
   const [transposeSemitones, setTransposeSemitones] = useState(0)
   const [voicingBySymbol, setVoicingBySymbol] = useState<
     Record<string, number>
@@ -138,22 +146,29 @@ function ChordSheetDetailContent({
   )
   const [mobileChordsOpen, setMobileChordsOpen] = useState(false)
 
-  const baseUsedChords = extractUsedChords(sheet.content, sheet.instrument)
-  const hasChords = baseUsedChords.length > 0
-  const effectiveTransposeSemitones = hasChords ? transposeSemitones : 0
+  const baseChordSymbols = extractUsedChordSymbols(sheet.content)
+  const hasChords = baseChordSymbols.length > 0
+  const readingState = computeReadingInstrumentState({
+    originalInstrument: sheet.instrument,
+    originalCapo: sheet.capo,
+    viewInstrument,
+    transposeSemitones,
+    hasChords,
+  })
+
+  const effectiveTransposeSemitones = readingState.effectiveTransposeSemitones
   const displayContent =
-    effectiveTransposeSemitones === 0
+    readingState.totalDisplaySemitones === 0
       ? sheet.content
-      : transposeChordSheetContent(sheet.content, effectiveTransposeSemitones)
-          .nextContent
-  const usedChords =
-    effectiveTransposeSemitones === 0
-      ? baseUsedChords
-      : extractUsedChords(displayContent, sheet.instrument)
+      : transposeChordSheetContent(
+          sheet.content,
+          readingState.totalDisplaySemitones,
+        ).nextContent
+  const usedChords = extractUsedChords(displayContent, viewInstrument)
 
   const transposedKey =
-    sheet.key !== null && effectiveTransposeSemitones !== 0
-      ? transposeMusicalKey(sheet.key, effectiveTransposeSemitones)
+    sheet.key !== null && readingState.effectivePitchShiftMod12 !== 0
+      ? transposeMusicalKey(sheet.key, readingState.totalDisplaySemitones)
       : null
 
   const desktopChordsOpen =
@@ -175,16 +190,22 @@ function ChordSheetDetailContent({
     setMobileChordsOpen((prev) => !prev)
   }
 
+  const handleViewInstrumentChange = (nextInstrument: InstrumentId) => {
+    setHoveredChord(null)
+    setModalChord(null)
+    setViewInstrument(nextInstrument)
+  }
+
   const handleTransposeChange = (nextSemitones: number) => {
     setHoveredChord(null)
     setModalChord(null)
     setTransposeSemitones(nextSemitones)
   }
 
-  const handleVoicingChange = (canonicalSymbol: string, nextIndex: number) => {
+  const handleVoicingChange = (voicingKey: string, nextIndex: number) => {
     setVoicingBySymbol((prev) => ({
       ...prev,
-      [canonicalSymbol]: nextIndex,
+      [voicingKey]: nextIndex,
     }))
   }
 
@@ -215,6 +236,7 @@ function ChordSheetDetailContent({
       >
         <ChordSheetDetailHeader
           sheet={sheet}
+          viewInstrument={viewInstrument}
           backToListUrl={backToListUrl}
           navState={navState}
           usedChordsCount={usedChords.length}
@@ -237,7 +259,9 @@ function ChordSheetDetailContent({
               isDesktop={isDesktop}
               isOpen={isChordsOpen}
               onOpenChange={setMobileChordsOpen}
-              capo={sheet.capo}
+              instrument={viewInstrument}
+              capo={readingState.effectiveDiagramCapo}
+              capoAdaptedFrom={readingState.adaptedFromCapo}
               transposeSemitones={effectiveTransposeSemitones}
               usedChords={usedChords}
               voicingBySymbol={voicingBySymbol}
@@ -253,6 +277,11 @@ function ChordSheetDetailContent({
             <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-xs sm:p-6">
               <ChordSheetDetailToolbar
                 hasChords={hasChords}
+                originalInstrument={sheet.instrument}
+                viewInstrument={viewInstrument}
+                onViewInstrumentChange={handleViewInstrumentChange}
+                capoAdaptationSemitones={readingState.capoAdaptationSemitones}
+                adaptedFromCapo={readingState.adaptedFromCapo}
                 currentKey={sheet.key}
                 transposeSemitones={effectiveTransposeSemitones}
                 onTransposeChange={handleTransposeChange}
@@ -264,7 +293,7 @@ function ChordSheetDetailContent({
 
               <ChordSheetReader
                 content={sheet.content}
-                transposeSemitones={effectiveTransposeSemitones}
+                transposeSemitones={readingState.totalDisplaySemitones}
                 fontScale={readerFontScale}
                 emptyMessage={CHORD_SHEET_COPY.detailReaderEmptyState}
                 onChordHover={handleChordHover}
@@ -279,15 +308,18 @@ function ChordSheetDetailContent({
       {/* Parent-owned chord diagram overlays synced with the left chords panel */}
       <ChordPreviewHoverCard
         hoveredChord={modalChord === null ? hoveredChord : null}
-        instrument={sheet.instrument}
-        capo={sheet.capo}
+        instrument={viewInstrument}
+        capo={readingState.effectiveDiagramCapo}
+        capoAdaptedFrom={readingState.adaptedFromCapo}
         voicingBySymbol={voicingBySymbol}
       />
 
       <ChordDiagramModal
         chord={modalChord}
-        instrument={sheet.instrument}
-        capo={sheet.capo}
+        instrument={viewInstrument}
+        capo={readingState.effectiveDiagramCapo}
+        capoAdaptedFrom={readingState.adaptedFromCapo}
+        transposeSemitones={effectiveTransposeSemitones}
         voicingBySymbol={voicingBySymbol}
         onVoicingChange={handleVoicingChange}
         onClose={() => setModalChord(null)}

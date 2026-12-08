@@ -44,6 +44,18 @@ service cloud.firestore {
       );
     }
 
+    function isValidInstrument(instrument) {
+      return instrument is string && instrument in ['guitar', 'piano'];
+    }
+
+    function isValidCapoForInstrument(instrument, capo) {
+      return capo is int
+        && (
+          (instrument == 'guitar' && capo >= 0 && capo <= 12)
+          || (instrument == 'piano' && capo == 0)
+        );
+    }
+
     function isValidChordSheet(data) {
       return data.keys().hasAll([
           'type', 'authorId', 'name', 'instrument', 'key',
@@ -59,12 +71,10 @@ service cloud.firestore {
         && data.name == data.name.trim()
         && data.name.size() >= 1
         && data.name.size() <= 120
-        && data.instrument == 'guitar'
+        && isValidInstrument(data.instrument)
         && isValidMusicalKey(data.key)
         && (data.tempo == null || (data.tempo is int && data.tempo >= 20 && data.tempo <= 300))
-        && data.capo is int
-        && data.capo >= 0
-        && data.capo <= 12
+        && isValidCapoForInstrument(data.instrument, data.capo)
         && data.content is string
         && data.content.size() >= 1
         && data.content.size() <= 50000

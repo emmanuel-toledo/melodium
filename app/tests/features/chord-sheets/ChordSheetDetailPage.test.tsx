@@ -141,7 +141,9 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
       '[data-slot="detail-metadata-strip"]',
     ) as HTMLElement
     expect(within(strip).getByText('Tonalidad: Em')).toBeInTheDocument()
-    expect(within(strip).getByText('Guitarra')).toBeInTheDocument()
+    expect(
+      within(strip).getByText('Instrumento original: Guitarra'),
+    ).toBeInTheDocument()
     expect(within(strip).getByText('120 BPM')).toBeInTheDocument()
     expect(within(strip).getByText('Capotraste: Sin capo')).toBeInTheDocument()
 
@@ -183,6 +185,12 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       screen.getByText(CHORD_SHEET_COPY.transposeNoChordsHint),
     ).toBeInTheDocument()
+    const viewInstrumentGroup = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    for (const btn of within(viewInstrumentGroup).getAllByRole('button')) {
+      expect(btn).toBeDisabled()
+    }
 
     // On-demand Info popover displays full read-only metadata + creation & same-day edited time
     await user.click(
@@ -334,6 +342,16 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       container.querySelector('[data-slot="detail-transpose-offset"]'),
     ).toHaveTextContent('0 st')
+    // EC-8: viewInstrument also resets to song 2's original instrument via key={sheet.id}
+    const switcherSong2 = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    expect(
+      within(switcherSong2).getByRole('button', { name: /Guitarra/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(switcherSong2).getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
 
     // Persisted reading font scale A+ / A- / percentage reset
     const increaseBtn = screen.getByRole('button', {
@@ -601,13 +619,20 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
       }),
     ).toBeInTheDocument()
 
-    // Apply +2 transposition and A+ font scale on song 1
+    // Apply +2 transposition, switch viewing instrument to Piano, and bump A+ font scale on song 1
     await user.click(
       screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
     )
     await user.click(
       screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
     )
+    const switcherSong1 = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcherSong1).getByRole('button', { name: /Piano/ }))
+    expect(
+      within(switcherSong1).getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
     await user.click(
       screen.getByRole('button', {
         name: CHORD_SHEET_COPY.detailFontScaleIncrease,
@@ -633,11 +658,239 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       container.querySelector('[data-slot="detail-transpose-offset"]'),
     ).toHaveTextContent('0 st')
+    // EC-8: viewInstrument also resets to song 2's original instrument via key={sheet.id}
+    const switcherSong2 = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    expect(
+      within(switcherSong2).getByRole('button', { name: /Guitarra/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(switcherSong2).getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'false')
     expect(
       container.querySelector('[data-slot="detail-font-scale-value"]'),
     ).toHaveTextContent('119%')
     expect(
       screen.getByRole('region', { name: CHORD_SHEET_COPY.readerAriaLabel }),
     ).toHaveAttribute('data-font-scale', 'lg')
+  })
+
+  it('Spec 008 FR-6/FR-7/EC-5/EC-6: adapts Guitar capo 7 sheet to Piano sounding pitch, combines with manual transposition (including mod-12 zero shift), shows Piano diagrams & Info popover, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    const GUITAR_CAPO7_SHEET: ChordSheet = {
+      ...SHEET,
+      id: 'cs-capo7',
+      name: 'Tema con Capo 7',
+      instrument: 'guitar',
+      key: 'Am',
+      capo: 7,
+      content: '[Verso]\n[Am]   [G]   [G/B]',
+    }
+    getMock.mockResolvedValueOnce(GUITAR_CAPO7_SHEET)
+
+    const { container } = renderDetailPage(undefined, '/chord-sheets/cs-capo7')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Tema con Capo 7',
+      }),
+    ).toBeInTheDocument()
+
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    const guitarBtn = within(switcher).getByRole('button', {
+      name: /Guitarra/,
+    })
+    const pianoBtn = within(switcher).getByRole('button', { name: /Piano/ })
+    expect(guitarBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(within(guitarBtn).getByText('Original')).toBeInTheDocument()
+    expect(pianoBtn).toHaveAttribute('aria-pressed', 'false')
+
+    // Switch viewing instrument from Guitarra (capo 7) to Piano
+    await user.click(pianoBtn)
+    expect(pianoBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      CHORD_SHEET_COPY.viewInstrumentStatus('Piano'),
+    )
+
+    // Chords and key adapt +7 semitones: [Am] -> [Em], [G] -> [D], [G/B] -> [D/F#]
+    expect(
+      container.querySelector('[data-slot="detail-key-badge"]'),
+    ).toHaveTextContent('Tonalidad: AmEm')
+    expect(
+      container.querySelector('[data-slot="detail-transpose-key-preview"]'),
+    ).toHaveTextContent('AmEm')
+    expect(
+      container.querySelector('[data-slot="detail-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7)')
+
+    // Left aside uses 1-column piano grid with PianoChordDiagram SVGs & real two-hand slash chord D/F#
+    const aside = screen.getByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    expect(
+      within(aside).getByText('Adaptado al tono real (capo 7)'),
+    ).toBeInTheDocument()
+    expect(within(aside).getByRole('heading', { name: 'Em' })).toBeInTheDocument()
+    expect(
+      within(aside).getByRole('heading', { name: 'D/F#' }),
+    ).toBeInTheDocument()
+    expect(within(aside).getByText('MI 5 · MD')).toBeInTheDocument()
+    expect(
+      aside.querySelector('[data-slot="used-chords-panel"]'),
+    ).toHaveAttribute('data-instrument', 'piano')
+    expect(
+      aside.querySelector('[data-slot="used-chords-grid"]')?.className,
+    ).toContain('grid-cols-1')
+    expect(
+      aside.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBeGreaterThanOrEqual(3)
+    expect(within(aside).queryByText(/Capo 7/)).not.toBeInTheDocument()
+
+    // Hover adapted chord Em shows Original: Am & Adaptado (capo 7)
+    const emBtn = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.readerChordAriaLabel('Em'),
+    })
+    fireEvent.pointerEnter(emBtn, { pointerType: 'mouse' })
+    const hoverCard = document.querySelector(
+      '[data-slot="chord-preview-hover-card"]',
+    ) as HTMLElement
+    expect(hoverCard).toHaveAttribute('data-instrument', 'piano')
+    expect(within(hoverCard).getByText('Original: Am')).toBeInTheDocument()
+    expect(within(hoverCard).getByText('Adaptado (capo 7)')).toBeInTheDocument()
+    fireEvent.pointerLeave(emBtn, { pointerType: 'mouse' })
+
+    // Click adapted chord Em opens piano ChordDiagramModal
+    await user.click(emBtn)
+    const modal = document.querySelector(
+      '[data-slot="chord-diagram-modal"]',
+    ) as HTMLElement
+    expect(
+      within(modal).getByText('Diagrama de teclado para el acorde Em.'),
+    ).toBeInTheDocument()
+    expect(within(modal).getByText('Original: Am')).toBeInTheDocument()
+    expect(
+      within(modal).getByText('Adaptado al tono real (capo 7)'),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-slot="chord-diagram-modal"]'),
+      ).not.toBeInTheDocument()
+    })
+
+    // Info popover shows Instrumento original (Guitarra), Viendo en (Piano), and Am → Em
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.detailInfoButtonLabel }),
+    )
+    const popover = document.querySelector(
+      '[data-slot="detail-info-popover"]',
+    ) as HTMLElement
+    expect(within(popover).getByText('Viendo en')).toBeInTheDocument()
+    expect(within(popover).getByText('Piano')).toBeInTheDocument()
+    expect(within(popover).getByText('Am → Em')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    // Combine with manual +2 st -> total +9 st ([Am] -> [F#m]) and combined notice
+    const transposeUp = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.transposeUpLabel,
+    })
+    await user.click(transposeUp)
+    await user.click(transposeUp)
+    expect(
+      container.querySelector('[data-slot="detail-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7) · +2 st')
+    expect(
+      within(aside).getByText('Adaptado al tono real (capo 7) · +2 st'),
+    ).toBeInTheDocument()
+    expect(
+      within(aside).getByRole('heading', { name: 'F#m' }),
+    ).toBeInTheDocument()
+
+    // Reset and step -7 st -> net 0 mod 12 suppresses redundant Am → Am preview while keeping combined notice
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeResetLabel }),
+    )
+    const transposeDown = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.transposeDownLabel,
+    })
+    for (let i = 0; i < 7; i += 1) {
+      await user.click(transposeDown)
+    }
+    expect(
+      container.querySelector('[data-slot="detail-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7) · -7 st')
+    expect(
+      container.querySelector('[data-slot="detail-transpose-key-preview"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="detail-key-badge"]'),
+    ).toHaveTextContent('Tonalidad: Am')
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('Spec 008 FR-6/FR-7: opens a Piano original sheet omitting Capo in strip and Info popover, switches to Guitar diagrams cleanly, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    const PIANO_SHEET: ChordSheet = {
+      ...SHEET,
+      id: 'cs-piano-1',
+      name: 'Balada en Piano',
+      instrument: 'piano',
+      key: 'C',
+      capo: 0,
+      content: '[Intro]\n[C]   [G/B]   [Am]',
+    }
+    getMock.mockResolvedValueOnce(PIANO_SHEET)
+
+    const { container } = renderDetailPage(undefined, '/chord-sheets/cs-piano-1')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Balada en Piano',
+      }),
+    ).toBeInTheDocument()
+
+    const strip = container.querySelector(
+      '[data-slot="detail-metadata-strip"]',
+    ) as HTMLElement
+    expect(
+      within(strip).getByText('Instrumento original: Piano'),
+    ).toBeInTheDocument()
+    expect(within(strip).queryByText(/Capotraste/)).not.toBeInTheDocument()
+
+    // Aside opens with Piano diagrams & real slash chord G/B
+    const aside = screen.getByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    expect(
+      aside.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBe(3)
+    expect(within(aside).getByText('MI 5 · MD')).toBeInTheDocument()
+
+    // Info popover omits Capotraste for Piano original sheets
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.detailInfoButtonLabel }),
+    )
+    const popover = document.querySelector(
+      '[data-slot="detail-info-popover"]',
+    ) as HTMLElement
+    expect(within(popover).queryByText('Capotraste')).not.toBeInTheDocument()
+    expect(within(popover).queryByText('Viendo en')).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    // Switch to Guitar -> diagrams switch to GuitarChordDiagram with Digitación base on G/B
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcher).getByRole('button', { name: /Guitarra/ }))
+    expect(
+      aside.querySelectorAll('[data-slot="guitar-chord-diagram"]').length,
+    ).toBe(3)
+    expect(within(aside).getByText('Digitación base')).toBeInTheDocument()
+
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

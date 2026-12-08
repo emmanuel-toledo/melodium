@@ -3,7 +3,7 @@ import { axe } from 'jest-axe'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ChordDiagramCard } from '@/features/chord-sheets/components/chords/ChordDiagramCard'
 import { GuitarChordDiagram } from '@/features/chord-sheets/components/chords/GuitarChordDiagram'
-import { resolveChordDiagram } from '@/features/chord-sheets/utils/guitarChords'
+import { resolveChordDiagram } from '@/features/chord-sheets/utils/chordCatalog'
 import {
   DEFAULT_PREFERENCES,
   usePreferencesStore,

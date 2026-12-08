@@ -19,6 +19,8 @@ export function formatInstrument(instrument: InstrumentId): string {
   switch (instrument) {
     case 'guitar':
       return CHORD_SHEET_COPY.instrumentGuitar
+    case 'piano':
+      return CHORD_SHEET_COPY.instrumentPiano
   }
 }
 

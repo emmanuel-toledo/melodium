@@ -16,10 +16,17 @@ export { DEFAULT_READER_FONT_SCALE, READER_FONT_SCALES }
 
 export const COMPOSITION_TYPE_CHORD_SHEET = 'chord-sheet' as const
 
+export const INSTRUMENT_IDS: readonly InstrumentId[] = [
+  'guitar',
+  'piano',
+] as const
+
 export const DEFAULT_INSTRUMENT: InstrumentId = 'guitar'
 
 /** Radix Select sentinel for unselected optional key (never `""`, D24). */
 export const NO_KEY_VALUE = 'none' as const
+
+export const ALL_INSTRUMENTS_FILTER_VALUE = 'all' as const
 
 export const ALL_KEYS_FILTER_VALUE = 'all' as const
 
@@ -86,7 +93,7 @@ export const CHORD_SHEET_SORT_COLUMNS: readonly {
   defaultDirection: ChordSheetSortDirection
 }[] = [
   { id: 'name', label: 'Nombre', defaultDirection: 'asc' },
-  { id: 'instrument', label: 'Instrumento', defaultDirection: 'asc' },
+  { id: 'instrument', label: 'Instrumento original', defaultDirection: 'asc' },
   { id: 'key', label: 'Tonalidad', defaultDirection: 'asc' },
   { id: 'tempo', label: 'BPM', defaultDirection: 'asc' },
   { id: 'capo', label: 'Capotraste', defaultDirection: 'asc' },
@@ -107,7 +114,7 @@ export const CHORD_SHEET_COPY = {
   // Navigation & Headings
   backToList: 'Volver a hojas de acordes',
   listTitle: 'Hojas de acordes',
-  listSubtitle: 'Crea, consulta y organiza tus hojas de acordes de guitarra.',
+  listSubtitle: 'Crea, consulta y organiza tus hojas de acordes para guitarra y piano.',
   createTitle: 'Nueva hoja de acordes',
   editTitle: 'Editar',
 
@@ -119,15 +126,18 @@ export const CHORD_SHEET_COPY = {
 
   // Instrument & Metadata Labels
   instrumentGuitar: 'Guitarra',
-  instrumentHelper: 'Más instrumentos próximamente',
+  instrumentPiano: 'Piano',
+  instrumentFilterLabel: 'Instrumento original',
+  allInstrumentsOption: 'Todos los instrumentos',
   noCapo: 'Sin capo',
+  noCapoNotApplicable: 'No aplica',
   noKeyOption: 'Sin tonalidad',
   noTempoOption: 'Sin tempo',
   allKeysOption: 'Todas las tonalidades',
   majorKeysGroup: 'Mayores',
   minorKeysGroup: 'Menores',
 
-  // Toolbar & Sortable Table (Spec 005 FR-3..FR-8)
+  // Toolbar & Sortable Table (Spec 005 FR-3..FR-8, Spec 008 FR-9)
   searchLabel: 'Buscar por nombre',
   searchPlaceholder: 'Buscar por nombre…',
   clearSearchLabel: 'Limpiar búsqueda',
@@ -136,7 +146,7 @@ export const CHORD_SHEET_COPY = {
   clearFilters: 'Limpiar filtros',
   tableCaption: 'Lista de hojas de acordes',
   columnName: 'Nombre',
-  columnInstrument: 'Instrumento',
+  columnInstrument: 'Instrumento original',
   columnKey: 'Tonalidad',
   columnTempo: 'BPM',
   columnCapo: 'Capotraste',
@@ -161,7 +171,7 @@ export const CHORD_SHEET_COPY = {
   sectionContent: 'Contenido de la hoja de acordes',
   fieldName: 'Nombre',
   fieldNamePlaceholder: 'Ej. Lamento Boliviano',
-  fieldInstrument: 'Instrumento',
+  fieldInstrument: 'Instrumento original',
   fieldKey: 'Tonalidad',
   fieldTempo: 'Tempo (BPM)',
   fieldTempoPlaceholder: 'Ej. 120',
@@ -281,10 +291,13 @@ export const CHORD_SHEET_COPY = {
   editorOpenMetadataHudLabel: 'Editar información de la hoja',
   editorShowMetadataErrorLabel: 'Mostrar información (hay errores por corregir)',
   metadataPanelAriaLabel: 'Información de la hoja de acordes',
-  metadataPanelSubtitle: 'Nombre, instrumento, tonalidad, tempo y capotraste.',
+  metadataPanelSubtitle: 'Nombre, instrumento original, tonalidad, tempo y capotraste.',
+  metadataPanelSubtitlePiano: 'Nombre, instrumento original, tonalidad y tempo.',
   metadataDrawerTitle: 'Información de la hoja',
   metadataDrawerDescription:
-    'Edita el nombre, instrumento, tonalidad, tempo y capotraste de esta hoja de acordes.',
+    'Edita el nombre, instrumento original, tonalidad, tempo y capotraste de esta hoja de acordes.',
+  metadataDrawerDescriptionPiano:
+    'Edita el nombre, instrumento original, tonalidad y tempo de esta hoja de acordes.',
   chordTabsAriaLabel: 'Vistas de acordes',
   untitledBadge: 'Sin nombre',
   detailHideChords: 'Ocultar acordes',
@@ -349,8 +362,41 @@ export const CHORD_SHEET_COPY = {
   transposeSubmitKeepOriginal: 'Guardar tono original',
   toastTranspositionApplied: (offset: string) =>
     `Transposición aplicada (${offset} st). Guarda los cambios para conservarla.`,
-  chordModalDescription: (symbol: string) =>
-    `Diagrama de digitación para el acorde ${symbol}.`,
+  chordModalDescription: (symbol: string, instrument: InstrumentId = 'guitar') =>
+    instrument === 'piano'
+      ? `Diagrama de teclado para el acorde ${symbol}.`
+      : `Diagrama de digitación para el acorde ${symbol}.`,
   readModeInsertDisabledHint:
     'Cambia a Escritura para insertar acordes en el contenido.',
+
+  // Piano Instrument Support & Multi-Instrument Reading (Spec 008)
+  viewInstrumentGroupLabel: 'Instrumento de visualización',
+  viewInstrumentOriginalTag: 'Original',
+  viewInstrumentStatus: (instrumentLabel: string) =>
+    `Mostrando acordes para ${instrumentLabel}`,
+  detailOriginalInstrumentBadge: (instrumentLabel: string) =>
+    `Instrumento original: ${instrumentLabel}`,
+  detailViewingInstrumentLabel: 'Viendo en',
+  capoAdaptedNotice: (capo: number) => `Adaptado al tono real (capo ${capo})`,
+  capoAdaptedShortBadge: (capo: number) => `Adaptado (capo ${capo})`,
+  capoAdaptedAndTransposedNotice: (capo: number, offset: string) =>
+    `Adaptado al tono real (capo ${capo}) · ${offset} st`,
+  pianoSlashHandsHint: 'MI 5 · MD',
+  capoConversionTitle: '¿Transponer los acordes al cambiar a piano?',
+  capoConversionDescription: (
+    capo: number,
+    exampleFrom: string,
+    exampleTo: string,
+  ) =>
+    `Esta hoja tiene capotraste en el traste ${capo}. En piano no se usa capotraste: puedes transponer los acordes al tono real (ej. [${exampleFrom}] → [${exampleTo}]) o mantener los acordes escritos tal cual.`,
+  capoConversionKeyNote: (fromKey: string, toKey: string) =>
+    `La tonalidad también se actualizará de ${fromKey} a ${toKey}.`,
+  capoConversionSaveReminder:
+    'El cambio se aplicará en el editor; guarda los cambios para conservarlo o descártalos si deseas volver atrás.',
+  capoConversionTransposeAction: 'Transponer acordes',
+  capoConversionKeepAction: 'Mantener acordes originales',
+  toastCapoTransposedToPiano: (capo: number) =>
+    `Instrumento cambiado a Piano y acordes transpuestos (+${capo} st).`,
+  toastSwitchedToPianoKept:
+    'Instrumento cambiado a Piano manteniendo los acordes originales.',
 } as const
