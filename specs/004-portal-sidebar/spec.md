@@ -21,7 +21,7 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
 
 ## 3. Functional Requirements
 - **FR-1 (Conditional portal shell in `RootLayout`):**
-  - `RootLayout` remains the sole owner of top-level landmarks (skip link, `<aside>`/`<nav>`, `<header>`, `<main>`, `<footer>`), `<ScrollRestoration />`, and zero-`useEffect` route-change focus/scroll-to-top.
+  - `RootLayout` remains the sole owner of top-level landmarks (skip link, `<aside>`/`<nav>`, `<header>`, `<main>`, `<footer>`), `<ScrollRestoration />`, and zero-`useEffect` route-change focus/scroll-to-top. *(Amended by Spec `009-chord-library` `FR-4`: refines `<ScrollRestoration />`'s `getKey` to `${pathnameVisitId}:${location.key}` so same-pathname `POP` transitions such as closing `?chord=` on `/chord-library` preserve the user's scroll position while cross-pathname navigations continue resetting scroll to `(0, 0)`.)*
   - Routes may declare `handle: { hideSidebar: true }` (`authRoutes` declares this on `/login`).
   - `showPortalSidebar = isAuthenticated && !hideSidebar`.
   - When `!showPortalSidebar` (`/login`, initial auth loading, or unauthenticated 404), render the existing minimal public shell (full-width `h-14` header with Melodium brand + `ThemeToggle`, `<main>`, `<footer>`) with **no** sidebar.
@@ -35,6 +35,7 @@ On desktop (`lg+`, `>= 1024px`), the sidebar spans the full viewport height (`h-
     - **Primary top list:**
       1. **Inicio** — `<NavLink to="/" end>` with `House` icon. Active (`aria-current="page"`) exclusively on `/`.
       2. **Mis hojas de acordes** — `<NavLink to="/chord-sheets">` with `SixteenthNotes` icon. Active (`aria-current="page"`) on `/chord-sheets` and all nested subroutes (`/chord-sheets/new`, `/chord-sheets/:id`, `/chord-sheets/:id/edit`).
+      *(Amended by Spec `009-chord-library` `FR-1`: adds **Biblioteca de acordes** as `<NavLink to="/chord-library">` with `BookAudio` icon immediately after **Mis hojas de acordes** inside `PORTAL_PRIMARY_NAV_LINKS`.)*
       3. **Setlists** — `<button type="button">` with `ListMusic` icon, compact `"Pronto"` badge when expanded, and Spanish Sonner toast on activation: `toast.info('Setlists estará disponible próximamente.', { id: 'portal-nav-setlists' })` (no navigation).
     - **Bottom-anchored list (`mt-auto`):**
       4. **Configuración** — `<button type="button">` with `Settings` icon, pinned to the bottom of the navigation area, compact `"Pronto"` badge when expanded, and Spanish Sonner toast on activation: `toast.info('Configuración estará disponible próximamente.', { id: 'portal-nav-settings' })` (no navigation). *(Amended by Spec `007-configuration` `FR-2`: graduates to an active `<NavLink to="/settings">` via `PORTAL_BOTTOM_NAV_LINKS` with `aria-current="page"`, removing the `"Pronto"` badge, upcoming toast, and empty `PORTAL_BOTTOM_UPCOMING_ITEMS` while keeping its bottom-anchored slot and mini-rail tooltip.)*

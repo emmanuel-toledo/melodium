@@ -51,6 +51,7 @@ Expand Melodium's **Hojas de acordes** (`features/chord-sheets`) beyond guitar t
     - Retain all existing ownership, immutability (`authorId`, `type`, `createdAt`), timestamp, exact 10-field `hasAll`/`hasOnly`, and string/numeric bounds checks (must score `5/5` under `firebase-security-rules-auditor`).
 
 - **FR-2 (Piano chord catalog — 132 canonical chords, inversions & real slash-bass chords):**
+  *(Amended by Spec `009-chord-library` `FR-2`: the instrument registry, chord theory/catalog utilities, and inline SVG chord diagram components are promoted to `app/src/shared/` so both `features/chord-sheets` and `features/chord-library` consume a single source of truth with zero cross-feature imports.)*
   - Introduce a discriminated `ChordDefinition` union (`GuitarChordDefinition` with `instrument: 'guitar'` | `PianoChordDefinition` with `instrument: 'piano'`) and decouple shared music-theory primitives (`chordTheory.ts`) from instrument catalogs (`guitarChords.ts`, `pianoChords.ts`) behind a unified multi-instrument facade (`chordCatalog.ts`) with zero circular imports.
   - Register `piano: PIANO_CHORD_CATALOG` in `CHORD_CATALOG_BY_INSTRUMENT` covering all **132 canonical chords** (`12` roots `C`–`B` × `11` qualities: `major`, `minor`, `7`, `maj7`, `m7`, `sus2`, `sus4`, `dim`, `aug`, `add9`, `5`).
   - Represent every `PianoChordVoicing` on a standard **2-octave `C–B` keyboard** (`0 = C` through `23 = B` of the second octave):
@@ -241,6 +242,6 @@ Expand Melodium's **Hojas de acordes** (`features/chord-sheets`) beyond guitar t
 
 - Additional instruments beyond Guitarra and Piano (`ukulele`, `bass`, etc.) — the discriminated catalog architecture keeps adding future instruments modular.
 - Interactive capo selector on the read-only Detail page (transposition `±11 st` covers live pitch adjustments).
-- Audio playback / Web Audio synth previews of piano or guitar chords.
+- Audio playback / Web Audio synth previews of piano or guitar chords *(amended by Spec `009-chord-library` `FR-8`: zero-dependency Web Audio API chord and arpeggio previews are introduced in `app/src/shared/utils/chordAudio.ts` + `useChordAudio.ts` and enabled across both `/chord-library` and persistent chord cards in `features/chord-sheets` — `UsedChordsPanel`, `ChordLibraryPanel`, and `ChordDiagramModal` — with capo-shifted Guitarra pitch and 2-octave/slash Piano playback)*.
 - Persisting the temporary Detail/Read viewing-instrument choice in Firestore or `localStorage` across sessions.
 - Two-hand grand-staff / 88-key piano notation or a Left Hand (`MI`) fingering toggle for single-hand (non-slash) piano chords.

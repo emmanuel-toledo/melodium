@@ -29,3 +29,4 @@ specs/
 - `006-chord-sheet-detail` — Draft.
 - `007-configuration` — Draft.
 - `008-piano-instrument` — Done.
+- `009-chord-library` — Draft.
