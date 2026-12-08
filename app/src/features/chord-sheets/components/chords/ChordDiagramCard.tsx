@@ -2,24 +2,26 @@ import { ChevronLeft, ChevronRight, Music2, Plus } from 'lucide-react'
 import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { cn } from '@/shared/utils/cn'
 import type { ChordDefinition } from '../../interfaces/chordDiagram.interface'
+import type { InstrumentId } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
-import {
-  getVoicingMaxFret,
-  transposeChordSymbol,
-} from '../../utils/guitarChords'
+import { transposeChordSymbol } from '../../utils/chordTheory'
+import { getVoicingMaxFret } from '../../utils/guitarChords'
 import { GuitarChordDiagram } from './GuitarChordDiagram'
+import { PianoChordDiagram } from './PianoChordDiagram'
 
 export interface ChordDiagramCardProps {
   /** Written chord title (and symbol inserted when clicking `Insertar`). */
   displaySymbol: string
   definition: ChordDefinition | null
+  /** Active instrument being displayed (defaults to `definition.instrument` or `'guitar'`). */
+  instrument?: InstrumentId
   isBaseFallback?: boolean
   capo: number
   voicingIndex: number
   onVoicingChange?: (nextIndex: number) => void
   /** Omitted in read-only views (e.g. Detail page) to hide the `Insertar` action. */
   onInsert?: (symbol: string) => void
-  /** Optional explicit left-handed override; defaults to `usePreferencesStore.leftHandedChords`. */
+  /** Optional explicit left-handed override (guitar only); defaults to `usePreferencesStore.leftHandedChords`. */
   leftHanded?: boolean
   disabled?: boolean
   className?: string
@@ -35,6 +37,7 @@ const HIGH_FRET_THRESHOLD = 19
 export function ChordDiagramCard({
   displaySymbol,
   definition,
+  instrument,
   isBaseFallback = false,
   capo,
   voicingIndex,
@@ -47,25 +50,40 @@ export function ChordDiagramCard({
   const storeLeftHanded = usePreferencesStore(
     (state) => state.leftHandedChords,
   )
-  const resolvedLeftHanded = leftHanded ?? storeLeftHanded
+  const resolvedInstrument: InstrumentId =
+    definition?.instrument ?? instrument ?? 'guitar'
+  const isPiano = resolvedInstrument === 'piano'
+  const resolvedLeftHanded = isPiano ? false : (leftHanded ?? storeLeftHanded)
+  const effectiveCapo = isPiano ? 0 : capo
+
   const voicings = definition?.voicings ?? []
   const voicingCount = voicings.length
   const safeVoicingIndex =
     voicingCount > 0
       ? ((voicingIndex % voicingCount) + voicingCount) % voicingCount
       : 0
-  const activeVoicing = voicingCount > 0 ? voicings[safeVoicingIndex] : null
+
+  const guitarVoicing =
+    definition !== null && definition.instrument === 'guitar' && voicingCount > 0
+      ? definition.voicings[safeVoicingIndex]
+      : null
+  const pianoVoicing =
+    definition !== null && definition.instrument === 'piano' && voicingCount > 0
+      ? definition.voicings[safeVoicingIndex]
+      : null
 
   const transposedSymbol =
-    capo > 0 ? transposeChordSymbol(displaySymbol, capo) : undefined
+    effectiveCapo > 0
+      ? transposeChordSymbol(displaySymbol, effectiveCapo)
+      : undefined
 
   const showCapoHeaderPill =
-    capo > 0 && activeVoicing !== null && activeVoicing.baseFret > 1
+    effectiveCapo > 0 && guitarVoicing !== null && guitarVoicing.baseFret > 1
 
   const showHighFretNote =
-    capo > 0 &&
-    activeVoicing !== null &&
-    capo + getVoicingMaxFret(activeVoicing) > HIGH_FRET_THRESHOLD
+    effectiveCapo > 0 &&
+    guitarVoicing !== null &&
+    effectiveCapo + getVoicingMaxFret(guitarVoicing) > HIGH_FRET_THRESHOLD
 
   const handlePreviousVoicing = () => {
     if (!onVoicingChange || voicingCount <= 1) return
@@ -83,8 +101,10 @@ export function ChordDiagramCard({
   return (
     <article
       data-slot="chord-diagram-card"
+      data-instrument={resolvedInstrument}
       className={cn(
-        'flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/80 bg-background/75 px-5 py-4 transition-colors hover:border-primary/35 motion-reduce:transition-none',
+        'flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/80 bg-background/75 py-4 transition-colors hover:border-primary/35 motion-reduce:transition-none',
+        isPiano ? 'px-3.5' : 'px-5',
         className,
       )}
     >
@@ -95,7 +115,7 @@ export function ChordDiagramCard({
           </h3>
           {showCapoHeaderPill && (
             <span className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-              {CHORD_SHEET_COPY.capoBarLabel(capo)}
+              {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
             </span>
           )}
         </div>
@@ -120,16 +140,21 @@ export function ChordDiagramCard({
       </div>
 
       <div className="flex flex-1 items-center justify-center py-0.5">
-        {activeVoicing !== null && definition !== null ? (
+        {guitarVoicing !== null && definition !== null ? (
           <GuitarChordDiagram
             displaySymbol={displaySymbol}
             canonicalSymbol={definition.symbol}
-            voicing={activeVoicing}
-            capo={capo}
+            voicing={guitarVoicing}
+            capo={effectiveCapo}
             transposedSymbol={transposedSymbol}
             isBaseFallback={isBaseFallback}
             leftHanded={resolvedLeftHanded}
             className="mx-auto h-auto w-full max-w-[116px]"
+          />
+        ) : pianoVoicing !== null ? (
+          <PianoChordDiagram
+            displaySymbol={displaySymbol}
+            voicing={pianoVoicing}
           />
         ) : (
           <div className="flex min-h-[120px] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/35 px-2 py-4 text-center">

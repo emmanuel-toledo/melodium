@@ -14,23 +14,27 @@ import {
 import type { ChordSheetFormValues } from '../../types/chordSheet.form.type'
 import type {
   ChordSheetKeySelectValue,
+  InstrumentId,
   MusicalKey,
 } from '../../types/chordSheet.type'
 import {
   CAPO_FRETS,
   CHORD_SHEET_COPY,
-  DEFAULT_INSTRUMENT,
+  INSTRUMENT_IDS,
   MAJOR_MUSICAL_KEYS,
   MINOR_MUSICAL_KEYS,
   NO_KEY_VALUE,
 } from '../../utils/chordSheetConstants'
-import { formatCapo } from '../../utils/formatChordSheet'
+import { formatCapo, formatInstrument } from '../../utils/formatChordSheet'
+import { InstrumentIcon } from '../common/InstrumentIcon'
 import { KeyDetectionBanner } from './KeyDetectionBanner'
 
 export interface ChordSheetMetadataPanelProps {
   formId: string
   control: Control<ChordSheetFormValues>
   errors: FieldErrors<ChordSheetFormValues>
+  selectedInstrument: InstrumentId
+  onInstrumentChange: (nextInstrument: InstrumentId) => void
   isSubmitting: boolean
   showInlineKeySuggestion: boolean
   liveDetectedKey: MusicalKey | null
@@ -49,6 +53,8 @@ export function ChordSheetMetadataPanel({
   formId,
   control,
   errors,
+  selectedInstrument,
+  onInstrumentChange,
   isSubmitting,
   showInlineKeySuggestion,
   liveDetectedKey,
@@ -56,6 +62,8 @@ export function ChordSheetMetadataPanel({
   onIgnoreInlineKey,
   variant,
 }: ChordSheetMetadataPanelProps) {
+  const isPiano = selectedInstrument === 'piano'
+
   return (
     <div
       data-slot="chord-sheet-metadata-panel"
@@ -70,7 +78,9 @@ export function ChordSheetMetadataPanel({
             {CHORD_SHEET_COPY.sectionMetadata}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {CHORD_SHEET_COPY.metadataPanelSubtitle}
+            {isPiano
+              ? CHORD_SHEET_COPY.metadataPanelSubtitlePiano
+              : CHORD_SHEET_COPY.metadataPanelSubtitle}
           </p>
         </div>
       )}
@@ -120,7 +130,7 @@ export function ChordSheetMetadataPanel({
           )}
         </div>
 
-        {/* Instrumento (fixed Guitarra in v1) */}
+        {/* Instrumento original (Guitarra | Piano — Spec 008 FR-4) */}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="chord-sheet-instrument" className="pb-1">
             {CHORD_SHEET_COPY.fieldInstrument}
@@ -131,32 +141,45 @@ export function ChordSheetMetadataPanel({
             render={({ field }) => (
               <Select
                 value={field.value}
-                onValueChange={field.onChange}
-                disabled
+                onValueChange={(value) =>
+                  onInstrumentChange(value as InstrumentId)
+                }
+                disabled={isSubmitting}
               >
                 <SelectTrigger
                   id="chord-sheet-instrument"
-                  aria-describedby="chord-sheet-instrument-helper"
+                  aria-invalid={Boolean(errors.instrument)}
                   className="w-full scroll-mt-20 text-base md:text-sm"
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent position="popper">
                   <SelectGroup>
-                    <SelectItem value={DEFAULT_INSTRUMENT}>
-                      {CHORD_SHEET_COPY.instrumentGuitar}
-                    </SelectItem>
+                    {INSTRUMENT_IDS.map((instrumentId) => (
+                      <SelectItem key={instrumentId} value={instrumentId}>
+                        <span className="inline-flex items-center gap-2">
+                          <InstrumentIcon
+                            instrument={instrumentId}
+                            className="size-3.5 shrink-0 text-primary"
+                          />
+                          <span>{formatInstrument(instrumentId)}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
             )}
           />
-          <p
-            id="chord-sheet-instrument-helper"
-            className="text-xs text-muted-foreground"
-          >
-            {CHORD_SHEET_COPY.instrumentHelper}
-          </p>
+          {errors.instrument && (
+            <p
+              id="chord-sheet-instrument-error"
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {errors.instrument.message}
+            </p>
+          )}
         </div>
 
         {/* Tonalidad (optional + inline FR-9 detection banner when open) */}
@@ -269,49 +292,51 @@ export function ChordSheetMetadataPanel({
           )}
         </div>
 
-        {/* Capotraste (0–12) */}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="chord-sheet-capo" className="pb-1">
-            {CHORD_SHEET_COPY.fieldCapo}
-          </Label>
-          <Controller
-            control={control}
-            name="capo"
-            render={({ field }) => (
-              <Select
-                value={field.value}
-                onValueChange={field.onChange}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger
-                  id="chord-sheet-capo"
-                  aria-invalid={Boolean(errors.capo)}
-                  className="w-full scroll-mt-20 text-base md:text-sm"
+        {/* Capotraste (0–12; guitar only — hidden for piano per Spec 008 FR-4) */}
+        {!isPiano && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="chord-sheet-capo" className="pb-1">
+              {CHORD_SHEET_COPY.fieldCapo}
+            </Label>
+            <Controller
+              control={control}
+              name="capo"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={isSubmitting}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectGroup>
-                    {CAPO_FRETS.map((fret) => (
-                      <SelectItem key={fret} value={String(fret)}>
-                        {formatCapo(fret)}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    id="chord-sheet-capo"
+                    aria-invalid={Boolean(errors.capo)}
+                    className="w-full scroll-mt-20 text-base md:text-sm"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectGroup>
+                      {CAPO_FRETS.map((fret) => (
+                        <SelectItem key={fret} value={String(fret)}>
+                          {formatCapo(fret)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.capo && (
+              <p
+                id="chord-sheet-capo-error"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {errors.capo.message}
+              </p>
             )}
-          />
-          {errors.capo && (
-            <p
-              id="chord-sheet-capo-error"
-              role="alert"
-              className="text-sm text-destructive"
-            >
-              {errors.capo.message}
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   )

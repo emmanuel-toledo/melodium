@@ -185,7 +185,7 @@ describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
       ['untrimmed name', { name: '  Espacios  ' }],
       ['blank name', { name: '   ' }],
       ['name > 120 chars', { name: 'a'.repeat(121) }],
-      ['invalid instrument', { instrument: 'piano' }],
+      ['invalid instrument', { instrument: 'ukulele' }],
       ['invalid type', { type: 'tab' }],
       ['invalid key', { key: 'H#' }],
       ['tempo < 20', { tempo: 19 }],
@@ -223,6 +223,72 @@ describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
           createdAt: Timestamp.fromDate(new Date(2020, 0, 1)),
         }),
       ),
+    )
+  })
+
+  it('Spec 008 FR-1/FR-3: allows piano with capo 0, denies piano with capo > 0, and validates instrument/capo transitions on update', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
+    const pianoRef = doc(aliceDb, 'compositions/piano-1')
+    const guitarRef = doc(aliceDb, 'compositions/guitar-1')
+
+    // Create piano with capo 0 succeeds
+    await assertSucceeds(
+      setDoc(pianoRef, validPayload('alice', { instrument: 'piano', capo: 0 })),
+    )
+
+    // Create piano with capo > 0 fails
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/piano-bad-capo'),
+        validPayload('alice', { instrument: 'piano', capo: 2 }),
+      ),
+    )
+
+    // Create piano with negative capo fails
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/piano-neg-capo'),
+        validPayload('alice', { instrument: 'piano', capo: -1 }),
+      ),
+    )
+
+    // Update piano to capo > 0 fails
+    await assertFails(
+      updateDoc(pianoRef, {
+        capo: 1,
+        updatedAt: serverTimestamp(),
+      }),
+    )
+
+    // Update piano -> guitar with capo 3 succeeds
+    await assertSucceeds(
+      updateDoc(pianoRef, {
+        instrument: 'guitar',
+        capo: 3,
+        updatedAt: serverTimestamp(),
+      }),
+    )
+
+    // Seed guitar with capo 5
+    await assertSucceeds(
+      setDoc(guitarRef, validPayload('alice', { instrument: 'guitar', capo: 5 })),
+    )
+
+    // Update guitar (capo 5) -> piano WITHOUT resetting capo to 0 fails!
+    await assertFails(
+      updateDoc(guitarRef, {
+        instrument: 'piano',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+
+    // Update guitar (capo 5) -> piano WITH capo: 0 succeeds!
+    await assertSucceeds(
+      updateDoc(guitarRef, {
+        instrument: 'piano',
+        capo: 0,
+        updatedAt: serverTimestamp(),
+      }),
     )
   })
 })

@@ -103,6 +103,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
   it('filters by name ignoring case and diacritics', () => {
     const result = filterAndSortChordSheets(sheets, {
       q: 'cancion',
+      instrument: 'all',
       key: 'all',
       sort: 'updated-desc',
     })
@@ -110,15 +111,87 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
 
     const upper = filterAndSortChordSheets(sheets, {
       q: 'ACUSTICA',
+      instrument: 'all',
       key: 'all',
       sort: 'updated-desc',
     })
     expect(upper.map((s) => s.id)).toEqual(['a', 'd'])
   })
 
+  it('filters by instrument (guitar | piano | all) and sorts piano sheets nulls-last under capo', () => {
+    const mixed: ChordSheet[] = [
+      ...sheets,
+      makeSheet({
+        id: 'p1',
+        name: 'Balada en Piano',
+        instrument: 'piano',
+        key: 'C',
+        tempo: 72,
+        capo: 0,
+        createdAt: new Date(2026, 10, 22),
+        updatedAt: new Date(2026, 10, 28),
+      }),
+    ]
+
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'piano',
+        key: 'all',
+        sort: 'updated-desc',
+      }).map((s) => s.id),
+    ).toEqual(['p1'])
+
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'guitar',
+        key: 'all',
+        sort: 'updated-desc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'd', 'c', 'b'])
+
+    // Instrument sort distinguishes Guitarra vs Piano
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'all',
+        key: 'all',
+        sort: 'instrument-asc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'd', 'c', 'b', 'p1'])
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'all',
+        key: 'all',
+        sort: 'instrument-desc',
+      }).map((s) => s.id),
+    ).toEqual(['p1', 'a', 'd', 'c', 'b'])
+
+    // Piano rows always sort last under capo-asc AND capo-desc (Spec 008 FR-9 / D8)
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'all',
+        key: 'all',
+        sort: 'capo-asc',
+      }).map((s) => s.id),
+    ).toEqual(['d', 'c', 'b', 'a', 'p1'])
+    expect(
+      filterAndSortChordSheets(mixed, {
+        q: '',
+        instrument: 'all',
+        key: 'all',
+        sort: 'capo-desc',
+      }).map((s) => s.id),
+    ).toEqual(['a', 'b', 'd', 'c', 'p1'])
+  })
+
   it('filters by exact musical key or "none" (Sin tonalidad)', () => {
     const amOnly = filterAndSortChordSheets(sheets, {
       q: '',
+      instrument: 'all',
       key: 'Am',
       sort: 'updated-desc',
     })
@@ -126,6 +199,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
 
     const keyless = filterAndSortChordSheets(sheets, {
       q: '',
+      instrument: 'all',
       key: 'none',
       sort: 'updated-desc',
     })
@@ -136,6 +210,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'updated-desc',
       }).map((s) => s.id),
@@ -144,6 +219,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'updated-asc',
       }).map((s) => s.id),
@@ -152,6 +228,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'name-asc',
       }).map((s) => s.id),
@@ -160,6 +237,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'name-desc',
       }).map((s) => s.id),
@@ -170,6 +248,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'instrument-asc',
       }).map((s) => s.id),
@@ -178,6 +257,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'instrument-desc',
       }).map((s) => s.id),
@@ -189,6 +269,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'key-asc',
       }).map((s) => s.id),
@@ -198,6 +279,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'key-desc',
       }).map((s) => s.id),
@@ -209,6 +291,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'tempo-asc',
       }).map((s) => s.id),
@@ -218,6 +301,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'tempo-desc',
       }).map((s) => s.id),
@@ -229,6 +313,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'capo-asc',
       }).map((s) => s.id),
@@ -237,6 +322,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(sheets, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'capo-desc',
       }).map((s) => s.id),
@@ -271,6 +357,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
     expect(
       filterAndSortChordSheets(ties, {
         q: '',
+        instrument: 'all',
         key: 'all',
         sort: 'tempo-asc',
       }).map((s) => s.id),

@@ -279,4 +279,64 @@ describe('chordSheet.service', () => {
       code: 'permission-denied',
     })
   })
+
+  it('Spec 008 FR-1/EC-10: hydrates piano sheets cleanly, sanitizes unknown instruments to "guitar", and coerces piano capo to 0', async () => {
+    const ts = new Date(2026, 10, 5)
+    getDocsMock.mockResolvedValueOnce({
+      docs: [
+        {
+          id: 'cs-piano',
+          data: () => ({
+            type: 'chord-sheet',
+            authorId: 'user-1',
+            name: 'Piano limpio',
+            instrument: 'piano',
+            key: 'C',
+            tempo: 88,
+            capo: 0,
+            content: '[C] [G]',
+            createdAt: ts,
+            updatedAt: ts,
+          }),
+        },
+        {
+          id: 'cs-piano-corrupt',
+          data: () => ({
+            type: 'chord-sheet',
+            authorId: 'user-1',
+            name: 'Piano corrupto',
+            instrument: 'piano',
+            key: null,
+            tempo: null,
+            capo: 3,
+            content: '[Am]',
+            createdAt: ts,
+            updatedAt: ts,
+          }),
+        },
+        {
+          id: 'cs-unknown',
+          data: () => ({
+            type: 'chord-sheet',
+            authorId: 'user-1',
+            name: 'Ukulele legacy',
+            instrument: 'ukulele',
+            key: null,
+            tempo: null,
+            capo: 2,
+            content: '[C]',
+            createdAt: ts,
+            updatedAt: ts,
+          }),
+        },
+      ],
+    })
+
+    const sheets = await listChordSheetsByAuthor('user-1')
+    expect(sheets.map((s) => ({ id: s.id, instrument: s.instrument, capo: s.capo }))).toEqual([
+      { id: 'cs-piano', instrument: 'piano', capo: 0 },
+      { id: 'cs-piano-corrupt', instrument: 'piano', capo: 0 },
+      { id: 'cs-unknown', instrument: 'guitar', capo: 2 },
+    ])
+  })
 })

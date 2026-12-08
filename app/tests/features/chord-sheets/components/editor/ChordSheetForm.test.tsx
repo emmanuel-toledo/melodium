@@ -1028,4 +1028,277 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
     expect(usePreferencesStore.getState().readerFontScale).toBe('md')
     expect(saveButton).toBeDisabled()
   })
+
+  it('Spec 008 FR-3/FR-4/FR-5: handles Guitar→Piano Capo conversion dialog (Cancel, Keep, Transpose + key update, 50k guard) and hides Capotraste for Piano', async () => {
+    const user = userEvent.setup()
+    const { onSubmit, container } = renderForm({
+      defaultValues: {
+        name: 'Canción con Capo 7',
+        instrument: 'guitar',
+        key: 'Am',
+        tempo: '100',
+        capo: '7',
+        content: '[Verso]\n[Am]   [G]\nLetra',
+      },
+    })
+
+    // Helper to choose Instrumento original in right metadata panel
+    const selectInstrument = async (label: 'Guitarra' | 'Piano') => {
+      await user.click(
+        screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldInstrument }),
+      )
+      await user.click(await screen.findByRole('option', { name: label }))
+    }
+
+    // 1) Switch Guitar (capo 7, [Am]) -> Piano opens GuitarToPianoCapoDialog with dynamic example [Am] → [Em]
+    await selectInstrument('Piano')
+    const dialog = await screen.findByRole('alertdialog')
+    expect(
+      within(dialog).getByText(CHORD_SHEET_COPY.capoConversionTitle),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(/\[Am\] → \[Em\]/),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        CHORD_SHEET_COPY.capoConversionKeyNote('Am', 'Em'),
+      ),
+    ).toBeInTheDocument()
+
+    // Cancel keeps Guitar, capo 7, [Am], and key Am unchanged
+    await user.click(
+      within(dialog).getByRole('button', { name: CHORD_SHEET_COPY.cancel }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldInstrument }),
+    ).toHaveTextContent('Guitarra')
+    expect(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    ).toHaveTextContent('Traste 7')
+
+    // 2) Re-select Piano and choose "Mantener acordes originales"
+    await selectInstrument('Piano')
+    const dialog2 = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog2).getByRole('button', {
+        name: CHORD_SHEET_COPY.capoConversionKeepAction,
+      }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastSwitchedToPianoKept),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(CHORD_SHEET_COPY.metadataPanelSubtitlePiano),
+    ).toBeInTheDocument()
+    expect(
+      (screen.getByRole('textbox', { name: /Contenido/ }) as HTMLTextAreaElement)
+        .value,
+    ).toBe('[Verso]\n[Am]   [G]\nLetra')
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('Am')
+    expect(
+      container.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBeGreaterThanOrEqual(2)
+
+    // FR-4: collapsing right metadata panel while Piano is selected shows Piano HUD without Capo badge
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorHideMetadataLabel,
+      }),
+    )
+    const pianoHud = container.querySelector(
+      '[data-slot="editor-metadata-hud"]',
+    ) as HTMLElement
+    expect(within(pianoHud).getByText('Piano')).toBeInTheDocument()
+    expect(within(pianoHud).queryByText(/Capo/)).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.editorShowMetadataLabel,
+      }),
+    )
+
+    // 3) Switch back to Guitarra silently (no dialog), set Capo 7 again, switch to Piano & choose "Transponer acordes"
+    await selectInstrument('Guitarra')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    const capoSelect = screen.getByRole('combobox', {
+      name: CHORD_SHEET_COPY.fieldCapo,
+    })
+    expect(capoSelect).toHaveTextContent('Sin capo')
+    await user.click(capoSelect)
+    await user.click(await screen.findByRole('option', { name: 'Traste 7' }))
+
+    await selectInstrument('Piano')
+    const dialog3 = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog3).getByRole('button', {
+        name: CHORD_SHEET_COPY.capoConversionTransposeAction,
+      }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastCapoTransposedToPiano(7)),
+    ).toBeInTheDocument()
+    expect(
+      (screen.getByRole('textbox', { name: /Contenido/ }) as HTMLTextAreaElement)
+        .value,
+    ).toBe('[Verso]\n[Em]   [D]\nLetra')
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('Em')
+
+    // Submit saves instrument='piano' and capo=0
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      instrument: 'piano',
+      capo: 0,
+      key: 'Em',
+      content: '[Verso]\n[Em]   [D]\nLetra',
+    })
+
+    // 4) Silent bypass for capo === 12 and 0-chord sheets (EC-3) + 50,000-char overflow guard
+    await selectInstrument('Guitarra')
+    await user.click(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Traste 12' }))
+    await selectInstrument('Piano')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    // EC-3: Guitar with capo > 0 and 0 bracketed chords switches to Piano immediately without dialog
+    await selectInstrument('Guitarra')
+    await user.click(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Traste 5' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Contenido/ }), {
+      target: { value: 'Solo letra sin acordes entre corchetes' },
+    })
+    await selectInstrument('Piano')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    ).not.toBeInTheDocument()
+
+    // 50,000-char limit guard when transposing [A] (+1 -> [A#])
+    await selectInstrument('Guitarra')
+    await user.click(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldCapo }),
+    )
+    await user.click(await screen.findByRole('option', { name: 'Traste 1' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Contenido/ }), {
+      target: { value: `${'x'.repeat(49_997)}[A]` },
+    })
+    await selectInstrument('Piano')
+    const overflowDialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(overflowDialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.capoConversionTransposeAction,
+      }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastContentLimitReached),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', { name: CHORD_SHEET_COPY.fieldInstrument }),
+    ).toHaveTextContent('Guitarra')
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('Spec 008 FR-6/FR-7/FR-8: Editor Read-mode ReadingInstrumentSwitcher adapts capo, hides FR-9 banner, keeps Aplicar transposición scoped to manual semitones, and resets on returning to Escritura', async () => {
+    const user = userEvent.setup()
+    const { container } = renderForm({
+      defaultValues: {
+        name: 'Lectura Multi-Instrumento',
+        instrument: 'guitar',
+        key: 'none',
+        tempo: '',
+        capo: '7',
+        content: '[Am]   [G]   [C]   [F]\nLetra en la menor',
+      },
+    })
+
+    // Inline key detection banner suggests Am in Write mode
+    expect(
+      await screen.findByText('Tonalidad detectada: Am'),
+    ).toBeInTheDocument()
+
+    // Switch to Read mode and switch viewing instrument to Piano
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcher).getByRole('button', { name: /Piano/ }))
+
+    // Capo adaptation adapts [Am] -> [Em], hides KeyDetectionBanner, shows Piano diagrams & notice
+    expect(
+      screen.queryByText('Tonalidad detectada: Am'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="reader-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7)')
+    const leftAside = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+    // Library updates immediately to Piano diagrams; switch to "En esta hoja" for the 4 adapted chords
+    expect(
+      leftAside.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBe(24)
+    await user.click(
+      within(leftAside).getByRole('tab', { name: /En esta hoja/ }),
+    )
+    expect(
+      leftAside.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBe(4)
+    expect(within(leftAside).getByRole('heading', { name: 'Em' })).toBeInTheDocument()
+
+    // Step manual transposition +2 st -> Aplicar transposición stays scoped strictly to +2 (not +9!)
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    expect(
+      container.querySelector('[data-slot="reader-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7) · +2 st')
+
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeApplyLabel }),
+    )
+    const applyDialog = await screen.findByRole('alertdialog')
+    expect(
+      within(applyDialog).getByText(
+        CHORD_SHEET_COPY.transposeApplyDialogDescription('+2'),
+      ),
+    ).toBeInTheDocument()
+    await user.click(
+      within(applyDialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeApplyConfirmAction,
+      }),
+    )
+
+    // Returning to Escritura resets readViewInstrumentOverride back to Guitarra and shows [Bm] (+2 from [Am])
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    expect(
+      (screen.getByRole('textbox', { name: /Contenido/ }) as HTMLTextAreaElement)
+        .value,
+    ).toContain('[Bm]   [A]   [D]   [G]')
+    expect(
+      leftAside.querySelectorAll('[data-slot="guitar-chord-diagram"]').length,
+    ).toBe(4)
+  })
 })

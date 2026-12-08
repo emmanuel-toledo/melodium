@@ -17,7 +17,7 @@ import {
   CHORD_LIBRARY_BATCH_SIZE,
   CHORD_SHEET_COPY,
 } from '../../utils/chordSheetConstants'
-import { DEFAULT_CHORD_LIBRARY_FILTERS } from '../../utils/guitarChords'
+import { DEFAULT_CHORD_LIBRARY_FILTERS } from '../../utils/chordTheory'
 import { ChordLibraryPanel } from './ChordLibraryPanel'
 import { UsedChordsPanel } from '../chords/UsedChordsPanel'
 
@@ -130,13 +130,15 @@ export interface ChordSheetsSidebarProps {
   initialTab?: ChordSidebarTab
   instrument: InstrumentId
   capo: number
+  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch in Read mode. */
+  capoAdaptedFrom?: number | null
   /** Active visual transposition offset from Read mode (shown as notice in `En esta hoja`). */
   transposeSemitones?: number
   /** True while the center editor is in Read mode (shows hint and disables `+ Insertar`). */
   isReadMode?: boolean
   /** Optional controlled voicing map shared with Read-mode chord previews/modal (Spec 003 v1.5.0). */
   voicingBySymbol?: Readonly<Record<string, number>>
-  onVoicingChange?: (canonicalSymbol: string, nextIndex: number) => void
+  onVoicingChange?: (voicingKey: string, nextIndex: number) => void
   usedChords: readonly UsedChordItem[]
   onInsertChord: (
     symbol: string,
@@ -162,6 +164,7 @@ export function ChordSheetsSidebar({
   initialTab = 'library',
   instrument,
   capo,
+  capoAdaptedFrom = null,
   transposeSemitones = 0,
   isReadMode = false,
   voicingBySymbol: controlledVoicingBySymbol,
@@ -178,9 +181,21 @@ export function ChordSheetsSidebar({
   const [libraryFilters, setLibraryFilters] = useState<ChordLibraryFilterState>(
     DEFAULT_CHORD_LIBRARY_FILTERS,
   )
-  const [libraryVisibleCount, setLibraryVisibleCount] = useState<number>(
-    CHORD_LIBRARY_BATCH_SIZE,
-  )
+  // Pair visible count with instrument so switching instruments resets batch pagination cleanly without useEffect.
+  const [visibleState, setVisibleState] = useState<{
+    instrument: InstrumentId
+    count: number
+  }>({
+    instrument,
+    count: CHORD_LIBRARY_BATCH_SIZE,
+  })
+  const libraryVisibleCount =
+    visibleState.instrument === instrument
+      ? visibleState.count
+      : CHORD_LIBRARY_BATCH_SIZE
+  const setLibraryVisibleCount = (nextCount: number) => {
+    setVisibleState({ instrument, count: nextCount })
+  }
 
   const tabsBaseId = useId()
   const usedTabId = `${tabsBaseId}-used-tab`
@@ -265,7 +280,9 @@ export function ChordSheetsSidebar({
             {activeTab === 'used' ? (
               <UsedChordsPanel
                 usedChords={usedChords}
+                instrument={instrument}
                 capo={capo}
+                capoAdaptedFrom={capoAdaptedFrom}
                 transposeSemitones={transposeSemitones}
                 voicingBySymbol={voicingBySymbol}
                 onVoicingChange={handleVoicingChange}
@@ -337,7 +354,9 @@ export function ChordSheetsSidebar({
           {activeTab === 'used' ? (
             <UsedChordsPanel
               usedChords={usedChords}
+              instrument={instrument}
               capo={capo}
+              capoAdaptedFrom={capoAdaptedFrom}
               transposeSemitones={transposeSemitones}
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={handleVoicingChange}

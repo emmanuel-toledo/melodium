@@ -26,6 +26,7 @@ import type { InstrumentId, MusicalKey } from '../../types/chordSheet.type'
 import {
   COMPOSITION_TYPE_CHORD_SHEET,
   DEFAULT_INSTRUMENT,
+  INSTRUMENT_IDS,
 } from '../../utils/chordSheetConstants'
 
 const COMPOSITIONS_COLLECTION = 'compositions'
@@ -44,19 +45,31 @@ function toDate(value: unknown): Date {
   return new Date()
 }
 
+function sanitizeInstrument(value: unknown): InstrumentId {
+  if (
+    typeof value === 'string' &&
+    INSTRUMENT_IDS.includes(value as InstrumentId)
+  ) {
+    return value as InstrumentId
+  }
+  return DEFAULT_INSTRUMENT
+}
+
 function mapSnapshotToChordSheet(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): ChordSheet {
   const data = snap.data({ serverTimestamps: 'estimate' }) ?? {}
+  const instrument = sanitizeInstrument(data.instrument)
+  const rawCapo = typeof data.capo === 'number' ? data.capo : 0
   return {
     id: snap.id,
     type: COMPOSITION_TYPE_CHORD_SHEET,
     authorId: String(data.authorId ?? ''),
     name: String(data.name ?? ''),
-    instrument: (data.instrument as InstrumentId) ?? DEFAULT_INSTRUMENT,
+    instrument,
     key: (data.key as MusicalKey | null) ?? null,
     tempo: typeof data.tempo === 'number' ? data.tempo : null,
-    capo: typeof data.capo === 'number' ? data.capo : 0,
+    capo: instrument === 'piano' ? 0 : rawCapo,
     content: String(data.content ?? ''),
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),

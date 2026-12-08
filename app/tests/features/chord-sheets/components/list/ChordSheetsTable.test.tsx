@@ -131,7 +131,7 @@ describe('ChordSheetsTable (Spec 005 FR-4, FR-5, FR-8)', () => {
 
     for (const label of [
       'Nombre',
-      'Instrumento',
+      'Instrumento original',
       'Tonalidad',
       'BPM',
       'Capotraste',
@@ -277,5 +277,34 @@ describe('ChordSheetsTable (Spec 005 FR-4, FR-5, FR-8)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Ordenado por Nombre, descendente, 2 filas',
     )
+  })
+
+  it('Spec 008 FR-9: renders Piano row with muted em-dash + sr-only "No aplica" on desktop and omits Capo on mobile with zero axe violations', async () => {
+    const pianoSheet: ChordSheet = {
+      id: 'cs-piano',
+      type: 'chord-sheet',
+      authorId: 'u1',
+      name: 'Nocturno en Do',
+      instrument: 'piano',
+      key: 'C',
+      tempo: 84,
+      capo: 0,
+      content: '[C] [G/B] [Am]',
+      createdAt: new Date(2026, 10, 12),
+      updatedAt: new Date(2026, 10, 24),
+    }
+
+    const desktopView = renderTable({ sheets: [pianoSheet, SAMPLE_SHEETS[0]] })
+    expect(screen.getByText('Piano')).toBeInTheDocument()
+    expect(screen.getByText('No aplica')).toBeInTheDocument()
+    expect(await axe(desktopView.container)).toHaveNoViolations()
+    desktopView.unmount()
+
+    mockDesktopMatchMedia(false)
+    const mobileView = renderTable({ sheets: [pianoSheet] })
+    expect(screen.getByText('Piano')).toBeInTheDocument()
+    expect(screen.queryByText('Sin capo')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Capo/)).not.toBeInTheDocument()
+    expect(await axe(mobileView.container)).toHaveNoViolations()
   })
 })

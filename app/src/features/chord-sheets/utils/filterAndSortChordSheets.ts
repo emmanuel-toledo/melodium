@@ -9,6 +9,7 @@ import type {
   MusicalKey,
 } from '../types/chordSheet.type'
 import {
+  ALL_INSTRUMENTS_FILTER_VALUE,
   ALL_KEYS_FILTER_VALUE,
   CHORD_SHEET_SORT_COLUMNS,
   MUSICAL_KEYS,
@@ -107,6 +108,13 @@ export function filterAndSortChordSheets(
       return false
     }
 
+    if (
+      filters.instrument !== ALL_INSTRUMENTS_FILTER_VALUE &&
+      sheet.instrument !== filters.instrument
+    ) {
+      return false
+    }
+
     if (filters.key === NO_KEY_VALUE) {
       return sheet.key === null
     }
@@ -152,9 +160,12 @@ export function filterAndSortChordSheets(
       case 'tempo':
         comparison = compareNullableNumber(a.tempo, b.tempo, direction)
         break
-      case 'capo':
-        comparison = direction === 'asc' ? a.capo - b.capo : b.capo - a.capo
+      case 'capo': {
+        const aCapo = a.instrument === 'piano' ? null : a.capo
+        const bCapo = b.instrument === 'piano' ? null : b.capo
+        comparison = compareNullableNumber(aCapo, bCapo, direction)
         break
+      }
       case 'updated':
         comparison =
           direction === 'asc'

@@ -29,9 +29,10 @@ function ListTableSkeleton() {
       aria-label="Cargando hojas de acordes…"
       className="flex flex-col"
     >
-      <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
+      <div className="flex flex-col gap-3 border-b border-border/80 px-4 py-4 md:flex-row md:items-center sm:px-5">
         <Skeleton className="h-10 flex-1 rounded-xl" />
-        <Skeleton className="h-10 w-full rounded-xl sm:w-52" />
+        <Skeleton className="h-10 w-full rounded-xl md:w-56" />
+        <Skeleton className="h-10 w-full rounded-xl md:w-48" />
       </div>
 
       <div className="divide-y divide-border/70">
@@ -69,6 +70,7 @@ export function ChordSheetsListPage() {
     hasActiveFilters,
     currentSearch,
     setQuery,
+    setInstrument,
     setKey,
     setSort,
     toggleColumnSort,
@@ -147,6 +149,7 @@ export function ChordSheetsListPage() {
               visibleCount={filteredSheets.length}
               totalCount={sheets.length}
               onQueryChange={setQuery}
+              onInstrumentChange={setInstrument}
               onKeyChange={setKey}
               onClearFilters={clearFilters}
             />

@@ -1068,4 +1068,191 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
       page.locator('[data-slot="chord-diagram-modal"]'),
     ).not.toBeVisible()
   })
+
+  test('Spec 008 (AC-1..AC-11): Piano chord sheets, Guitar→Piano capo conversion dialog, ?instrument= filter, Detail multi-instrument reading with capo adaptation & 1–5 piano fingerings, and 375px mobile reflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.piano@example.com', 'Mateo')
+
+    // 1) Create a native Piano chord sheet (Capotraste hidden, 1-column Piano SVG library, real two-hand slash chord G/B)
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Balada en Piano')
+    await selectRadixOption(page, 'Instrumento original', 'Piano')
+    await expect(page.getByLabel('Capotraste')).toHaveCount(0)
+
+    const chordsSidebar = page.getByRole('complementary', {
+      name: 'Herramientas de acordes',
+    })
+    await expect(
+      chordsSidebar.locator('[data-slot="piano-chord-diagram"]').first(),
+    ).toBeVisible()
+
+    await page
+      .getByRole('textbox', { name: /Contenido/ })
+      .fill('[Verso]\n[C]   [G/B]   [Am]\nMelodía en piano')
+    await chordsSidebar.getByRole('tab', { name: /En esta hoja/ }).click()
+    const usedPanel = chordsSidebar.locator('[data-slot="used-chords-panel"]')
+    await expect(usedPanel.getByText('MI 5 · MD')).toBeVisible()
+    await expect(
+      usedPanel.locator('[data-slot="piano-bass-marker"]').first(),
+    ).toBeVisible()
+
+    await selectRadixOption(page, 'Tonalidad', 'C')
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(page.getByText('Instrumento original: Piano')).toBeVisible()
+    await expect(page.getByText(/Capotraste:/)).toHaveCount(0)
+
+    const detailAside = page.getByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    await expect(
+      detailAside.locator('[data-slot="piano-chord-diagram"]').first(),
+    ).toBeVisible()
+
+    // Switch viewing instrument on Detail from Piano -> Guitarra
+    const switcher = page.getByRole('group', {
+      name: 'Instrumento de visualización',
+    })
+    await switcher.getByRole('button', { name: /Guitarra/ }).click()
+    await expect(
+      detailAside.locator('[data-slot="guitar-chord-diagram"]').first(),
+    ).toBeVisible()
+    await expect(detailAside.getByText('Digitación base')).toBeVisible()
+
+    // 2) Create Guitar sheet with Capo 7, test GuitarToPianoCapoDialog (Cancel), save as Guitarra
+    await page.goto('/chord-sheets/new')
+    await page.getByLabel(/Nombre/).fill('Tema con Capo 7')
+    await selectRadixOption(page, 'Tonalidad', 'Am')
+    await selectRadixOption(page, 'Capotraste', 'Traste 7')
+    await page
+      .getByRole('textbox', { name: /Contenido/ })
+      .fill('[Intro]\n[Am]   [G]   [G/B]\nLetra con capo 7')
+
+    await selectRadixOption(page, 'Instrumento original', 'Piano')
+    const capoDialog = page.getByRole('alertdialog')
+    await expect(capoDialog).toBeVisible()
+    await expect(capoDialog).toContainText('[Am] → [Em]')
+    await expect(
+      capoDialog.getByText('La tonalidad también se actualizará de Am a Em.'),
+    ).toBeVisible()
+    await capoDialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(capoDialog).not.toBeVisible()
+    await expect(page.getByLabel('Instrumento original')).toContainText(
+      'Guitarra',
+    )
+
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    await expect(page.getByText('Instrumento original: Guitarra')).toBeVisible()
+    await expect(page.getByText('Capotraste: Traste 7')).toBeVisible()
+
+    // Toggle Detail to Piano -> automatic +7 capo adaptation ([Am] -> [Em], [G/B] -> [D/F#])
+    await switcher.getByRole('button', { name: /Piano/ }).click()
+    await expect(
+      page.locator('[data-slot="detail-capo-adapted-badge"]'),
+    ).toHaveText('Adaptado al tono real (capo 7)')
+    await expect(page.locator('[data-slot="detail-key-badge"]')).toContainText(
+      'Am',
+    )
+    await expect(page.locator('[data-slot="detail-key-badge"]')).toContainText(
+      'Em',
+    )
+    await expect(
+      page.locator('[data-slot="reader-chord-button"][data-chord="Em"]').first(),
+    ).toBeVisible()
+    await expect(
+      page
+        .locator('[data-slot="reader-chord-button"][data-chord="D/F#"]')
+        .first(),
+    ).toBeVisible()
+    await expect(
+      detailAside.locator('[data-slot="piano-chord-diagram"]').first(),
+    ).toHaveAttribute('data-fingers', '1,3,5')
+
+    // Combine with manual +2 st -> [F#m] and combined notice
+    const transposeUp = page.getByRole('button', { name: 'Subir un semitono' })
+    await transposeUp.click()
+    await transposeUp.click()
+    await expect(
+      page.locator('[data-slot="detail-capo-adapted-badge"]'),
+    ).toHaveText('Adaptado al tono real (capo 7) · +2 st')
+    await expect(
+      page
+        .locator('[data-slot="reader-chord-button"][data-chord="F#m"]')
+        .first(),
+    ).toBeVisible()
+
+    // 375px mobile reflow on Detail in Piano reading mode -> zero horizontal page overflow
+    const dismissToast = page.getByRole('button', {
+      name: 'Cerrar notificación',
+    })
+    if (await dismissToast.isVisible()) {
+      await dismissToast.click()
+    }
+    await page.setViewportSize({ width: 375, height: 812 })
+    const detailMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(detailMobileOverflow).toBe(false)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // 3) Edit Tema con Capo 7 -> convert to Piano with "Transponer acordes" and verify rewrite, then cancel without saving
+    await page.getByRole('link', { name: 'Editar' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/edit$/)
+    await selectRadixOption(page, 'Instrumento original', 'Piano')
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Transponer acordes' })
+      .click()
+    await expect(
+      page.getByText('Instrumento cambiado a Piano y acordes transpuestos (+7 st).'),
+    ).toBeVisible()
+    await expect(page.getByLabel('Capotraste')).toHaveCount(0)
+    await expect(page.getByLabel('Tonalidad')).toContainText('Em')
+    await expect(page.getByRole('textbox', { name: /Contenido/ })).toHaveValue(
+      '[Intro]\n[Em]   [D]   [D/F#]\nLetra con capo 7',
+    )
+
+    await page.getByRole('link', { name: 'Cancelar' }).click()
+    await page.getByRole('button', { name: 'Salir sin guardar' }).click()
+
+    // 4) List view: Instrumento original column, Piano filter (?instrument=piano) with reload persistence & 375px mobile reflow
+    await page.goto('/chord-sheets')
+    await expect(
+      page.getByText(
+        'Crea, consulta y organiza tus hojas de acordes para guitarra y piano.',
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('columnheader', { name: 'Instrumento original' }),
+    ).toBeVisible()
+    await expect(page.getByText('Balada en Piano')).toBeVisible()
+    await expect(page.getByText('Tema con Capo 7')).toBeVisible()
+
+    await selectRadixOption(page, 'Instrumento original', 'Piano')
+    await expect(page).toHaveURL(/instrument=piano/)
+    await expect(page.getByText('Balada en Piano')).toBeVisible()
+    await expect(page.getByText('Tema con Capo 7')).toHaveCount(0)
+
+    await page.reload()
+    await expect(page).toHaveURL(/instrument=piano/)
+    await expect(page.getByText('Balada en Piano')).toBeVisible()
+    await expect(page.getByText('Tema con Capo 7')).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+    await expect(page.getByText('Tema con Capo 7')).toBeVisible()
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const listMobileOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(listMobileOverflow).toBe(false)
+  })
 })

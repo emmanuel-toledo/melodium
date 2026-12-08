@@ -324,4 +324,79 @@ describe('ChordSheetReader & ChordSheetContentEditor (Spec 003 v1.5.0 FR-24)', (
       }),
     ).toBeDisabled()
   })
+
+  it('Spec 008 FR-6/FR-7: renders ReadingInstrumentSwitcher in Read mode, announces switch, shows capo adaptation notices, and disables switcher on 0-chord sheets', async () => {
+    const user = userEvent.setup()
+    const onViewInstrumentChange = vi.fn()
+
+    const { rerender } = render(
+      <ChordSheetContentEditor
+        value={SAMPLE_SHEET}
+        viewMode="read"
+        onViewModeChange={vi.fn()}
+        transposeSemitones={2}
+        onTransposeSemitonesChange={vi.fn()}
+        hasChords
+        currentKey="Am"
+        originalInstrument="guitar"
+        viewInstrument="piano"
+        onViewInstrumentChange={onViewInstrumentChange}
+        capoAdaptationSemitones={7}
+        adaptedFromCapo={7}
+        onRequestApplyTransposition={vi.fn()}
+        onInsertSection={vi.fn()}
+        textareaId="test-content"
+        textareaName="content"
+        textareaRef={vi.fn()}
+        onContentChange={vi.fn()}
+        onContentBlur={vi.fn()}
+        onTextareaCursorSync={vi.fn()}
+        formattedCharCounter="0 / 50,000 caracteres"
+        showCharCounter={false}
+        isOverLimit={false}
+      />,
+    )
+
+    expect(
+      document.querySelector('[data-slot="reader-capo-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado al tono real (capo 7) · +2 st')
+    expect(
+      document.querySelector('[data-slot="transpose-key-preview"]'),
+    ).toHaveTextContent('AmF#m')
+
+    await user.click(screen.getByRole('button', { name: /Guitarra/ }))
+    expect(onViewInstrumentChange).toHaveBeenCalledWith('guitar')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      CHORD_SHEET_COPY.viewInstrumentStatus('Guitarra'),
+    )
+
+    // 0-chord sheet disables switcher cleanly (EC-7)
+    rerender(
+      <ChordSheetContentEditor
+        value="Solo letra"
+        viewMode="read"
+        onViewModeChange={vi.fn()}
+        transposeSemitones={0}
+        onTransposeSemitonesChange={vi.fn()}
+        hasChords={false}
+        currentKey={null}
+        originalInstrument="guitar"
+        viewInstrument="guitar"
+        onViewInstrumentChange={onViewInstrumentChange}
+        onRequestApplyTransposition={vi.fn()}
+        onInsertSection={vi.fn()}
+        textareaId="test-content"
+        textareaName="content"
+        textareaRef={vi.fn()}
+        onContentChange={vi.fn()}
+        onContentBlur={vi.fn()}
+        onTextareaCursorSync={vi.fn()}
+        formattedCharCounter="0 / 50,000 caracteres"
+        showCharCounter={false}
+        isOverLimit={false}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /Guitarra/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Piano/ })).toBeDisabled()
+  })
 })

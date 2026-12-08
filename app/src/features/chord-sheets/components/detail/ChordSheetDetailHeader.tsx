@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
-  Guitar,
   Info,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,7 +30,7 @@ import type {
   ChordSheet,
   ChordSheetNavState,
 } from '../../interfaces/chordSheet.interface'
-import type { MusicalKey } from '../../types/chordSheet.type'
+import type { InstrumentId, MusicalKey } from '../../types/chordSheet.type'
 import {
   CHORD_SHEET_COPY,
   CHORD_SHEETS_ROUTES,
@@ -43,9 +42,11 @@ import {
   formatShortSpanishDate,
   formatTempo,
 } from '../../utils/formatChordSheet'
+import { InstrumentIcon } from '../common/InstrumentIcon'
 
 export interface ChordSheetDetailHeaderProps {
   sheet: ChordSheet
+  viewInstrument?: InstrumentId
   backToListUrl: string
   navState?: ChordSheetNavState
   usedChordsCount: number
@@ -69,6 +70,7 @@ export interface ChordSheetDetailHeaderProps {
  */
 export function ChordSheetDetailHeader({
   sheet,
+  viewInstrument = sheet.instrument,
   backToListUrl,
   navState,
   usedChordsCount,
@@ -84,6 +86,8 @@ export function ChordSheetDetailHeader({
   const capoLabel = formatCapo(sheet.capo)
   const instrumentLabel = formatInstrument(sheet.instrument)
   const editedLabel = formatEditedLabel(sheet.createdAt, sheet.updatedAt)
+  const isGuitarOriginal = sheet.instrument === 'guitar'
+  const isViewingDifferentInstrument = viewInstrument !== sheet.instrument
 
   const hasChords = usedChordsCount > 0
   const chordsToggleAriaLabel = isChordsOpen
@@ -197,6 +201,17 @@ export function ChordSheetDetailHeader({
                       {instrumentLabel}
                     </dd>
 
+                    {isViewingDifferentInstrument && (
+                      <>
+                        <dt className="text-muted-foreground">
+                          {CHORD_SHEET_COPY.detailViewingInstrumentLabel}
+                        </dt>
+                        <dd className="text-right font-medium text-primary">
+                          {formatInstrument(viewInstrument)}
+                        </dd>
+                      </>
+                    )}
+
                     <dt className="text-muted-foreground">
                       {CHORD_SHEET_COPY.fieldKey}
                     </dt>
@@ -218,12 +233,16 @@ export function ChordSheetDetailHeader({
                       {tempoLabel ?? CHORD_SHEET_COPY.noTempoOption}
                     </dd>
 
-                    <dt className="text-muted-foreground">
-                      {CHORD_SHEET_COPY.fieldCapo}
-                    </dt>
-                    <dd className="text-right font-medium text-foreground">
-                      {capoLabel}
-                    </dd>
+                    {isGuitarOriginal && (
+                      <>
+                        <dt className="text-muted-foreground">
+                          {CHORD_SHEET_COPY.fieldCapo}
+                        </dt>
+                        <dd className="text-right font-medium text-foreground">
+                          {capoLabel}
+                        </dd>
+                      </>
+                    )}
 
                     <dt className="text-muted-foreground">
                       {CHORD_SHEET_COPY.editorChordsButtonLabel}
@@ -315,10 +334,11 @@ export function ChordSheetDetailHeader({
 
           <Badge
             variant="secondary"
+            data-slot="detail-instrument-badge"
             className="h-auto gap-1.5 px-2.5 py-0.5 text-xs"
           >
-            <Guitar aria-hidden="true" className="size-3.5" />
-            {instrumentLabel}
+            <InstrumentIcon instrument={sheet.instrument} className="size-3.5" />
+            {CHORD_SHEET_COPY.detailOriginalInstrumentBadge(instrumentLabel)}
           </Badge>
 
           {tempoLabel !== null && (
@@ -330,9 +350,11 @@ export function ChordSheetDetailHeader({
             </Badge>
           )}
 
-          <Badge variant="outline" className="h-auto px-2.5 py-0.5 text-xs">
-            {CHORD_SHEET_COPY.fieldCapo}: {capoLabel}
-          </Badge>
+          {isGuitarOriginal && (
+            <Badge variant="outline" className="h-auto px-2.5 py-0.5 text-xs">
+              {CHORD_SHEET_COPY.fieldCapo}: {capoLabel}
+            </Badge>
+          )}
         </section>
       </div>
     </div>

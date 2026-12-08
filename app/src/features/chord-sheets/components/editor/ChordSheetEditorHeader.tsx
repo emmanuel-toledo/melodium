@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   ArrowLeft,
-  Guitar,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -19,6 +18,7 @@ import type {
 } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY, NO_KEY_VALUE } from '../../utils/chordSheetConstants'
 import { formatCapo, formatInstrument } from '../../utils/formatChordSheet'
+import { InstrumentIcon } from '../common/InstrumentIcon'
 
 export interface ChordSheetEditorHeaderProps {
   mode: ChordSheetFormMode
@@ -274,7 +274,10 @@ export function ChordSheetEditorHeader({
               )}
 
               <Badge variant="secondary" className="gap-1 text-[11px]">
-                <Guitar aria-hidden="true" className="size-3" />
+                <InstrumentIcon
+                  instrument={watchedInstrument}
+                  className="size-3"
+                />
                 {formatInstrument(watchedInstrument)}
               </Badge>
 
@@ -290,11 +293,13 @@ export function ChordSheetEditorHeader({
                 </Badge>
               )}
 
-              <Badge variant="outline" className="text-[11px]">
-                {activeCapo > 0
-                  ? `${CHORD_SHEET_COPY.fieldCapo}: ${formatCapo(activeCapo)}`
-                  : CHORD_SHEET_COPY.noCapo}
-              </Badge>
+              {watchedInstrument === 'guitar' && (
+                <Badge variant="outline" className="text-[11px]">
+                  {activeCapo > 0
+                    ? `${CHORD_SHEET_COPY.fieldCapo}: ${formatCapo(activeCapo)}`
+                    : CHORD_SHEET_COPY.noCapo}
+                </Badge>
+              )}
             </button>
           </div>
         )}

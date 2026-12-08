@@ -1,7 +1,10 @@
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import type { InstrumentId } from '../../types/chordSheet.type'
+import {
+  getVoicingStorageKey,
+  resolveChordDiagram,
+} from '../../utils/chordCatalog'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
-import { resolveChordDiagram } from '../../utils/guitarChords'
 import { ChordDiagramCard } from './ChordDiagramCard'
 import type { ChordInteractionEvent } from './ChordSheetReader'
 
@@ -10,10 +13,13 @@ export interface ChordPreviewHoverCardProps {
   hoveredChord: ChordInteractionEvent | null
   instrument: InstrumentId
   capo: number
+  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch (Spec 008 FR-3/FR-7). */
+  capoAdaptedFrom?: number | null
   voicingBySymbol: Readonly<Record<string, number>>
 }
 
-const HOVER_CARD_WIDTH = 192
+const GUITAR_HOVER_CARD_WIDTH = 192
+const PIANO_HOVER_CARD_WIDTH = 248
 const ESTIMATED_HOVER_CARD_HEIGHT = 248
 const VIEWPORT_MARGIN = 12
 const ANCHOR_GAP = 10
@@ -21,14 +27,13 @@ const ANCHOR_GAP = 10
 /**
  * Single parent-owned, non-blocking floating chord preview card shown on desktop
  * mouse hover (`pointer-events-none`, never steals focus — WCAG 3.2.1 & 1.4.13,
- * Spec 003 v1.5.0 FR-24 / D38).
- * Applies exact order: visual transposition (via `hoveredChord.symbol`) → diagram
- * resolution → active `capo`.
+ * Spec 003 v1.5.0 FR-24 / Spec 008 FR-3).
  */
 export function ChordPreviewHoverCard({
   hoveredChord,
   instrument,
   capo,
+  capoAdaptedFrom = null,
   voicingBySymbol,
 }: ChordPreviewHoverCardProps) {
   if (hoveredChord === null) return null
@@ -36,21 +41,24 @@ export function ChordPreviewHoverCard({
   const { symbol, originalSymbol, anchorRect } = hoveredChord
   const resolved = resolveChordDiagram(symbol, instrument)
   const canonicalSymbol = resolved.definition?.symbol
-  const voicingIndex = canonicalSymbol
-    ? (voicingBySymbol[canonicalSymbol] ?? 0)
-    : 0
+  const voicingKey = canonicalSymbol
+    ? getVoicingStorageKey(instrument, canonicalSymbol)
+    : undefined
+  const voicingIndex = voicingKey ? (voicingBySymbol[voicingKey] ?? 0) : 0
   const isTransposed = symbol !== originalSymbol
+  const effectiveCapo = instrument === 'piano' ? 0 : capo
+  const cardWidth =
+    instrument === 'piano' ? PIANO_HOVER_CARD_WIDTH : GUITAR_HOVER_CARD_WIDTH
 
   const viewportWidth =
     typeof window !== 'undefined' ? window.innerWidth : 1024
   const viewportHeight =
     typeof window !== 'undefined' ? window.innerHeight : 768
 
-  const idealLeft =
-    anchorRect.left + anchorRect.width / 2 - HOVER_CARD_WIDTH / 2
+  const idealLeft = anchorRect.left + anchorRect.width / 2 - cardWidth / 2
   const maxLeft = Math.max(
     VIEWPORT_MARGIN,
-    viewportWidth - HOVER_CARD_WIDTH - VIEWPORT_MARGIN,
+    viewportWidth - cardWidth - VIEWPORT_MARGIN,
   )
   const left = Math.min(Math.max(VIEWPORT_MARGIN, idealLeft), maxLeft)
 
@@ -73,27 +81,38 @@ export function ChordPreviewHoverCard({
         )}px`,
       }
 
+  const showHeaderBadges = isTransposed || capoAdaptedFrom !== null
+
   return (
     <div
       role="tooltip"
       data-slot="chord-preview-hover-card"
       data-chord={symbol}
-      style={{ width: `${HOVER_CARD_WIDTH}px`, ...positionStyle }}
+      data-instrument={instrument}
+      style={{ width: `${cardWidth}px`, ...positionStyle }}
       className="pointer-events-none fixed z-50 rounded-2xl border border-border bg-popover/95 p-2 shadow-lg ring-1 ring-foreground/10 backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
     >
-      {isTransposed && (
-        <div className="mb-1.5 flex items-center justify-between px-1">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            {CHORD_SHEET_COPY.transposeOriginalChordLabel(originalSymbol)}
-          </Badge>
+      {showHeaderBadges && (
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 px-1">
+          {isTransposed && (
+            <Badge variant="secondary" className="font-mono text-[10px]">
+              {CHORD_SHEET_COPY.transposeOriginalChordLabel(originalSymbol)}
+            </Badge>
+          )}
+          {capoAdaptedFrom !== null && (
+            <Badge variant="outline" className="text-[10px] text-primary">
+              {CHORD_SHEET_COPY.capoAdaptedShortBadge(capoAdaptedFrom)}
+            </Badge>
+          )}
         </div>
       )}
 
       <ChordDiagramCard
         displaySymbol={symbol}
         definition={resolved.definition}
+        instrument={instrument}
         isBaseFallback={resolved.isBaseFallback}
-        capo={capo}
+        capo={effectiveCapo}
         voicingIndex={voicingIndex}
         className="border-0 bg-transparent p-1.5 hover:border-transparent"
       />
