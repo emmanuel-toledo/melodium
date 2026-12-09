@@ -7,7 +7,6 @@ import {
   Square,
   Volume2,
 } from 'lucide-react'
-import { Button } from '@/shared/components/shadcn/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -132,11 +131,6 @@ function ChordDetailDialogInner({
     voicingCount > 0
       ? ((rawActiveIndex % voicingCount) + voicingCount) % voicingCount
       : 0
-
-  const headerStrumPlayId = `modal:${activeInstrument}:${theory.canonicalSymbol}:${safeActiveIndex}:strum`
-  const headerArpeggioPlayId = `modal:${activeInstrument}:${theory.canonicalSymbol}:${safeActiveIndex}:arpeggio`
-  const isHeaderStrumPlaying = playingId === headerStrumPlayId
-  const isHeaderArpeggioPlaying = playingId === headerArpeggioPlayId
 
   const guitarMeta = getInstrumentMetadata('guitar')
   const showLeftHandedToggle =
