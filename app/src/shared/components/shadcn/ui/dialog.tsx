@@ -70,7 +70,7 @@ function DialogContent({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="absolute top-3.5 right-3.5 rounded-full"
+              className="absolute top-6 right-6 rounded-full"
             >
               <XIcon aria-hidden="true" />
               <span className="sr-only">Cerrar</span>
