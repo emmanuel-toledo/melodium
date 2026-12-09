@@ -304,7 +304,7 @@ describe('RootLayout (Spec 004 FR-1..FR-6)', () => {
     expect(drawer).toBeInTheDocument()
 
     await user.click(
-      within(drawer).getByRole('link', { name: 'Mis hojas de acordes' }),
+      within(drawer).getByRole('link', { name: 'Hojas de acordes' }),
     )
 
     expect(

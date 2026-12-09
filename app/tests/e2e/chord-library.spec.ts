@@ -208,7 +208,7 @@ test.describe('009 Multi-Instrument Chord Library & Shared Chord Audio (E2E)', (
     await expect(dialog).toHaveCount(0)
 
     // AC-8: Shared Web Audio works inside /chord-sheets editor library panel
-    await sidebar.getByRole('link', { name: 'Mis hojas de acordes' }).click()
+    await sidebar.getByRole('link', { name: 'Hojas de acordes' }).click()
     await page.getByRole('link', { name: /Nueva hoja de acordes/ }).click()
     await expect(page).toHaveURL(/\/chord-sheets\/new$/)
     const editorPlayButton = page

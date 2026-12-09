@@ -156,7 +156,7 @@ function ChordDetailDialogInner({
       className="flex max-h-[90dvh] flex-col overflow-hidden"
     >
       {/* Sticky header (always visible above scrollable voicing grid) */}
-      <div className="flex shrink-0 flex-col gap-3.5 border-b border-border/80 bg-popover px-6 py-6">
+      <div className="flex shrink-0 flex-col gap-3.5 border-b border-border/80 bg-popover px-10 py-6">
         <div className="flex flex-wrap items-start justify-between gap-3 pr-9">
           <DialogHeader className="gap-1 pr-0">
             <div className="flex flex-wrap items-baseline gap-2">
@@ -176,68 +176,6 @@ function ChordDetailDialogInner({
               {theory.spanishFullName}
             </DialogDescription>
           </DialogHeader>
-
-          {/* Header audio controls (hidden in Comparar to avoid ambiguous instrument source) */}
-          {!isCompareMode && activeDefinition !== null && voicingCount > 0 && (
-            <div
-              data-slot="chord-detail-header-audio"
-              className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center"
-            >
-              <Button
-                type="button"
-                size="sm"
-                variant={isHeaderStrumPlaying ? 'default' : 'outline'}
-                aria-pressed={isHeaderStrumPlaying}
-                onClick={() =>
-                  onPlayVoicing(
-                    headerStrumPlayId,
-                    activeDefinition,
-                    safeActiveIndex,
-                    'strum',
-                  )
-                }
-                className="rounded-full"
-              >
-                {isHeaderStrumPlaying ? (
-                  <Square aria-hidden="true" className="size-3 fill-current" />
-                ) : (
-                  <Volume2 aria-hidden="true" className="size-3.5" />
-                )}
-                <span>
-                  {isHeaderStrumPlaying
-                    ? CHORD_LIBRARY_COPY.stopAction
-                    : CHORD_LIBRARY_COPY.playAction}
-                </span>
-              </Button>
-
-              <Button
-                type="button"
-                size="sm"
-                variant={isHeaderArpeggioPlaying ? 'default' : 'outline'}
-                aria-pressed={isHeaderArpeggioPlaying}
-                onClick={() =>
-                  onPlayVoicing(
-                    headerArpeggioPlayId,
-                    activeDefinition,
-                    safeActiveIndex,
-                    'arpeggio',
-                  )
-                }
-                className="rounded-full"
-              >
-                {isHeaderArpeggioPlaying ? (
-                  <Square aria-hidden="true" className="size-3 fill-current" />
-                ) : (
-                  <ListMusic aria-hidden="true" className="size-3.5" />
-                )}
-                <span>
-                  {isHeaderArpeggioPlaying
-                    ? CHORD_LIBRARY_COPY.stopAction
-                    : CHORD_LIBRARY_COPY.arpeggioAction}
-                </span>
-              </Button>
-            </div>
-          )}
         </div>
 
         {/* Local view switcher (`Guitarra` | `Piano` | `Comparar`) + contextual `Modo zurdo` */}
@@ -324,7 +262,7 @@ function ChordDetailDialogInner({
       </div>
 
       {/* Scrollable dialog body */}
-      <div className="studio-scroll flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+      <div className="studio-scroll flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
         <ChordTheoryStrip theory={theory} />
 
         {isCompareMode ? (

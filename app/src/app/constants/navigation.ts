@@ -37,7 +37,7 @@ export const PORTAL_PRIMARY_NAV_LINKS: readonly PortalNavLinkItem[] = [
   },
   {
     id: 'chord-sheets',
-    label: 'Mis hojas de acordes',
+    label: 'Hojas de acordes',
     to: '/chord-sheets',
     end: false,
     icon: SixteenthNotes,

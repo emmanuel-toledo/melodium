@@ -83,7 +83,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
 
     const homeLink = within(primaryList).getByRole('link', { name: 'Inicio' })
     const sheetsLink = within(primaryList).getByRole('link', {
-      name: 'Mis hojas de acordes',
+      name: 'Hojas de acordes',
     })
     const libraryLink = within(primaryList).getByRole('link', {
       name: 'Biblioteca de acordes',
@@ -123,14 +123,14 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('marks "Mis hojas de acordes" active across nested /chord-sheets routes while leaving "Inicio" inactive', () => {
+  it('marks "Hojas de acordes" active across nested /chord-sheets routes while leaving "Inicio" inactive', () => {
     renderSidebar({}, '/chord-sheets/song-42/edit')
 
     expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute(
       'aria-current',
     )
     expect(
-      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
     ).toHaveAttribute('aria-current', 'page')
   })
 
@@ -144,7 +144,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       'aria-current',
     )
     expect(
-      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
     ).not.toHaveAttribute('aria-current')
   })
 
@@ -159,7 +159,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       'aria-current',
     )
     expect(
-      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
     ).not.toHaveAttribute('aria-current')
   })
 
