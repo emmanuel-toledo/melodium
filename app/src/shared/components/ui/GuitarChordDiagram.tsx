@@ -1,7 +1,7 @@
-import type { ChordVoicing } from '../../interfaces/chordDiagram.interface'
-import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
-import { getVoicingMaxFret } from '../../utils/guitarChords'
+import { CHORD_DIAGRAM_COPY } from '@/shared/constants/instruments'
+import type { ChordVoicing } from '@/shared/interfaces/chordDiagram.interface'
 import { cn } from '@/shared/utils/cn'
+import { getVoicingMaxFret } from '@/shared/utils/guitarChords'
 
 const VIEWBOX_WIDTH = 120
 const VIEWBOX_HEIGHT = 144
@@ -35,11 +35,8 @@ export interface GuitarChordDiagramProps {
 }
 
 /**
- * Pure, accessible, dual-theme inline SVG guitar fretboard diagram (Spec 003 FR-20, FR-22;
- * extended with left-handed horizontal mirroring in Spec 007 FR-6).
- * Uses a fixed uniform `viewBox` (`0 0 120 144`) so 4-fret and 5-fret voicings align
- * evenly in grids, dynamically renders a branded `Capo N` clamp bar for open-position
- * shapes (`baseFret === 1 && capo > 0`), and offsets fret labels (`Tr. N`) by `capo + baseFret`.
+ * Pure, accessible, dual-theme inline SVG guitar fretboard diagram
+ * (`Spec 003 FR-20/FR-22`, `Spec 007 FR-6`, promoted to `shared` in `Spec 009 FR-2`).
  */
 export function GuitarChordDiagram({
   displaySymbol,
@@ -190,7 +187,7 @@ export function GuitarChordDiagram({
         />
       )}
 
-      {/* Dynamic branded Capo clamp bar (capo > 0 && baseFret === 1, no redundant numeral below) */}
+      {/* Dynamic branded Capo clamp bar (capo > 0 && baseFret === 1) */}
       {showCapoBar && (
         <g data-slot="chord-capo-bar">
           <rect
@@ -208,12 +205,12 @@ export function GuitarChordDiagram({
             dominantBaseline="central"
             className="fill-primary-foreground font-sans text-[8.5px] font-bold tracking-tight"
           >
-            {CHORD_SHEET_COPY.capoBarLabel(capo)}
+            {CHORD_DIAGRAM_COPY.capoBarLabel(capo)}
           </text>
         </g>
       )}
 
-      {/* Spanish left fret label ("Tr. N") for movable/upper-neck voicings (baseFret > 1) */}
+      {/* Spanish left fret label ("Tr. N") for movable/upper-neck voicings */}
       {!isOpenPosition && (
         <text
           x={GRID_LEFT - 5}
@@ -223,11 +220,11 @@ export function GuitarChordDiagram({
           data-slot="chord-fret-label"
           className="fill-muted-foreground font-mono text-[8.5px] font-semibold"
         >
-          {CHORD_SHEET_COPY.fretShortLabel(physicalBaseFret)}
+          {CHORD_DIAGRAM_COPY.fretShortLabel(physicalBaseFret)}
         </text>
       )}
 
-      {/* Rounded barre indicators (clamped via min/max so left-handed mirroring keeps positive width) */}
+      {/* Rounded barre indicators */}
       {barres.map((barre, barreIndex) => {
         const rowIndex = barre.fret - voicing.baseFret
         if (rowIndex < 0 || rowIndex >= fretRows) return null

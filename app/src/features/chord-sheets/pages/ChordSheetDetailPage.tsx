@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { Skeleton } from '@/shared/components/shadcn/ui/skeleton'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { useSessionStore } from '@/shared/stores/session.store'
+import { stopChordAudio } from '@/shared/utils/chordAudio'
 import { useDeleteChordSheet } from '../apis/mutations/chordSheet.mutations'
 import { useChordSheet } from '../apis/queries/chordSheet.queries'
 import { ChordDiagramModal } from '../components/chords/ChordDiagramModal'
@@ -145,6 +146,7 @@ function ChordSheetDetailContent({
     null,
   )
   const [mobileChordsOpen, setMobileChordsOpen] = useState(false)
+  const audioCleanupRef = useCallback(() => () => stopChordAudio(), [])
 
   const baseChordSymbols = extractUsedChordSymbols(sheet.content)
   const hasChords = baseChordSymbols.length > 0
@@ -191,12 +193,14 @@ function ChordSheetDetailContent({
   }
 
   const handleViewInstrumentChange = (nextInstrument: InstrumentId) => {
+    stopChordAudio()
     setHoveredChord(null)
     setModalChord(null)
     setViewInstrument(nextInstrument)
   }
 
   const handleTransposeChange = (nextSemitones: number) => {
+    stopChordAudio()
     setHoveredChord(null)
     setModalChord(null)
     setTransposeSemitones(nextSemitones)
@@ -226,6 +230,7 @@ function ChordSheetDetailContent({
   return (
     <>
       <div
+        ref={audioCleanupRef}
         data-slot="detail-studio"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && hoveredChord !== null) {

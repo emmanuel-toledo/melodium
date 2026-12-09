@@ -83,7 +83,10 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
 
     const homeLink = within(primaryList).getByRole('link', { name: 'Inicio' })
     const sheetsLink = within(primaryList).getByRole('link', {
-      name: 'Mis hojas de acordes',
+      name: 'Hojas de acordes',
+    })
+    const libraryLink = within(primaryList).getByRole('link', {
+      name: 'Biblioteca de acordes',
     })
     const setlistsBtn = within(primaryList).getByRole('button', {
       name: 'Setlists',
@@ -100,6 +103,8 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     )
     expect(sheetsLink).toHaveAttribute('href', '/chord-sheets')
     expect(sheetsLink).not.toHaveAttribute('aria-current')
+    expect(libraryLink).toHaveAttribute('href', '/chord-library')
+    expect(libraryLink).not.toHaveAttribute('aria-current')
     expect(setlistsBtn).toHaveAttribute('aria-description', 'Próximamente')
     expect(settingsLink).toHaveAttribute('href', '/settings')
     expect(settingsLink).not.toHaveAttribute('aria-current')
@@ -118,15 +123,29 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('marks "Mis hojas de acordes" active across nested /chord-sheets routes while leaving "Inicio" inactive', () => {
+  it('marks "Hojas de acordes" active across nested /chord-sheets routes while leaving "Inicio" inactive', () => {
     renderSidebar({}, '/chord-sheets/song-42/edit')
 
     expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute(
       'aria-current',
     )
     expect(
-      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
     ).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('marks "Biblioteca de acordes" active on /chord-library while leaving other links inactive (Spec 009 FR-1)', () => {
+    renderSidebar({}, '/chord-library')
+
+    expect(
+      screen.getByRole('link', { name: 'Biblioteca de acordes' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
+    ).not.toHaveAttribute('aria-current')
   })
 
   it('marks "Configuración" active on /settings while leaving other links inactive (Spec 007 FR-2)', () => {
@@ -140,7 +159,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       'aria-current',
     )
     expect(
-      screen.getByRole('link', { name: 'Mis hojas de acordes' }),
+      screen.getByRole('link', { name: 'Hojas de acordes' }),
     ).not.toHaveAttribute('aria-current')
   })
 
@@ -178,10 +197,15 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
 
     const brandLink = screen.getByRole('link', { name: 'Melodium' })
     const homeLink = screen.getByRole('link', { name: 'Inicio' })
+    const libraryLink = screen.getByRole('link', {
+      name: 'Biblioteca de acordes',
+    })
     expect(brandLink).toHaveAttribute('aria-disabled', 'true')
     expect(brandLink).toHaveAttribute('tabindex', '-1')
     expect(homeLink).toHaveAttribute('aria-disabled', 'true')
     expect(homeLink).toHaveAttribute('tabindex', '-1')
+    expect(libraryLink).toHaveAttribute('aria-disabled', 'true')
+    expect(libraryLink).toHaveAttribute('tabindex', '-1')
 
     const brandClick = new MouseEvent('click', { bubbles: true, cancelable: true })
     fireEvent(brandLink, brandClick)

@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import type { ChordQualityId } from '@/features/chord-sheets/interfaces/chordDiagram.interface'
-import { MAJOR_MUSICAL_KEYS } from '@/features/chord-sheets/utils/chordSheetConstants'
+import { MAJOR_MUSICAL_KEYS } from '@/shared/constants/instruments'
+import type { ChordQualityId } from '@/shared/types/music.type'
 import {
   CHORD_CATALOG_BY_INSTRUMENT,
   CHORD_QUALITIES,
   filterChordLibrary,
   resolveChordDiagram,
   transposeChordSymbol,
-} from '@/features/chord-sheets/utils/chordCatalog'
+} from '@/shared/utils/chordCatalog'
 import {
+  getGuitarVoicingMidiNotes,
   getVoicingMaxFret,
   GUITAR_CHORD_CATALOG,
+  GUITAR_OPEN_STRINGS_MIDI,
   GUITAR_OPEN_STRINGS_SEMITONES,
-} from '@/features/chord-sheets/utils/guitarChords'
+} from '@/shared/utils/guitarChords'
 
 /** All valid pitch-class intervals (relative to root) per chord quality. */
 const ALLOWED_INTERVALS: Record<ChordQualityId, readonly number[]> = {
@@ -47,7 +49,7 @@ const REQUIRED_INTERVALS: Record<ChordQualityId, readonly number[]> = {
   '5': [0, 7],
 }
 
-describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/FR-20/FR-22)', () => {
+describe('guitarChords catalog, MIDI pitches & music-theory invariants (Spec 003 / Spec 009)', () => {
   it('provides all 132 canonical guitar chords (12 roots × 11 qualities) with ≥ 2 playable voicings each', () => {
     expect(CHORD_CATALOG_BY_INSTRUMENT.guitar).toBe(GUITAR_CHORD_CATALOG)
     expect(GUITAR_CHORD_CATALOG).toHaveLength(
@@ -61,7 +63,9 @@ describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/
     }
   })
 
-  it('mathematically verifies EVERY voicing of all 132 chords produces exact required pitch classes on standard EADGBE tuning', () => {
+  it('mathematically verifies EVERY voicing of all 132 chords produces exact required pitch classes & MIDI notes on standard EADGBE tuning', () => {
+    expect(GUITAR_OPEN_STRINGS_MIDI).toEqual([40, 45, 50, 55, 59, 64])
+
     for (const chord of GUITAR_CHORD_CATALOG) {
       const rootSemitone = MAJOR_MUSICAL_KEYS.indexOf(chord.root)
       const allowedSet = new Set(ALLOWED_INTERVALS[chord.quality])
@@ -69,6 +73,7 @@ describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/
 
       for (const voicing of chord.voicings) {
         const soundedIntervals = new Set<number>()
+        const expectedMidi: number[] = []
 
         for (let s = 0; s < 6; s += 1) {
           const fret = voicing.frets[s]
@@ -86,6 +91,7 @@ describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/
             expect(finger).toBeLessThanOrEqual(4)
           }
           if (fret < 0) continue
+          expectedMidi.push(GUITAR_OPEN_STRINGS_MIDI[s] + fret)
           const pitchClass = (GUITAR_OPEN_STRINGS_SEMITONES[s] + fret) % 12
           const interval = (pitchClass - rootSemitone + 12) % 12
           soundedIntervals.add(interval)
@@ -94,6 +100,11 @@ describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/
             `Unexpected interval ${interval} in ${chord.symbol} (${voicing.label}) string ${6 - s} fret ${fret}`,
           ).toBe(true)
         }
+
+        expect(getGuitarVoicingMidiNotes(voicing)).toEqual(expectedMidi)
+        expect(getGuitarVoicingMidiNotes(voicing, 2)).toEqual(
+          expectedMidi.map((midi) => midi + 2),
+        )
 
         for (const req of requiredIntervals) {
           expect(
@@ -112,6 +123,15 @@ describe('guitarChords catalog & music-theory invariants (Spec 003 v1.2.1 FR-19/
         }
       }
     }
+  })
+
+  it('computes exact sounding MIDI pitches for open Am and capo-shifted Am (Capo 7 → Em)', () => {
+    const am = resolveChordDiagram('Am', 'guitar').definition!
+    const openAm = am.voicings[0]
+    // Open Am frets: [-1, 0, 2, 2, 1, 0] → A2(45), E3(52), A3(57), C4(60), E4(64)
+    expect(getGuitarVoicingMidiNotes(openAm, 0)).toEqual([45, 52, 57, 60, 64])
+    // Capo 7 shifts every sounding string by +7 semitones → E3(52), B3(59), E4(64), G4(67), B4(71)
+    expect(getGuitarVoicingMidiNotes(openAm, 7)).toEqual([52, 59, 64, 67, 71])
   })
 
   it('resolves canonical chords, enharmonic flats, Unicode accidentals, exact aliases, slash fallbacks, and unsupported chords', () => {

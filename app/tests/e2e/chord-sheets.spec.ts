@@ -675,7 +675,9 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(
       detailAside.getByRole('button', { name: /Insertar/ }),
     ).toHaveCount(0)
-    await expect(page.getByText('Biblioteca de acordes')).toHaveCount(0)
+    await expect(
+      page.getByRole('main').getByText('Biblioteca de acordes'),
+    ).toHaveCount(0)
 
     // Temporary in-memory transposition +2 st syncs reader, header key badge, left panel, hovercard & modal
     const detailTransposeUp = page.getByRole('button', {

@@ -46,16 +46,24 @@ function RouteFallback() {
   )
 }
 
-let scrollKeyCounter = 0
+let lastPathname: string | null = null
+let pathnameVisitId = 0
 
 /**
- * Forces React Router's `<ScrollRestoration />` to miss any saved Y offset on
- * POP (Back/Forward) navigations so every screen transition starts at the top,
- * while still letting React Router manage `history.scrollRestoration = 'manual'`.
+ * Preserves scroll offsets on same-pathname POP navigations (e.g. closing
+ * `/chord-library?chord=G7` via Back or `navigate(-1)`) while forcing
+ * cross-pathname POP navigations (e.g. `/settings` → Back → `/chord-library`)
+ * to miss saved offsets and start at the top (`Spec 009 FR-4 / EC-4`).
  */
-function alwaysScrollToTopKey(): string {
-  scrollKeyCounter += 1
-  return `scroll-top-${scrollKeyCounter}`
+function getScrollRestorationKey(location: {
+  pathname: string
+  key: string
+}): string {
+  if (location.pathname !== lastPathname) {
+    lastPathname = location.pathname
+    pathnameVisitId += 1
+  }
+  return `${pathnameVisitId}:${location.key}`
 }
 
 function hasStudioLayout(matches: ReturnType<typeof useMatches>): boolean {
@@ -164,7 +172,7 @@ export function RootLayout() {
           isStudio ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-svh',
         )}
       >
-        <ScrollRestoration getKey={alwaysScrollToTopKey} />
+        <ScrollRestoration getKey={getScrollRestorationKey} />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
@@ -224,7 +232,7 @@ export function RootLayout() {
         isStudio ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-svh',
       )}
     >
-      <ScrollRestoration getKey={alwaysScrollToTopKey} />
+      <ScrollRestoration getKey={getScrollRestorationKey} />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"

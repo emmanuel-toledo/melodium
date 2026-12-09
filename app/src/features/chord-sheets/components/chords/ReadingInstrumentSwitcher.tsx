@@ -1,3 +1,4 @@
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 import { cn } from '@/shared/utils/cn'
 import type { InstrumentId } from '../../types/chordSheet.type'
 import {
@@ -5,7 +6,6 @@ import {
   INSTRUMENT_IDS,
 } from '../../utils/chordSheetConstants'
 import { formatInstrument } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
 
 export interface ReadingInstrumentSwitcherProps {
   originalInstrument: InstrumentId

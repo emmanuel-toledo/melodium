@@ -1,38 +1,14 @@
 import type { ReaderFontScale } from '@/shared/constants/preferences'
+import type {
+  InstrumentId,
+  MajorMusicalKey,
+  MinorMusicalKey,
+  MusicalKey,
+} from '@/shared/types/music.type'
+
+export type { InstrumentId, MajorMusicalKey, MinorMusicalKey, MusicalKey }
 
 export type CompositionType = 'chord-sheet'
-
-export type InstrumentId = 'guitar' | 'piano'
-
-export type MajorMusicalKey =
-  | 'C'
-  | 'C#'
-  | 'D'
-  | 'D#'
-  | 'E'
-  | 'F'
-  | 'F#'
-  | 'G'
-  | 'G#'
-  | 'A'
-  | 'A#'
-  | 'B'
-
-export type MinorMusicalKey =
-  | 'Cm'
-  | 'C#m'
-  | 'Dm'
-  | 'D#m'
-  | 'Em'
-  | 'Fm'
-  | 'F#m'
-  | 'Gm'
-  | 'G#m'
-  | 'Am'
-  | 'A#m'
-  | 'Bm'
-
-export type MusicalKey = MajorMusicalKey | MinorMusicalKey
 
 /** Sentinel `'none'` avoids empty-string Radix `<SelectItem>` runtime errors (D24). */
 export type ChordSheetKeySelectValue = 'none' | MusicalKey

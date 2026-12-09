@@ -60,7 +60,7 @@ import {
   formatShortSpanishDate,
   formatTempo,
 } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 
 const DESKTOP_TABLE_MEDIA_QUERY = '(min-width: 768px)'
 

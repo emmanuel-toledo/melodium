@@ -57,7 +57,10 @@ user on `/`.
   `"Tu espacio para centralizar, escribir y organizar tus composiciones musicales en un solo lugar."`
 - FR-5: Render a responsive 6-card Bento Grid containing 5 module cards (titled
   as modules with brief action-oriented descriptions) and 1 functional account
-  card:
+  card *(amended by Spec `009-chord-library` `FR-1`: adds **Biblioteca de acordes**
+  as a second active navigable module card `<Link to="/chord-library">` with
+  badge `"Disponible"` spanning full width directly below the Hero + `Mi cuenta`
+  row while preserving the 2×2 grid of the 4 `"Próximamente"` modules)*:
   1. **Hojas de acordes** *(Featured Hero card)* — `"Escribe y organiza tus canciones con acordes, letras y estructura."` — Badge: `"Próximo lanzamiento"`. *(Amended: badge `"Disponible"` and `<Link to="/chord-sheets">` navigation superseded by Spec `003-chord-sheets-mvp` `FR-2`.)*
   2. **Mi cuenta** *(Active functional card)* — Displays Google avatar (or
      initials/icon fallback), full name (or fallback), `email`, `"Cuenta de Google"`
@@ -76,7 +79,11 @@ user on `/`.
   `"Próximo lanzamiento"` badge *(amended to `"Disponible"` by Spec `003-chord-sheets-mvp` `FR-2`)*, and the decorative monospace chord progression
   `"Am · G · C · F"` marked `aria-hidden="true"`. The other 4 module cards share
   a consistent theme-adapted surface and neutral `"Próximamente"` badge
-  treatment.
+  treatment. *(Amended by Spec `009-chord-library` `FR-1`: adds **Biblioteca de
+  acordes** as an active `variant: 'active'` full-width card below the Hero +
+  Account row with primary-tinted `"Disponible"` badge, `"Guitarra · Piano"`
+  preview chip, and `ArrowRight` affordance, expanding the Bento Grid to 7 cards
+  while keeping the 4 `"Próximamente"` cards in a balanced 2×2 grid.)*
 - FR-7: Module card interaction — Clicking or keyboard-activating any of the 5
   module cards performs **no** route navigation (the user stays on `/`). Instead,
   it displays a Spanish informational Sonner toast (`toast.info`) using a

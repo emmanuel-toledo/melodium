@@ -1,3 +1,4 @@
+import type { ResolvedChordDiagram } from '@/shared/interfaces/chordDiagram.interface'
 import type {
   ChordSheetInstrumentFilter,
   ChordSheetKeyFilter,
@@ -42,4 +43,11 @@ export interface ChordSheetFilters {
 /** Router location state forwarded from List so Detail's back link restores active filters (D8). */
 export interface ChordSheetNavState {
   fromSearch?: string
+}
+
+/** Unique written chord detected in a chord sheet paired with its resolved instrument diagram. */
+export interface UsedChordItem {
+  /** Written chord symbol as authored by the musician (Unicode accidentals normalized). */
+  symbol: string
+  resolved: ResolvedChordDiagram
 }

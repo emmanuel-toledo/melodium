@@ -26,7 +26,7 @@ import {
   NO_KEY_VALUE,
 } from '../../utils/chordSheetConstants'
 import { formatInstrument } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 
 interface ChordSheetToolbarProps {
   filters: ChordSheetFilters

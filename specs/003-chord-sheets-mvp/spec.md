@@ -543,7 +543,11 @@ sheet contains no bracketed chords.
     (`'guitar'`) so future instruments plug in cleanly without UI refactoring.
     *(Amended by Spec `008-piano-instrument` `FR-2`/`FR-3`: registers the
     132-chord + real slash-bass Piano catalog with 2-octave SVG keyboard
-    diagrams and inversions alongside Guitarra.)*
+    diagrams and inversions alongside Guitarra; further amended by Spec
+    `009-chord-library` `FR-2`/`FR-8`: promotes the instrument registry, chord
+    theory/catalog engine, SVG diagram primitives, and zero-dependency Web Audio
+    synthesizer to `app/src/shared/` and adds click-to-listen audio playback to
+    `ChordLibraryPanel`, `UsedChordsPanel`, and `ChordDiagramModal`.)*
   - Includes a curated, music-theory-verified catalog of **132 canonical guitar
     chords** (`12` roots `C`–`B` × `11` qualities: `Mayor`, `Menor`, `7`,
     `maj7`, `m7`, `sus2`, `sus4`, `dim`, `aug`, `add9`, `5`), each with `2–3`
@@ -648,7 +652,11 @@ sheet contains no bracketed chords.
     `leftHandedChords` preference—mirroring strings `1ª`→`6ª` left-to-right,
     gauge taper, open/muted indicators, dots, and positive-width barres while
     keeping finger numerals, `"Tr. N"`, and `"Capo N"` upright and appending
-    `", vista para zurdos"` to `aria-label`.)*
+    `", vista para zurdos"` to `aria-label`; amended by Spec `009-chord-library`
+    `FR-2`/`FR-8`: `GuitarChordDiagram`, `PianoChordDiagram`, and
+    `ChordDiagramCard` are promoted to `app/src/shared/components/ui/` and
+    support optional non-nested click-to-listen Web Audio playback respecting
+    active `capo`.)*
 - **FR-23 (Always-visible read-only used chords on Detail page `/chord-sheets/:chordSheetId`, v1.3.0):**
   *(Amended by Spec `006-chord-sheet-detail` `FR-3`: desktop `lg+` now mounts
   the read-only `<UsedChordsPanel variant="studio" />` in a collapsible animated

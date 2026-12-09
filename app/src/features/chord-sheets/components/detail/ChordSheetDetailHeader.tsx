@@ -42,7 +42,7 @@ import {
   formatShortSpanishDate,
   formatTempo,
 } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 
 export interface ChordSheetDetailHeaderProps {
   sheet: ChordSheet

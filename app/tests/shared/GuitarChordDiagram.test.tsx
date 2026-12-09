@@ -1,15 +1,16 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { ChordDiagramCard } from '@/features/chord-sheets/components/chords/ChordDiagramCard'
-import { GuitarChordDiagram } from '@/features/chord-sheets/components/chords/GuitarChordDiagram'
-import { resolveChordDiagram } from '@/features/chord-sheets/utils/chordCatalog'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
+import { GuitarChordDiagram } from '@/shared/components/ui/GuitarChordDiagram'
 import {
   DEFAULT_PREFERENCES,
   usePreferencesStore,
 } from '@/shared/stores/preferences.store'
+import { resolveChordDiagram } from '@/shared/utils/chordCatalog'
 
-describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
+describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)', () => {
   it('renders open voicing at capo 0 with standard nut bar, uniform viewBox, finger numerals, and Spanish aria-label', async () => {
     const g = resolveChordDiagram('G').definition!
     const { container } = render(
@@ -26,10 +27,18 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
     })
     expect(svg).toHaveAttribute('viewBox', '0 0 120 144')
     expect(svg).toHaveAttribute('data-fret-rows', '4')
-    expect(container.querySelector('[data-slot="chord-nut-bar"]')).toBeInTheDocument()
-    expect(container.querySelector('[data-slot="chord-capo-bar"]')).not.toBeInTheDocument()
-    expect(container.querySelector('[data-slot="chord-fret-label"]')).not.toBeInTheDocument()
-    expect(container.querySelectorAll('[data-slot="chord-finger-dot"]')).toHaveLength(3)
+    expect(
+      container.querySelector('[data-slot="chord-nut-bar"]'),
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-capo-bar"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-fret-label"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelectorAll('[data-slot="chord-finger-dot"]'),
+    ).toHaveLength(3)
 
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -50,9 +59,15 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
       name: /Diagrama de guitarra para G \(Abierta\), con capotraste en traste 2, suena como A/,
     })
     expect(svg).toHaveAttribute('viewBox', '0 0 120 144')
-    expect(container.querySelector('[data-slot="chord-nut-bar"]')).not.toBeInTheDocument()
-    expect(container.querySelector('[data-slot="chord-capo-bar"]')).toHaveTextContent('Capo 2')
-    expect(container.querySelector('[data-slot="chord-fret-label"]')).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-nut-bar"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-capo-bar"]'),
+    ).toHaveTextContent('Capo 2')
+    expect(
+      container.querySelector('[data-slot="chord-fret-label"]'),
+    ).not.toBeInTheDocument()
   })
 
   it('renders Spanish Tr. N physical fret offset (capo + baseFret) and barre pill for movable voicings', () => {
@@ -70,8 +85,12 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
       />,
     )
 
-    expect(container.querySelector('[data-slot="chord-barre"]')).toBeInTheDocument()
-    expect(container.querySelector('[data-slot="chord-fret-label"]')).toHaveTextContent('Tr. 3')
+    expect(
+      container.querySelector('[data-slot="chord-barre"]'),
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-fret-label"]'),
+    ).toHaveTextContent('Tr. 3')
     expect(
       screen.getByRole('img', {
         name: /desde traste 3, digitación base de G/,
@@ -89,8 +108,12 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
       />,
     )
 
-    expect(container.querySelector('[data-slot="chord-capo-bar"]')).not.toBeInTheDocument()
-    expect(container.querySelector('[data-slot="chord-fret-label"]')).toHaveTextContent('Tr. 5')
+    expect(
+      container.querySelector('[data-slot="chord-capo-bar"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="chord-fret-label"]'),
+    ).toHaveTextContent('Tr. 5')
   })
 
   it('keeps the exact same uniform viewBox when a 5-fret stretch voicing uses 5 fret rows', () => {
@@ -114,7 +137,7 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
     expect(svg).toHaveAttribute('data-fret-rows', '5')
   })
 
-  describe('left-handed mirroring (Spec 007 FR-6 / EC-16)', () => {
+  describe('left-handed mirroring & ChordDiagramCard controls (Spec 007 / Spec 009 FR-5)', () => {
     beforeEach(() => {
       usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     })
@@ -142,14 +165,12 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
       })
       expect(svg).toHaveAttribute('data-left-handed', 'true')
 
-      // Partial barre rect must have strictly positive width after mirroring
       const barreRect = container.querySelector(
         '[data-slot="chord-barre"] rect',
       )
       expect(barreRect).toBeInTheDocument()
       expect(Number(barreRect?.getAttribute('width'))).toBeGreaterThan(0)
 
-      // Thickest string (Low E6, 1.45px) moves to rightmost column (x = 106)
       const verticalStrings = Array.from(
         container.querySelectorAll('line'),
       ).filter((line) => line.getAttribute('x1') === line.getAttribute('x2'))
@@ -195,6 +216,109 @@ describe('GuitarChordDiagram (Spec 003 v1.2.1 FR-20, FR-22)', () => {
         'data-left-handed',
         'false',
       )
+    })
+
+    it('renders strictly sibling Play, Inspect, Voicing, and Insertar buttons, scopes disabled solely to Insertar, and passes jest-axe', async () => {
+      const user = userEvent.setup()
+      const onInspect = vi.fn()
+      const onPlayAudio = vi.fn()
+      const onVoicingChange = vi.fn()
+      const onInsert = vi.fn()
+      const def = resolveChordDiagram('Bb').definition!
+
+      const { container, rerender } = render(
+        <ChordDiagramCard
+          displaySymbol="Bb"
+          equivalentSymbol="A#"
+          badgeText="Bajo invertido"
+          definition={def}
+          capo={0}
+          voicingIndex={0}
+          showVoicingLabel
+          onVoicingChange={onVoicingChange}
+          onInspect={onInspect}
+          onPlayAudio={onPlayAudio}
+          onInsert={onInsert}
+          isPlaying={false}
+          disabled
+        />,
+      )
+
+      // Zero nested buttons inside any button
+      const buttons = container.querySelectorAll('button')
+      for (const btn of buttons) {
+        expect(btn.querySelector('button')).toBeNull()
+      }
+
+      expect(screen.getByText('= A#')).toBeInTheDocument()
+      expect(screen.getByText('Bajo invertido')).toBeInTheDocument()
+      expect(
+        container.querySelector('[data-slot="guitar-voicing-label"]'),
+      ).toHaveTextContent(def.voicings[0].label)
+
+      // disabled=true disables ONLY Insertar, never Play or Voicing cycling (EC-8)
+      const playButton = screen.getByRole('button', {
+        name: /Escuchar acorde Bb/,
+      })
+      expect(playButton).not.toBeDisabled()
+      expect(playButton).toHaveAttribute('aria-pressed', 'false')
+      await user.click(playButton)
+      expect(onPlayAudio).toHaveBeenCalledTimes(1)
+
+      const inspectButton = screen.getByRole('button', {
+        name: /Ver detalles y todas las posiciones de Bb/,
+      })
+      await user.click(inspectButton)
+      expect(onInspect).toHaveBeenCalledTimes(1)
+
+      await user.click(
+        screen.getByRole('button', { name: 'Siguiente posición de Bb' }),
+      )
+      expect(onVoicingChange).toHaveBeenCalledWith(1)
+
+      const insertButton = screen.getByRole('button', {
+        name: 'Insertar acorde Bb',
+      })
+      expect(insertButton).toBeDisabled()
+
+      // Active playing state switches to Detener with aria-pressed="true"
+      rerender(
+        <ChordDiagramCard
+          displaySymbol="Bb"
+          definition={def}
+          capo={0}
+          voicingIndex={0}
+          onPlayAudio={onPlayAudio}
+          isPlaying
+        />,
+      )
+      expect(
+        screen.getByRole('button', { name: 'Detener audio del acorde Bb' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('omits Play and Inspect buttons cleanly when definition is null (unavailable chord)', async () => {
+      const { container } = render(
+        <ChordDiagramCard
+          displaySymbol="C13b9"
+          definition={null}
+          capo={0}
+          voicingIndex={0}
+          onPlayAudio={vi.fn()}
+          onInspect={vi.fn()}
+        />,
+      )
+
+      expect(screen.getByText('Diagrama no disponible')).toBeInTheDocument()
+      expect(
+        container.querySelector('[data-slot="chord-audio-button"]'),
+      ).toBeNull()
+      expect(
+        container.querySelector('[data-slot="chord-inspect-button"]'),
+      ).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 })

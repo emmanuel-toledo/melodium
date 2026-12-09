@@ -6,6 +6,7 @@ import { HomeModuleCard } from '../components/HomeModuleCard'
 import { HomeWelcomeHeader } from '../components/HomeWelcomeHeader'
 import type { HomeUpcomingModuleItem } from '../interfaces/home.interface'
 import {
+  HOME_CHORD_LIBRARY_MODULE,
   HOME_COPY,
   HOME_HERO_MODULE,
   HOME_UPCOMING_MODULES,
@@ -46,6 +47,12 @@ export function HomePage() {
             signingOut={signingOut}
             onLogout={requestLogout}
             className="sm:col-span-2 lg:col-span-2"
+          />
+
+          <HomeModuleCard
+            item={HOME_CHORD_LIBRARY_MODULE}
+            disabled={signingOut}
+            className="sm:col-span-2 lg:col-span-6"
           />
 
           {HOME_UPCOMING_MODULES.map((module) => (
