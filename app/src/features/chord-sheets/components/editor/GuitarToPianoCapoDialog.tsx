@@ -12,7 +12,7 @@ import { Button } from '@/shared/components/shadcn/ui/button'
 import type { MusicalKey } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { transposeMusicalKey } from '../../utils/chordSheetContent'
-import { transposeChordSymbol } from '../../utils/chordTheory'
+import { transposeChordSymbol } from '@/shared/utils/chordTheory'
 
 export interface GuitarToPianoCapoDialogProps {
   open: boolean

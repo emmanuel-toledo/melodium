@@ -86,6 +86,33 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
+  it('Spec 009 AC-1: /chord-library sin sesión redirige a /login y con sesión monta Biblioteca de acordes', async () => {
+    await router.navigate('/chord-library')
+    const { unmount } = render(<App />)
+
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+    unmount()
+
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'user-1',
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
+    await router.navigate('/chord-library')
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Biblioteca de acordes',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('AC-5: / con sesión muestra el home dentro del shell del portal sin volver a iniciar sesión', async () => {
     useSessionStore.setState({
       isAuthenticated: true,

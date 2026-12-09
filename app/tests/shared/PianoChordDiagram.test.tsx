@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { describe, expect, it, vi } from 'vitest'
-import { ChordDiagramCard } from '@/features/chord-sheets/components/chords/ChordDiagramCard'
-import { PianoChordDiagram } from '@/features/chord-sheets/components/chords/PianoChordDiagram'
-import { resolveChordDiagram } from '@/features/chord-sheets/utils/chordCatalog'
+import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
+import { PianoChordDiagram } from '@/shared/components/ui/PianoChordDiagram'
+import { resolveChordDiagram } from '@/shared/utils/chordCatalog'
 
 function getPianoVoicing(symbol: string, index = 0) {
   const resolved = resolveChordDiagram(symbol, 'piano')
@@ -17,7 +17,7 @@ function getPianoVoicing(symbol: string, index = 0) {
   }
 }
 
-describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', () => {
+describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 / Spec 009)', () => {
   it('renders 2-octave SVG (14 white, 10 black keys), upright 1–5 fingerings, concentric root halo, canonical note strip, Spanish aria-label, and passes jest-axe', async () => {
     const { voicing } = getPianoVoicing('C', 0)
     const { container } = render(
@@ -40,7 +40,6 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
       container.querySelectorAll('[data-slot="piano-black-key"]'),
     ).toHaveLength(10)
 
-    // Concentric root halo ring rendered inside root marker (2 circles: outer halo + inner dot)
     const rootMarker = container.querySelector(
       '[data-slot="piano-root-marker"]',
     ) as SVGGElement
@@ -48,7 +47,6 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
     expect(rootMarker.querySelectorAll('circle')).toHaveLength(2)
     expect(rootMarker.textContent).toBe('1')
 
-    // Note strip & inversion caption
     const noteStrip = container.querySelector(
       '[data-slot="piano-note-strip"]',
     ) as HTMLElement
@@ -93,7 +91,6 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
     expect(diagrams[1]).toHaveAttribute('data-keys', '6,10,13')
     expect(diagrams[1]).toHaveAttribute('data-fingers', '1,3,5')
 
-    // F# root sits on a black key with concentric halo ring
     const fSharpRoot = diagrams[1].querySelector(
       '[data-slot="piano-root-marker"]',
     ) as SVGGElement
@@ -135,7 +132,6 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
     expect(bassMarkers[1]).toHaveAttribute('data-key', '6')
     expect(bassMarkers[1].textContent).toBe('5')
 
-    // Black-key bass marker uses high-contrast light fill
     expect(bassMarkers[1].querySelector('rect')?.getAttribute('class')).toContain(
       'fill-white',
     )
@@ -148,10 +144,12 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('ChordDiagramCard dispatches PianoChordDiagram, ignores leftHandedChords, suppresses capo hints, cycles inversions, and supports Insertar', async () => {
+  it('ChordDiagramCard dispatches PianoChordDiagram, ignores leftHandedChords, suppresses capo hints, supports Play/Inspect/Insertar, and cycles inversions', async () => {
     const user = userEvent.setup()
     const onInsert = vi.fn()
     const onVoicingChange = vi.fn()
+    const onPlayAudio = vi.fn()
+    const onInspect = vi.fn()
     const { definition } = getPianoVoicing('G', 0)
 
     const { container } = render(
@@ -164,6 +162,8 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
         voicingIndex={0}
         onVoicingChange={onVoicingChange}
         onInsert={onInsert}
+        onPlayAudio={onPlayAudio}
+        onInspect={onInspect}
       />,
     )
 
@@ -171,12 +171,22 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 FR-2 / FR-3)', ()
       '[data-slot="piano-chord-diagram"]',
     ) as SVGSVGElement
     expect(svg).toBeInTheDocument()
-    // Piano keyboard is never mirrored even when leftHanded=true
     expect(svg).not.toHaveAttribute('data-handedness')
     expect(svg.querySelector('g[transform*="scale(-1"]')).toBeNull()
-    // Capo pill and "Suena como" are suppressed for piano cards
     expect(screen.queryByText(/Capo/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Suena como/)).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: /Escuchar acorde G/ }),
+    )
+    expect(onPlayAudio).toHaveBeenCalledTimes(1)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /Ver detalles y todas las inversiones de G/,
+      }),
+    )
+    expect(onInspect).toHaveBeenCalledTimes(1)
 
     expect(screen.getByText('1/3')).toBeInTheDocument()
     await user.click(

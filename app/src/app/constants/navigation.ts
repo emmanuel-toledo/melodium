@@ -1,4 +1,5 @@
 import {
+  BookAudio,
   House,
   ListMusic,
   SixteenthNotes,
@@ -7,7 +8,7 @@ import {
 } from 'lucide-react'
 
 export interface PortalNavLinkItem {
-  id: 'home' | 'chord-sheets' | 'settings'
+  id: 'home' | 'chord-sheets' | 'chord-library' | 'settings'
   label: string
   to: string
   end: boolean
@@ -40,6 +41,13 @@ export const PORTAL_PRIMARY_NAV_LINKS: readonly PortalNavLinkItem[] = [
     to: '/chord-sheets',
     end: false,
     icon: SixteenthNotes,
+  },
+  {
+    id: 'chord-library',
+    label: 'Biblioteca de acordes',
+    to: '/chord-library',
+    end: false,
+    icon: BookAudio,
   },
 ] as const
 

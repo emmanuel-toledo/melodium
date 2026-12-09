@@ -63,7 +63,7 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
-  it('Spec 003 FR-2: renders Hojas de acordes as Link to /chord-sheets with "Disponible" badge and 4 upcoming buttons', () => {
+  it('Spec 009 FR-1: renders Hojas de acordes and Biblioteca de acordes as active Links with "Disponible" badges plus 4 upcoming buttons', () => {
     renderHomePage()
 
     expect(
@@ -76,6 +76,12 @@ describe('HomePage', () => {
     const heroLink = screen.getByRole('link', { name: /Hojas de acordes/ })
     expect(heroLink).toHaveAttribute('href', '/chord-sheets')
     expect(heroLink.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
+
+    const chordLibraryLink = screen.getByRole('link', {
+      name: /Biblioteca de acordes/,
+    })
+    expect(chordLibraryLink).toHaveAttribute('href', '/chord-library')
+    expect(chordLibraryLink.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
 
     const upcomingButtons = [
       screen.getByRole('button', { name: /Mis composiciones/ }),
@@ -91,11 +97,13 @@ describe('HomePage', () => {
       expect(button.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
     }
 
-    expect(screen.getByText('Disponible')).toBeInTheDocument()
+    expect(screen.getAllByText('Disponible')).toHaveLength(2)
     expect(screen.getAllByText('Próximamente')).toHaveLength(4)
 
     const chordPreview = screen.getByText('Am · G · C · F')
     expect(chordPreview).toHaveAttribute('aria-hidden', 'true')
+    const instrumentsPreview = screen.getByText('Guitarra · Piano')
+    expect(instrumentsPreview).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('Spec 002 FR-7 / Spec 003 FR-2: fires per-module Spanish toasts for upcoming cards without navigation and keeps focus', async () => {
@@ -168,6 +176,18 @@ describe('HomePage', () => {
     })
     fireEvent(heroLink, clickEvent)
     expect(clickEvent.defaultPrevented).toBe(true)
+
+    const chordLibraryLink = screen.getByRole('link', {
+      name: /Biblioteca de acordes/,
+    })
+    expect(chordLibraryLink).toHaveAttribute('aria-disabled', 'true')
+    expect(chordLibraryLink).toHaveAttribute('tabindex', '-1')
+    const libraryClickEvent = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+    })
+    fireEvent(chordLibraryLink, libraryClickEvent)
+    expect(libraryClickEvent.defaultPrevented).toBe(true)
 
     expect(
       screen.getByRole('button', { name: /Mis composiciones/ }),

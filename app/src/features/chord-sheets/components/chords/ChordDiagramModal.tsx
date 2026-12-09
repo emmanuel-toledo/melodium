@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import {
   Dialog,
@@ -6,15 +7,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/shadcn/ui/dialog'
-import { cn } from '@/shared/utils/cn'
-import type { InstrumentId } from '../../types/chordSheet.type'
+import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
+import { useChordAudio } from '@/shared/hooks/useChordAudio'
+import { stopChordAudio } from '@/shared/utils/chordAudio'
 import {
   getVoicingStorageKey,
   resolveChordDiagram,
-} from '../../utils/chordCatalog'
+} from '@/shared/utils/chordCatalog'
+import { cn } from '@/shared/utils/cn'
+import type { InstrumentId } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { formatSemitoneOffset } from '../../utils/chordSheetContent'
-import { ChordDiagramCard } from './ChordDiagramCard'
 import type { ChordInteractionEvent } from './ChordSheetReader'
 
 export interface ChordDiagramModalProps {
@@ -47,6 +50,9 @@ export function ChordDiagramModal({
   onVoicingChange,
   onClose,
 }: ChordDiagramModalProps) {
+  const { playingId, togglePlay } = useChordAudio()
+  const audioCleanupRef = useCallback(() => () => stopChordAudio(), [])
+
   const symbol = chord?.symbol ?? ''
   const originalSymbol = chord?.originalSymbol ?? ''
   const isTransposed = chord !== null && symbol !== originalSymbol
@@ -63,6 +69,9 @@ export function ChordDiagramModal({
     ? getVoicingStorageKey(instrument, canonicalSymbol)
     : undefined
   const voicingIndex = voicingKey ? (voicingBySymbol[voicingKey] ?? 0) : 0
+  const playId = voicingKey
+    ? `sheet-modal:${voicingKey}:${voicingIndex}:${effectiveCapo}`
+    : undefined
 
   const adaptationBadgeText =
     capoAdaptedFrom === null
@@ -78,7 +87,10 @@ export function ChordDiagramModal({
     <Dialog
       open={chord !== null}
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) {
+          stopChordAudio()
+          onClose()
+        }
       }}
     >
       <DialogContent
@@ -114,6 +126,7 @@ export function ChordDiagramModal({
 
         {chord !== null && (
           <div
+            ref={audioCleanupRef}
             className={cn(
               'mx-auto w-full',
               isPiano ? 'max-w-[300px]' : 'max-w-[240px]',
@@ -131,6 +144,15 @@ export function ChordDiagramModal({
                   ? (nextIndex) => onVoicingChange(voicingKey, nextIndex)
                   : undefined
               }
+              onPlayAudio={
+                resolved.definition && playId
+                  ? () =>
+                      togglePlay(playId, resolved.definition!, voicingIndex, {
+                        capo: effectiveCapo,
+                      })
+                  : undefined
+              }
+              isPlaying={playId !== undefined && playingId === playId}
             />
           </div>
         )}

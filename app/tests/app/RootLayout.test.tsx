@@ -38,6 +38,7 @@ function renderLayout(initialPath = '/') {
             handle: { hideSidebar: true },
           },
           { path: 'chord-sheets', element: <h1>Hojas de acordes</h1> },
+          { path: 'chord-library', element: <h1>Biblioteca de acordes</h1> },
           {
             path: 'estudio',
             element: <h1>Estudio</h1>,
@@ -153,6 +154,35 @@ describe('RootLayout (Spec 004 FR-1..FR-6)', () => {
       left: 0,
       behavior: 'instant',
     })
+
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 0,
+    })
+  })
+
+  it('preserva el desplazamiento al cerrar un modal con el mismo pathname mediante POP (Spec 009 FR-4 / EC-4)', async () => {
+    const scrollToSpy = vi.mocked(window.scrollTo)
+    const { router } = renderLayout('/chord-library')
+    scrollToSpy.mockClear()
+
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      value: 720,
+    })
+
+    await act(async () => {
+      await router.navigate('/chord-library?chord=Am', {
+        preventScrollReset: true,
+      })
+    })
+    scrollToSpy.mockClear()
+
+    await act(async () => {
+      await router.navigate(-1)
+    })
+
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 720)
 
     Object.defineProperty(window, 'scrollY', {
       configurable: true,

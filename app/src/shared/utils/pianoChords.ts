@@ -1,13 +1,19 @@
+import { MAJOR_MUSICAL_KEYS } from '@/shared/constants/instruments'
 import type {
-  ChordQualityId,
   PianoChordDefinition,
   PianoChordVoicing,
+} from '@/shared/interfaces/chordDiagram.interface'
+import type {
+  ChordQualityId,
+  MajorMusicalKey,
   PianoFinger,
   PianoHand,
-} from '../interfaces/chordDiagram.interface'
-import type { MajorMusicalKey } from '../types/chordSheet.type'
-import { MAJOR_MUSICAL_KEYS } from './chordSheetConstants'
-import { NOTE_TO_SEMITONE, QUALITY_SUFFIX } from './chordTheory'
+} from '@/shared/types/music.type'
+import {
+  CHORD_QUALITIES,
+  NOTE_TO_SEMITONE,
+  QUALITY_SUFFIX,
+} from '@/shared/utils/chordTheory'
 
 /** Chromatic intervals (semitones from root) for all 11 canonical piano chord qualities. */
 export const PIANO_CHORD_INTERVALS: Record<ChordQualityId, readonly number[]> =
@@ -33,6 +39,8 @@ const INVERSION_LABELS = [
 ] as const
 
 const MAX_PIANO_KEY = 23
+const PIANO_STANDARD_BASE_MIDI = 60 // C4 (Middle C)
+const PIANO_SLASH_BASE_MIDI = 48 // C3 (warm left-hand bass + centered right-hand chord)
 
 /** Formats a chromatic key index (`0..23`) into its canonical `#` note name. */
 export function formatPianoNoteName(keyIndex: number): MajorMusicalKey {
@@ -41,12 +49,7 @@ export function formatPianoNoteName(keyIndex: number): MajorMusicalKey {
 
 /**
  * Deterministic ergonomic Right Hand (`MD`) piano fingering solver (`1–5`)
- * derived strictly from adjacent semitone gaps (`Spec 008 FR-2 / D10`):
- * - 2 notes: `[1, 5]` for perfect 5th (`gap1 >= 6`), `[1, 4]` for perfect 4th (`gap1 <= 5`).
- * - 3 notes: `[1, 2, 5]` when `gap2 >= 5 && gap1 <= 4` (1st inv major/minor, sus2 root, sus4 1st inv, dim 1st inv);
- *   `[1, 4, 5]` when `gap1 >= 5 && gap2 <= 2` (sus4 root, sus2 2nd inv); `[1, 3, 5]` otherwise.
- * - 4 notes: `[1, 3, 4, 5]` when `gap1 >= 5 && gap2 <= 2 && gap3 <= 2` (add9 3rd inv);
- *   `[1, 2, 4, 5]` when `gap3 <= 2` (1st inv 7/maj7/m7, 2nd inv add9); `[1, 2, 3, 5]` otherwise.
+ * derived strictly from adjacent semitone gaps (`Spec 008 FR-2 / D10`).
  */
 export function computeRightHandFingers(
   rhKeys: readonly number[],
@@ -100,8 +103,7 @@ function buildStandardPianoVoicings(
       ...baseKeys.slice(0, inversion).map((k) => k + 12),
     ]
     const keys = normalizeOctaveWindow(rotated)
-    const rootKey =
-      keys.find((k) => k % 12 === rootSemitone) ?? keys[0]
+    const rootKey = keys.find((k) => k % 12 === rootSemitone) ?? keys[0]
     const fingers = computeRightHandFingers(keys)
     const hands: readonly PianoHand[] = keys.map(() => 'right')
     const notes = keys.map(formatPianoNoteName)
@@ -125,9 +127,8 @@ function buildPianoChordCatalog(): readonly PianoChordDefinition[] {
   for (const root of MAJOR_MUSICAL_KEYS) {
     const rootSemitone = NOTE_TO_SEMITONE[root]
 
-    for (const quality of Object.keys(
-      PIANO_CHORD_INTERVALS,
-    ) as ChordQualityId[]) {
+    for (const qualityOption of CHORD_QUALITIES) {
+      const quality = qualityOption.id
       const symbol = `${root}${QUALITY_SUFFIX[quality]}`
       catalog.push({
         instrument: 'piano',
@@ -147,12 +148,7 @@ export const PIANO_CHORD_CATALOG: readonly PianoChordDefinition[] =
   buildPianoChordCatalog()
 
 /**
- * Dynamically constructs a two-hand slash-bass Piano chord definition (`Spec 008 FR-2 / D3`):
- * - Left Hand (`MI`, finger `5`) plays `bassKey = bassSemitone` (`0..11`).
- * - Right Hand (`MD`, ergonomic `1–5`) plays the complete base chord strictly above
- *   `bassKey` inside `[bassKey + 1 .. 23]` (duplicating the bass pitch class an octave
- *   above at `bassKey + 12` when it is also a chord tone).
- * - Exposes a second distinct upper `MD` inversion when it also fits inside `0..23`.
+ * Dynamically constructs a two-hand slash-bass Piano chord definition (`Spec 008 FR-2 / D3`).
  */
 export function buildPianoSlashChordDefinition(
   baseDefinition: PianoChordDefinition,
@@ -163,7 +159,6 @@ export function buildPianoSlashChordDefinition(
   const bassNoteName = formatPianoNoteName(bassKey)
   const intervals = PIANO_CHORD_INTERVALS[baseDefinition.quality]
 
-  // Place every base pitch class at its lowest key strictly above `bassKey` (<= bassKey + 12 <= 23).
   const upperCloseKeys = intervals
     .map((interval) => {
       const pc = (rootSemitone + interval) % 12
@@ -173,7 +168,6 @@ export function buildPianoSlashChordDefinition(
 
   const upperCandidates: number[][] = [upperCloseKeys]
 
-  // Check if the next upper inversion strictly above `bassKey` also fits inside `0..23`.
   if (upperCloseKeys.length >= 2) {
     const rotated = [...upperCloseKeys.slice(1), upperCloseKeys[0] + 12]
     if (
@@ -194,8 +188,7 @@ export function buildPianoSlashChordDefinition(
         'left',
         ...rhKeys.map((): PianoHand => 'right'),
       ]
-      const rootKey =
-        rhKeys.find((k) => k % 12 === rootSemitone) ?? rhKeys[0]
+      const rootKey = rhKeys.find((k) => k % 12 === rootSemitone) ?? rhKeys[0]
       const notes = keys.map(formatPianoNoteName)
       const label = hasMultiple
         ? `Bajo en ${bassNoteName} (Pos. ${index + 1})`
@@ -220,4 +213,19 @@ export function buildPianoSlashChordDefinition(
     quality: baseDefinition.quality,
     voicings,
   }
+}
+
+/**
+ * Maps a 2-octave piano voicing (`0..23`) into strictly ascending MIDI pitches (`Spec 009 FR-8`):
+ * - Two-hand slash voicings anchor at `C3 = 48` (warm left-hand bass + centered right-hand chord).
+ * - Standard single-hand voicings anchor at `C4 = 60` (Middle C register).
+ */
+export function getPianoVoicingMidiNotes(
+  voicing: PianoChordVoicing,
+): readonly number[] {
+  const baseMidi =
+    voicing.bassKey !== undefined
+      ? PIANO_SLASH_BASE_MIDI
+      : PIANO_STANDARD_BASE_MIDI
+  return voicing.keys.map((keyIndex) => baseMidi + keyIndex)
 }

@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookAudio,
   FileMusic,
   FolderOpen,
   Guitar,
@@ -18,6 +19,7 @@ import type { HomeModuleIconKey } from '../types/home.type'
 
 const MODULE_ICONS: Record<HomeModuleIconKey, LucideIcon> = {
   music: Music2,
+  'book-audio': BookAudio,
   'folder-music': FolderOpen,
   'list-music': ListMusic,
   guitar: Guitar,
@@ -44,6 +46,7 @@ export function HomeModuleCard({
 }: HomeModuleCardProps) {
   const Icon = MODULE_ICONS[item.icon]
   const isHero = item.variant === 'hero'
+  const isActive = item.variant === 'active'
   const isNavigable = item.to !== undefined
 
   const sharedStyle = isHero
@@ -58,7 +61,9 @@ export function HomeModuleCard({
     'motion-reduce:transition-none motion-reduce:transform-none',
     isHero
       ? 'min-h-56 text-white shadow-xl shadow-primary/20 ring-1 ring-white/15 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-primary/25 active:translate-y-0'
-      : 'min-h-40 bg-card text-card-foreground ring-1 ring-foreground/10 hover:-translate-y-0.5 hover:bg-accent/35 hover:ring-primary/35 active:translate-y-0 dark:hover:bg-accent/20',
+      : isActive
+        ? 'min-h-40 bg-card text-card-foreground shadow-xs ring-1 ring-primary/25 hover:-translate-y-0.5 hover:bg-accent/35 hover:ring-primary/45 active:translate-y-0 dark:hover:bg-accent/20'
+        : 'min-h-40 bg-card text-card-foreground ring-1 ring-foreground/10 hover:-translate-y-0.5 hover:bg-accent/35 hover:ring-primary/35 active:translate-y-0 dark:hover:bg-accent/20',
     disabled && 'pointer-events-none opacity-60',
     className,
   )
@@ -85,10 +90,11 @@ export function HomeModuleCard({
         </span>
 
         <Badge
-          variant={isHero ? 'outline' : 'secondary'}
+          variant={isHero || isActive ? 'outline' : 'secondary'}
           className={cn(
             'h-auto px-2.5 py-1 text-xs',
             isHero && 'border-white/25 bg-white/15 text-white',
+            isActive && 'border-primary/30 bg-primary/10 text-primary',
           )}
         >
           {item.badgeLabel}
@@ -121,7 +127,12 @@ export function HomeModuleCard({
           {item.decorativePreview !== undefined && (
             <span
               aria-hidden="true"
-              className="inline-flex w-fit items-center rounded-xl bg-white/12 px-3.5 py-2 font-mono text-xs font-semibold tracking-wider text-white/95 ring-1 ring-white/20"
+              className={cn(
+                'inline-flex w-fit items-center rounded-xl px-3.5 py-2 font-mono text-xs font-semibold tracking-wider ring-1',
+                isHero
+                  ? 'bg-white/12 text-white/95 ring-white/20'
+                  : 'bg-muted/75 text-foreground/90 ring-border/80',
+              )}
             >
               {item.decorativePreview}
             </span>
@@ -129,7 +140,12 @@ export function HomeModuleCard({
           {isNavigable && (
             <span
               aria-hidden="true"
-              className="inline-flex size-9 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+              className={cn(
+                'inline-flex size-9 items-center justify-center rounded-full ring-1 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none',
+                isHero
+                  ? 'bg-white/15 text-white ring-white/25'
+                  : 'bg-primary/10 text-primary ring-primary/25',
+              )}
             >
               <ArrowRight className="size-4" />
             </span>

@@ -1,5 +1,7 @@
-import type { InstrumentId } from '../types/chordSheet.type'
+import { formatInstrument } from '@/shared/utils/instruments'
 import { CHORD_SHEET_COPY } from './chordSheetConstants'
+
+export { formatInstrument }
 
 const shortDateFormatter = new Intl.DateTimeFormat('es', {
   day: 'numeric',
@@ -14,15 +16,6 @@ const timeFormatter = new Intl.DateTimeFormat('es', {
 })
 
 const numberFormatter = new Intl.NumberFormat('es')
-
-export function formatInstrument(instrument: InstrumentId): string {
-  switch (instrument) {
-    case 'guitar':
-      return CHORD_SHEET_COPY.instrumentGuitar
-    case 'piano':
-      return CHORD_SHEET_COPY.instrumentPiano
-  }
-}
 
 export function formatCapo(capo: number): string {
   return capo === 0 ? CHORD_SHEET_COPY.noCapo : `Traste ${capo}`

@@ -26,6 +26,18 @@ export const HOME_HERO_MODULE: HomeNavModuleItem = {
   decorativePreview: 'Am · G · C · F',
 }
 
+export const HOME_CHORD_LIBRARY_MODULE: HomeNavModuleItem = {
+  id: 'chord-library',
+  to: '/chord-library',
+  title: 'Biblioteca de acordes',
+  description:
+    'Explora, filtra y escucha acordes con sus digitaciones e inversiones por instrumento.',
+  badgeLabel: 'Disponible',
+  variant: 'active',
+  icon: 'book-audio',
+  decorativePreview: 'Guitarra · Piano',
+}
+
 export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
   {
     id: 'compositions',
@@ -75,5 +87,6 @@ export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
 
 export const HOME_MODULES = [
   HOME_HERO_MODULE,
+  HOME_CHORD_LIBRARY_MODULE,
   ...HOME_UPCOMING_MODULES,
 ] as const

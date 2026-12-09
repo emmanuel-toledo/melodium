@@ -10,12 +10,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/shadcn/ui/select";
-import { cn } from "@/shared/utils/cn";
+import { ChordDiagramCard } from "@/shared/components/ui/ChordDiagramCard";
+import { InstrumentIcon } from "@/shared/components/ui/InstrumentIcon";
+import { useChordAudio } from "@/shared/hooks/useChordAudio";
+import type { ChordLibraryFilterState } from "@/shared/interfaces/chordDiagram.interface";
 import type {
-  ChordLibraryFilterState,
   ChordQualityFilter,
   ChordRootFilter,
-} from "../../interfaces/chordDiagram.interface";
+} from "@/shared/types/music.type";
+import {
+  CHORD_CATALOG_BY_INSTRUMENT,
+  CHORD_QUALITIES,
+  DEFAULT_CHORD_LIBRARY_FILTERS,
+  filterChordLibrary,
+  getVoicingStorageKey,
+} from "@/shared/utils/chordCatalog";
+import { cn } from "@/shared/utils/cn";
 import type { InstrumentId } from "../../types/chordSheet.type";
 import {
   CHORD_LIBRARY_BATCH_SIZE,
@@ -23,15 +33,6 @@ import {
   MAJOR_MUSICAL_KEYS,
 } from "../../utils/chordSheetConstants";
 import { formatInstrument } from "../../utils/formatChordSheet";
-import {
-  CHORD_CATALOG_BY_INSTRUMENT,
-  CHORD_QUALITIES,
-  DEFAULT_CHORD_LIBRARY_FILTERS,
-  filterChordLibrary,
-  getVoicingStorageKey,
-} from "../../utils/chordCatalog";
-import { ChordDiagramCard } from "../chords/ChordDiagramCard";
-import { InstrumentIcon } from "../common/InstrumentIcon";
 
 export interface ChordLibraryPanelProps {
   instrument: InstrumentId;
@@ -73,6 +74,7 @@ export function ChordLibraryPanel({
   const headingId = useId();
   const searchId = useId();
   const qualityId = useId();
+  const { playingId, togglePlay } = useChordAudio();
 
   const [internalFilters, setInternalFilters] =
     useState<ChordLibraryFilterState>(DEFAULT_CHORD_LIBRARY_FILTERS);
@@ -322,6 +324,8 @@ export function ChordLibraryPanel({
           >
             {displayedChords.map((chord) => {
               const voicingKey = getVoicingStorageKey(instrument, chord.symbol);
+              const voicingIndex = voicingBySymbol[voicingKey] ?? 0;
+              const playId = `editor-lib:${voicingKey}:${voicingIndex}:${effectiveCapo}`;
               return (
                 <ChordDiagramCard
                   key={voicingKey}
@@ -329,10 +333,16 @@ export function ChordLibraryPanel({
                   definition={chord}
                   instrument={instrument}
                   capo={effectiveCapo}
-                  voicingIndex={voicingBySymbol[voicingKey] ?? 0}
+                  voicingIndex={voicingIndex}
                   onVoicingChange={(nextIndex) =>
                     onVoicingChange(voicingKey, nextIndex)
                   }
+                  onPlayAudio={() =>
+                    togglePlay(playId, chord, voicingIndex, {
+                      capo: effectiveCapo,
+                    })
+                  }
+                  isPlaying={playingId === playId}
                   onInsert={onInsertChord}
                   disabled={disabled}
                 />

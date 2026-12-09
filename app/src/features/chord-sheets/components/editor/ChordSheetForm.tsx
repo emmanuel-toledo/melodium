@@ -1,4 +1,10 @@
-import { useDeferredValue, useId, useRef, useState } from 'react'
+import {
+  useCallback,
+  useDeferredValue,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Controller,
@@ -16,6 +22,7 @@ import {
 } from '@/shared/components/shadcn/ui/sheet'
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { usePreferencesStore } from '@/shared/stores/preferences.store'
+import { stopChordAudio } from '@/shared/utils/chordAudio'
 import { cn } from '@/shared/utils/cn'
 import { useUnsavedChanges } from '../../hooks/useUnsavedChanges'
 import type {
@@ -226,6 +233,7 @@ export function ChordSheetForm({
   const [mobileDrawer, setMobileDrawer] = useState<
     'chords' | 'metadata' | null
   >(null)
+  const audioCleanupRef = useCallback(() => () => stopChordAudio(), [])
 
   const effectiveViewInstrument: InstrumentId =
     viewMode === 'read'
@@ -337,6 +345,7 @@ export function ChordSheetForm({
   }
 
   const handleViewModeChange = (nextMode: ChordSheetEditorViewMode) => {
+    stopChordAudio()
     setHoveredChord(null)
     setModalChord(null)
     if (nextMode === 'write') {
@@ -346,6 +355,7 @@ export function ChordSheetForm({
   }
 
   const handleReadViewInstrumentChange = (nextInstrument: InstrumentId) => {
+    stopChordAudio()
     setHoveredChord(null)
     setModalChord(null)
     setReadViewInstrumentOverride(
@@ -355,6 +365,7 @@ export function ChordSheetForm({
 
   const handleInstrumentChange = (nextInstrument: InstrumentId) => {
     if (isSubmitting || nextInstrument === watchedInstrument) return
+    stopChordAudio()
 
     if (nextInstrument === 'guitar') {
       setValue('instrument', 'guitar', {
@@ -477,6 +488,7 @@ export function ChordSheetForm({
   }
 
   const handleTransposeSemitonesChange = (nextSemitones: number) => {
+    stopChordAudio()
     setHoveredChord(null)
     setTransposeSemitones(
       Math.min(
@@ -896,6 +908,7 @@ export function ChordSheetForm({
   return (
     <>
       <form
+        ref={audioCleanupRef}
         id={formId}
         noValidate
         onKeyDown={(event) => {
