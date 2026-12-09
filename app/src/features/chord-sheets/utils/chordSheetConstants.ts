@@ -1,27 +1,34 @@
 import {
+  DEFAULT_INSTRUMENT,
+  INSTRUMENT_IDS,
+  MAJOR_MUSICAL_KEYS,
+  MINOR_MUSICAL_KEYS,
+  MUSICAL_KEYS,
+} from '@/shared/constants/instruments'
+import {
   DEFAULT_READER_FONT_SCALE,
   READER_FONT_SCALES,
 } from '@/shared/constants/preferences'
+import { getInstrumentMetadata } from '@/shared/utils/instruments'
 import type {
   ChordSheetSort,
   ChordSheetSortColumn,
   ChordSheetSortDirection,
   InstrumentId,
-  MajorMusicalKey,
-  MinorMusicalKey,
   MusicalKey,
 } from '../types/chordSheet.type'
 
-export { DEFAULT_READER_FONT_SCALE, READER_FONT_SCALES }
+export {
+  DEFAULT_INSTRUMENT,
+  DEFAULT_READER_FONT_SCALE,
+  INSTRUMENT_IDS,
+  MAJOR_MUSICAL_KEYS,
+  MINOR_MUSICAL_KEYS,
+  MUSICAL_KEYS,
+  READER_FONT_SCALES,
+}
 
 export const COMPOSITION_TYPE_CHORD_SHEET = 'chord-sheet' as const
-
-export const INSTRUMENT_IDS: readonly InstrumentId[] = [
-  'guitar',
-  'piano',
-] as const
-
-export const DEFAULT_INSTRUMENT: InstrumentId = 'guitar'
 
 /** Radix Select sentinel for unselected optional key (never `""`, D24). */
 export const NO_KEY_VALUE = 'none' as const
@@ -33,41 +40,6 @@ export const ALL_KEYS_FILTER_VALUE = 'all' as const
 export const DEFAULT_SORT: ChordSheetSort = 'updated-desc'
 
 export const MAX_TABLE_CHORD_PREVIEW = 5 as const
-
-export const MAJOR_MUSICAL_KEYS: readonly MajorMusicalKey[] = [
-  'C',
-  'C#',
-  'D',
-  'D#',
-  'E',
-  'F',
-  'F#',
-  'G',
-  'G#',
-  'A',
-  'A#',
-  'B',
-] as const
-
-export const MINOR_MUSICAL_KEYS: readonly MinorMusicalKey[] = [
-  'Cm',
-  'C#m',
-  'Dm',
-  'D#m',
-  'Em',
-  'Fm',
-  'F#m',
-  'Gm',
-  'G#m',
-  'Am',
-  'A#m',
-  'Bm',
-] as const
-
-export const MUSICAL_KEYS: readonly MusicalKey[] = [
-  ...MAJOR_MUSICAL_KEYS,
-  ...MINOR_MUSICAL_KEYS,
-] as const
 
 export const CAPO_FRETS: readonly number[] = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
@@ -362,10 +334,10 @@ export const CHORD_SHEET_COPY = {
   transposeSubmitKeepOriginal: 'Guardar tono original',
   toastTranspositionApplied: (offset: string) =>
     `Transposición aplicada (${offset} st). Guarda los cambios para conservarla.`,
-  chordModalDescription: (symbol: string, instrument: InstrumentId = 'guitar') =>
-    instrument === 'piano'
-      ? `Diagrama de teclado para el acorde ${symbol}.`
-      : `Diagrama de digitación para el acorde ${symbol}.`,
+  chordModalDescription: (
+    symbol: string,
+    instrument: InstrumentId = 'guitar',
+  ) => getInstrumentMetadata(instrument).modalDescription(symbol),
   readModeInsertDisabledHint:
     'Cambia a Escritura para insertar acordes en el contenido.',
 

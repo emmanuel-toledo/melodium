@@ -1,11 +1,11 @@
-import type { UsedChordItem } from '../interfaces/chordDiagram.interface'
-import type { InstrumentId } from '../types/chordSheet.type'
-import { CHORD_SHEET_LIMITS } from './chordSheetConstants'
-import { extractChordTokens } from './detectMusicalKey'
 import {
   normalizeChordAccidentals,
   resolveChordDiagram,
-} from './chordCatalog'
+} from '@/shared/utils/chordCatalog'
+import type { UsedChordItem } from '../interfaces/chordSheet.interface'
+import type { InstrumentId } from '../types/chordSheet.type'
+import { CHORD_SHEET_LIMITS } from './chordSheetConstants'
+import { extractChordTokens } from './detectMusicalKey'
 
 /**
  * Extracts unique written chord symbols from `content` in order of first

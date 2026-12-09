@@ -18,7 +18,7 @@ import type {
 } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY, NO_KEY_VALUE } from '../../utils/chordSheetConstants'
 import { formatCapo, formatInstrument } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 
 export interface ChordSheetEditorHeaderProps {
   mode: ChordSheetFormMode

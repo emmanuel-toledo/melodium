@@ -1,12 +1,13 @@
 import { useId } from 'react'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
+import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
+import { useChordAudio } from '@/shared/hooks/useChordAudio'
+import { getVoicingStorageKey } from '@/shared/utils/chordCatalog'
 import { cn } from '@/shared/utils/cn'
-import type { UsedChordItem } from '../../interfaces/chordDiagram.interface'
+import type { UsedChordItem } from '../../interfaces/chordSheet.interface'
 import type { InstrumentId } from '../../types/chordSheet.type'
-import { getVoicingStorageKey } from '../../utils/chordCatalog'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { formatSemitoneOffset } from '../../utils/chordSheetContent'
-import { ChordDiagramCard } from './ChordDiagramCard'
 
 export interface UsedChordsPanelProps {
   usedChords: readonly UsedChordItem[]
@@ -41,6 +42,7 @@ export function UsedChordsPanel({
   variant = 'desktop',
 }: UsedChordsPanelProps) {
   const headingId = useId()
+  const { playingId, togglePlay } = useChordAudio()
   const isEmbedded = variant === 'drawer' || variant === 'studio'
   const isPiano = instrument === 'piano'
   const effectiveCapo = isPiano ? 0 : capo
@@ -150,6 +152,9 @@ export function UsedChordsPanel({
             const voicingIndex = voicingKey
               ? (voicingBySymbol[voicingKey] ?? 0)
               : 0
+            const playId = voicingKey
+              ? `used:${voicingKey}:${voicingIndex}:${effectiveCapo}`
+              : undefined
 
             return (
               <ChordDiagramCard
@@ -165,6 +170,15 @@ export function UsedChordsPanel({
                     ? (nextIndex) => onVoicingChange(voicingKey, nextIndex)
                     : undefined
                 }
+                onPlayAudio={
+                  definition && playId
+                    ? () =>
+                        togglePlay(playId, definition, voicingIndex, {
+                          capo: effectiveCapo,
+                        })
+                    : undefined
+                }
+                isPlaying={playId !== undefined && playingId === playId}
                 onInsert={onInsertChord}
                 disabled={disabled}
               />

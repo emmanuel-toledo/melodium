@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest'
+import { MAJOR_MUSICAL_KEYS } from '@/shared/constants/instruments'
 import {
   DEFAULT_CHORD_LIBRARY_FILTERS,
   filterChordLibrary,
   getVoicingStorageKey,
   resolveChordDiagram,
-} from '@/features/chord-sheets/utils/chordCatalog'
-import { MAJOR_MUSICAL_KEYS } from '@/features/chord-sheets/utils/chordSheetConstants'
-import { NOTE_TO_SEMITONE } from '@/features/chord-sheets/utils/chordTheory'
+} from '@/shared/utils/chordCatalog'
+import { NOTE_TO_SEMITONE } from '@/shared/utils/chordTheory'
 import {
   computeRightHandFingers,
   formatPianoNoteName,
+  getPianoVoicingMidiNotes,
   PIANO_CHORD_CATALOG,
   PIANO_CHORD_INTERVALS,
-} from '@/features/chord-sheets/utils/pianoChords'
+} from '@/shared/utils/pianoChords'
 
-describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords (Spec 008 FR-2)', () => {
-  it('contains all 132 canonical piano chords (12 roots × 11 qualities) satisfying every geometric, pitch-class, and fingering invariant', () => {
+describe('pianoChords catalog, MIDI pitches, ergonomic 1–5 fingerings & dynamic slash chords (Spec 008 / Spec 009)', () => {
+  it('contains all 132 canonical piano chords (12 roots × 11 qualities) satisfying every geometric, pitch-class, MIDI, and fingering invariant', () => {
     expect(PIANO_CHORD_CATALOG).toHaveLength(132)
 
     const seenSymbols = new Set<string>()
@@ -55,6 +56,10 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
           expect(voicing.notes[i]).toBe(formatPianoNoteName(voicing.keys[i]))
         }
 
+        // Standard right-hand voicings anchor at C4 = 60 and remain strictly ascending
+        const midiNotes = getPianoVoicingMidiNotes(voicing)
+        expect(midiNotes).toEqual(voicing.keys.map((key) => 60 + key))
+
         // Exact pitch-class set and valid rootKey
         const actualPitchClasses = new Set(voicing.keys.map((k) => k % 12))
         expect(actualPitchClasses).toEqual(expectedPitchClasses)
@@ -75,38 +80,32 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
       return resolved.definition.voicings
     }
 
-    // Major triads: root [1,3,5], 1st inv [1,2,5], 2nd inv [1,3,5]
     expect(getVoicings('C').map((v) => v.fingers)).toEqual([
       [1, 3, 5],
       [1, 2, 5],
       [1, 3, 5],
     ])
 
-    // Minor triads: 1st inv (gaps 4, 5) MUST also yield [1, 2, 5]
     expect(getVoicings('Cm').map((v) => v.fingers)).toEqual([
       [1, 3, 5],
       [1, 2, 5],
       [1, 3, 5],
     ])
 
-    // Sus4: root (gaps 5, 2) -> [1, 4, 5]; 1st inv (gaps 2, 5) -> [1, 2, 5]; 2nd inv (gaps 5, 5) -> [1, 3, 5]
     expect(getVoicings('Csus4').map((v) => v.fingers)).toEqual([
       [1, 4, 5],
       [1, 2, 5],
       [1, 3, 5],
     ])
 
-    // Sus2: root (gaps 2, 5) -> [1, 2, 5]; 1st inv (gaps 5, 5) -> [1, 3, 5]; 2nd inv (gaps 5, 2) -> [1, 4, 5]
     expect(getVoicings('Csus2').map((v) => v.fingers)).toEqual([
       [1, 2, 5],
       [1, 3, 5],
       [1, 4, 5],
     ])
 
-    // Diminished 1st inversion (gaps 3, 6) -> [1, 2, 5]
     expect(getVoicings('Cdim')[1]?.fingers).toEqual([1, 2, 5])
 
-    // Seventh chords: root [1,2,3,5], 1st inv (gap3=2) -> [1,2,4,5], 2nd/3rd inv
     expect(getVoicings('C7').map((v) => v.fingers)).toEqual([
       [1, 2, 3, 5],
       [1, 2, 4, 5],
@@ -114,7 +113,6 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
       [1, 2, 3, 5],
     ])
 
-    // add9: 2nd inv (gap3=2) -> [1,2,4,5], 3rd inv (gaps 5,2,2) -> [1,3,4,5]
     expect(getVoicings('Cadd9').map((v) => v.fingers)).toEqual([
       [1, 2, 3, 5],
       [1, 2, 3, 5],
@@ -122,18 +120,16 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
       [1, 3, 4, 5],
     ])
 
-    // Power chord ('5'): root (gap 7) -> [1, 5], 1st inv (gap 5) -> [1, 4]
     expect(getVoicings('C5').map((v) => v.fingers)).toEqual([
       [1, 5],
       [1, 4],
     ])
 
-    // Fallback for uncommon lengths
     expect(computeRightHandFingers([0])).toEqual([1])
     expect(computeRightHandFingers([0, 2, 4, 7, 11])).toEqual([1, 2, 3, 4, 5])
   })
 
-  it('exhaustively validates all 1,452 dynamic two-hand piano slash chords (12 × 11 × 11) with MI 5 bass and strictly above MD voicing in 0..23', () => {
+  it('exhaustively validates all 1,452 dynamic two-hand piano slash chords (12 × 11 × 11) with MI 5 bass (C3 anchor) and strictly above MD voicing in 0..23', () => {
     let slashCount = 0
 
     for (const def of PIANO_CHORD_CATALOG) {
@@ -152,7 +148,8 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
         expect(resolved.isBaseFallback).toBe(false)
         expect(resolved.definition).not.toBeNull()
         expect(resolved.definition?.instrument).toBe('piano')
-        if (!resolved.definition || resolved.definition.instrument !== 'piano') continue
+        if (!resolved.definition || resolved.definition.instrument !== 'piano')
+          continue
 
         const slashDef = resolved.definition
         expect(slashDef.symbol).toBe(`${def.symbol}/${bass}`)
@@ -165,6 +162,11 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
           expect(v.keys[0]).toBe(bassSemitone)
           expect(v.hands[0]).toBe('left')
           expect(v.fingers[0]).toBe(5)
+
+          // Two-hand slash voicings anchor at C3 = 48
+          expect(getPianoVoicingMidiNotes(v)).toEqual(
+            v.keys.map((key) => 48 + key),
+          )
 
           const rhKeys = v.keys.slice(1)
           expect(rhKeys).toHaveLength(expectedIntervals.length)
@@ -202,7 +204,6 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
   })
 
   it('resolves concrete piano slash chords, enharmonics, aliases, redundant root slash, and unavailable symbols cleanly', () => {
-    // G/B duplicates B one octave up in MD -> keys [11, 14, 19, 23]
     const gb = resolveChordDiagram('G/B', 'piano')
     expect(gb.definition?.instrument).toBe('piano')
     if (gb.definition?.instrument === 'piano') {
@@ -215,26 +216,27 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
         rootKey: 19,
         notes: ['B', 'D', 'G', 'B'],
       })
+      // C3(48) + [11, 14, 19, 23] = B3(59), D4(62), G4(67), B4(71)
+      expect(getPianoVoicingMidiNotes(gb.definition.voicings[0])).toEqual([
+        59, 62, 67, 71,
+      ])
     }
 
-    // Extreme upper-register slash chord A#maj7/B stays strictly within 0..23
     const highSlash = resolveChordDiagram('A#maj7/B', 'piano')
     expect(highSlash.definition?.instrument).toBe('piano')
     if (highSlash.definition?.instrument === 'piano') {
-      expect(highSlash.definition.voicings[0]?.keys.at(-1)).toBeLessThanOrEqual(
-        23,
-      )
+      expect(
+        highSlash.definition.voicings[0]?.keys.at(-1),
+      ).toBeLessThanOrEqual(23)
       expect(highSlash.definition.voicings[0]?.bassKey).toBe(11)
     }
 
-    // Flat & Unicode spellings
     const bbSlash = resolveChordDiagram('Bb/D', 'piano')
     expect(bbSlash.definition?.symbol).toBe('A#/D')
 
     const unicodeSharp = resolveChordDiagram('F♯m/C♯', 'piano')
     expect(unicodeSharp.definition?.symbol).toBe('F#m/C#')
 
-    // Redundant bass === root (G/G) resolves as standard G without bassKey
     const sameBass = resolveChordDiagram('G/G', 'piano')
     expect(sameBass.isBaseFallback).toBe(false)
     expect(sameBass.definition?.symbol).toBe('G')
@@ -242,7 +244,6 @@ describe('pianoChords catalog, ergonomic 1–5 fingerings & dynamic slash chords
       expect(sameBass.definition.voicings[0]?.bassKey).toBeUndefined()
     }
 
-    // Exotic / unsupported chord returns null definition safely
     const exotic = resolveChordDiagram('C13b9', 'piano')
     expect(exotic.definition).toBeNull()
   })

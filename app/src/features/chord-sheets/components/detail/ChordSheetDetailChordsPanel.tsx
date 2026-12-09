@@ -7,7 +7,7 @@ import {
   SheetTitle,
 } from '@/shared/components/shadcn/ui/sheet'
 import { cn } from '@/shared/utils/cn'
-import type { UsedChordItem } from '../../interfaces/chordDiagram.interface'
+import type { UsedChordItem } from '../../interfaces/chordSheet.interface'
 import type { InstrumentId } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 import { UsedChordsPanel } from '../chords/UsedChordsPanel'

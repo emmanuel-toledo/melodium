@@ -363,7 +363,8 @@ body {
 @media (prefers-reduced-transparency: reduce) {
   [data-slot='app-header'],
   [data-slot='detail-studio-bar'],
-  [data-slot='editor-studio-bar'] {
+  [data-slot='editor-studio-bar'],
+  [data-slot='chord-library-toolbar'] {
     background-color: var(--background);
     backdrop-filter: none;
   }

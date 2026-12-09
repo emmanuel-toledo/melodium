@@ -1,15 +1,15 @@
+import { MAJOR_MUSICAL_KEYS } from '@/shared/constants/instruments'
 import type {
   ChordBarre,
-  ChordQualityId,
   GuitarChordDefinition,
   GuitarChordVoicing,
-} from '../interfaces/chordDiagram.interface'
-import { MAJOR_MUSICAL_KEYS } from './chordSheetConstants'
+} from '@/shared/interfaces/chordDiagram.interface'
+import type { ChordQualityId } from '@/shared/types/music.type'
 import {
   CHORD_QUALITIES,
   NOTE_TO_SEMITONE,
   QUALITY_SUFFIX,
-} from './chordTheory'
+} from '@/shared/utils/chordTheory'
 
 /** Standard guitar open-string pitch classes (Low E6 → High e1, C = 0). */
 export const GUITAR_OPEN_STRINGS_SEMITONES: readonly [
@@ -20,6 +20,16 @@ export const GUITAR_OPEN_STRINGS_SEMITONES: readonly [
   number,
   number,
 ] = [4, 9, 2, 7, 11, 4] as const
+
+/** Standard guitar open-string MIDI pitches (E2, A2, D3, G3, B3, E4). */
+export const GUITAR_OPEN_STRINGS_MIDI: readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+] = [40, 45, 50, 55, 59, 64] as const
 
 type SixTuple = readonly [number, number, number, number, number, number]
 
@@ -457,14 +467,14 @@ const OPEN_VOICINGS: Partial<Record<string, readonly GuitarChordVoicing[]>> = {
 const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   major: [
     {
-      baseRootSemitone: 4, // E-shape
+      baseRootSemitone: 4,
       frets: [0, 2, 2, 1, 0, 0],
       fingers: [1, 3, 4, 2, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
       label: 'Cejilla (forma E)',
     },
     {
-      baseRootSemitone: 9, // A-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, 2, 0],
       fingers: [0, 1, 2, 3, 4, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
@@ -473,14 +483,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   minor: [
     {
-      baseRootSemitone: 4, // Em-shape
+      baseRootSemitone: 4,
       frets: [0, 2, 2, 0, 0, 0],
       fingers: [1, 3, 4, 1, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
       label: 'Cejilla (forma Em)',
     },
     {
-      baseRootSemitone: 9, // Am-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, 1, 0],
       fingers: [0, 1, 3, 4, 2, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
@@ -489,14 +499,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   '7': [
     {
-      baseRootSemitone: 4, // E7-shape
+      baseRootSemitone: 4,
       frets: [0, 2, 0, 1, 0, 0],
       fingers: [1, 3, 1, 2, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
       label: 'Cejilla (forma E7)',
     },
     {
-      baseRootSemitone: 9, // A7-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 0, 2, 0],
       fingers: [0, 1, 3, 1, 4, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
@@ -505,14 +515,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   maj7: [
     {
-      baseRootSemitone: 9, // Amaj7-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 1, 2, 0],
       fingers: [0, 1, 3, 2, 4, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
       label: 'Cejilla (forma Amaj7)',
     },
     {
-      baseRootSemitone: 4, // E-root shell maj7 (root, 7, 3, 5)
+      baseRootSemitone: 4,
       frets: [0, -1, 1, 1, 0, -1],
       fingers: [1, 0, 3, 4, 2, 0],
       label: 'Posición móvil (6ª cuerda)',
@@ -520,14 +530,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   m7: [
     {
-      baseRootSemitone: 4, // Em7-shape
+      baseRootSemitone: 4,
       frets: [0, 2, 0, 0, 0, 0],
       fingers: [1, 3, 1, 1, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
       label: 'Cejilla (forma Em7)',
     },
     {
-      baseRootSemitone: 9, // Am7-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 0, 1, 0],
       fingers: [0, 1, 3, 1, 2, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
@@ -536,14 +546,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   sus2: [
     {
-      baseRootSemitone: 9, // Asus2-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, 0, 0],
       fingers: [0, 1, 3, 4, 1, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
       label: 'Cejilla (forma Asus2)',
     },
     {
-      baseRootSemitone: 2, // Dsus2-shape
+      baseRootSemitone: 2,
       frets: [-1, -1, 0, 2, 3, 0],
       fingers: [0, 0, 1, 2, 4, 1],
       barres: [{ fret: 0, fromString: 2, toString: 5, finger: 1 }],
@@ -552,14 +562,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   sus4: [
     {
-      baseRootSemitone: 4, // Esus4-shape
+      baseRootSemitone: 4,
       frets: [0, 2, 2, 2, 0, 0],
       fingers: [1, 2, 3, 4, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
       label: 'Cejilla (forma Esus4)',
     },
     {
-      baseRootSemitone: 9, // Asus4-shape
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, 3, 0],
       fingers: [0, 1, 2, 3, 4, 1],
       barres: [{ fret: 0, fromString: 1, toString: 5, finger: 1 }],
@@ -568,13 +578,13 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   dim: [
     {
-      baseRootSemitone: 9, // A-root dim triad (root, b5, root, b3)
+      baseRootSemitone: 9,
       frets: [-1, 0, 1, 2, 1, -1],
       fingers: [0, 1, 2, 4, 3, 0],
       label: 'Posición móvil (5ª cuerda)',
     },
     {
-      baseRootSemitone: 4, // E-root dim triad (root, b5, root, b3)
+      baseRootSemitone: 4,
       frets: [0, 1, 2, 0, -1, -1],
       fingers: [1, 2, 3, 1, 0, 0],
       barres: [{ fret: 0, fromString: 0, toString: 3, finger: 1 }],
@@ -583,14 +593,14 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   aug: [
     {
-      baseRootSemitone: 11, // Baug movable shape (A-string root: B, D#, G, B)
+      baseRootSemitone: 11,
       frets: [-1, 2, 1, 0, 0, -1],
       fingers: [0, 4, 3, 1, 1, 0],
       barres: [{ fret: 0, fromString: 3, toString: 4, finger: 1 }],
       label: 'Posición móvil (5ª cuerda)',
     },
     {
-      baseRootSemitone: 4, // Eaug compact upper 4 strings (D-string root)
+      baseRootSemitone: 4,
       frets: [-1, -1, 2, 1, 1, 0],
       fingers: [0, 0, 4, 2, 3, 1],
       label: 'Posición móvil (4ª cuerda)',
@@ -598,13 +608,13 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   add9: [
     {
-      baseRootSemitone: 0, // Cadd9 movable shape (root, 3, 5, 9)
+      baseRootSemitone: 0,
       frets: [-1, 3, 2, 0, 3, -1],
       fingers: [0, 3, 2, 1, 4, 0],
       label: 'Posición móvil (5ª cuerda)',
     },
     {
-      baseRootSemitone: 4, // Eadd9 movable 5-fret stretch
+      baseRootSemitone: 4,
       frets: [0, 2, 4, 1, 0, 0],
       fingers: [1, 3, 4, 2, 1, 1],
       barres: [{ fret: 0, fromString: 0, toString: 5, finger: 1 }],
@@ -613,13 +623,13 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   ],
   '5': [
     {
-      baseRootSemitone: 4, // E5 movable
+      baseRootSemitone: 4,
       frets: [0, 2, 2, -1, -1, -1],
       fingers: [1, 3, 4, 0, 0, 0],
       label: 'Power chord (6ª cuerda)',
     },
     {
-      baseRootSemitone: 9, // A5 movable
+      baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, -1, -1],
       fingers: [0, 1, 3, 4, 0, 0],
       label: 'Power chord (5ª cuerda)',
@@ -642,7 +652,6 @@ function buildGuitarChordCatalog(): readonly GuitarChordDefinition[] {
         .map((tpl) => buildMovableVoicing(tpl, rootSemitone))
         .sort((a, b) => a.baseFret - b.baseFret)
 
-      // Keep open shapes first, followed by distinct movable voicings (up to 3 total)
       const voicings: GuitarChordVoicing[] = [...curatedOpen]
       for (const candidate of movable) {
         if (voicings.length >= 3) break
@@ -674,4 +683,23 @@ export const GUITAR_CHORD_CATALOG: readonly GuitarChordDefinition[] =
 /** Returns the maximum relative fretted position in a guitar voicing (0 if open/muted only). */
 export function getVoicingMaxFret(voicing: GuitarChordVoicing): number {
   return Math.max(0, ...voicing.frets)
+}
+
+/**
+ * Returns the exact sounding MIDI pitches of a guitar voicing in low-to-high string
+ * order (skipping muted `-1` strings and shifting by `capo` semitones, `Spec 009 FR-8`).
+ */
+export function getGuitarVoicingMidiNotes(
+  voicing: GuitarChordVoicing,
+  capo = 0,
+): readonly number[] {
+  const safeCapo = Math.max(0, Math.trunc(capo))
+  const midiNotes: number[] = []
+  for (let stringIndex = 0; stringIndex < voicing.frets.length; stringIndex += 1) {
+    const fret = voicing.frets[stringIndex]
+    if (fret >= 0) {
+      midiNotes.push(GUITAR_OPEN_STRINGS_MIDI[stringIndex] + fret + safeCapo)
+    }
+  }
+  return midiNotes
 }

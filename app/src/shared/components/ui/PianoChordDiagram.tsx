@@ -1,10 +1,7 @@
+import { CHORD_DIAGRAM_COPY } from '@/shared/constants/instruments'
+import type { PianoChordVoicing } from '@/shared/interfaces/chordDiagram.interface'
+import type { PianoFinger, PianoHand } from '@/shared/types/music.type'
 import { cn } from '@/shared/utils/cn'
-import type {
-  PianoChordVoicing,
-  PianoFinger,
-  PianoHand,
-} from '../../interfaces/chordDiagram.interface'
-import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
 
 const VIEWBOX_WIDTH = 168
 const VIEWBOX_HEIGHT = 84
@@ -108,13 +105,8 @@ export interface PianoChordDiagramProps {
 }
 
 /**
- * Pure, accessible, dual-theme 2-octave inline SVG piano chord diagram (`C–B × 2`,
- * `14` white keys, `10` black keys, Spec 008 FR-3 / D4 / D11):
- * - Upright bold `1–5` finger numerals centered inside strictly non-overlapping markers.
- * - Concentric outer halo ring distinguishes the harmonic root (`rootKey`, WCAG 1.4.1).
- * - High-contrast rounded-square badge distinguishes Left Hand (`MI`) slash bass `5`.
- * - Ascending canonical `#` note strip and inversion label rendered below the SVG.
- * - Never mirrored by `leftHandedChords`.
+ * Pure, accessible, dual-theme 2-octave inline SVG piano chord diagram
+ * (`Spec 008 FR-3`, promoted to `shared` in `Spec 009 FR-2`).
  */
 export function PianoChordDiagram({
   displaySymbol,
@@ -379,7 +371,7 @@ export function PianoChordDiagram({
               data-slot="piano-slash-hands-hint"
               className="rounded-sm bg-muted px-1 py-0.5 font-mono text-[10px] font-medium text-foreground/85"
             >
-              {CHORD_SHEET_COPY.pianoSlashHandsHint}
+              {CHORD_DIAGRAM_COPY.pianoSlashHandsHint}
             </span>
           )}
         </div>

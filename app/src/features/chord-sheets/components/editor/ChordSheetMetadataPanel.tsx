@@ -26,7 +26,8 @@ import {
   NO_KEY_VALUE,
 } from '../../utils/chordSheetConstants'
 import { formatCapo, formatInstrument } from '../../utils/formatChordSheet'
-import { InstrumentIcon } from '../common/InstrumentIcon'
+import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
+import { stopChordAudio } from '@/shared/utils/chordAudio'
 import { KeyDetectionBanner } from './KeyDetectionBanner'
 
 export interface ChordSheetMetadataPanelProps {
@@ -304,7 +305,10 @@ export function ChordSheetMetadataPanel({
               render={({ field }) => (
                 <Select
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={(value) => {
+                    stopChordAudio()
+                    field.onChange(value)
+                  }}
                   disabled={isSubmitting}
                 >
                   <SelectTrigger

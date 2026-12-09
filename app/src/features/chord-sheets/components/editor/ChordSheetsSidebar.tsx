@@ -7,17 +7,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/components/shadcn/ui/sheet'
+import type { ChordLibraryFilterState } from '@/shared/interfaces/chordDiagram.interface'
+import { DEFAULT_CHORD_LIBRARY_FILTERS } from '@/shared/utils/chordTheory'
 import { cn } from '@/shared/utils/cn'
-import type {
-  ChordLibraryFilterState,
-  UsedChordItem,
-} from '../../interfaces/chordDiagram.interface'
+import type { UsedChordItem } from '../../interfaces/chordSheet.interface'
 import type { InstrumentId } from '../../types/chordSheet.type'
 import {
   CHORD_LIBRARY_BATCH_SIZE,
   CHORD_SHEET_COPY,
 } from '../../utils/chordSheetConstants'
-import { DEFAULT_CHORD_LIBRARY_FILTERS } from '../../utils/chordTheory'
 import { ChordLibraryPanel } from './ChordLibraryPanel'
 import { UsedChordsPanel } from '../chords/UsedChordsPanel'
 

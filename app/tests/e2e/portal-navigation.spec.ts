@@ -70,11 +70,20 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
       page.getByRole('heading', { level: 1, name: 'Configuración' }),
     ).toBeVisible()
 
-    // AC-3 & AC-9: Navigate to Mis hojas de acordes (no redundant "Volver al inicio")
-    await sidebar.getByRole('link', { name: 'Mis hojas de acordes' }).click()
+    // AC-3 & AC-9: Navigate to Hojas de acordes & Biblioteca de acordes (Spec 009 FR-1)
+    await sidebar.getByRole('link', { name: 'Biblioteca de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-library$/)
+    await expect(
+      sidebar.getByRole('link', { name: 'Biblioteca de acordes' }),
+    ).toHaveAttribute('aria-current', 'page')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Biblioteca de acordes' }),
+    ).toBeVisible()
+
+    await sidebar.getByRole('link', { name: 'Hojas de acordes' }).click()
     await expect(page).toHaveURL(/\/chord-sheets$/)
     await expect(
-      sidebar.getByRole('link', { name: 'Mis hojas de acordes' }),
+      sidebar.getByRole('link', { name: 'Hojas de acordes' }),
     ).toHaveAttribute('aria-current', 'page')
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Volver al inicio' }),
@@ -123,7 +132,7 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
     const drawer = page.getByRole('dialog', { name: 'Menú de navegación' })
     await expect(drawer).toBeVisible()
 
-    await drawer.getByRole('link', { name: 'Mis hojas de acordes' }).click()
+    await drawer.getByRole('link', { name: 'Hojas de acordes' }).click()
     await expect(page).toHaveURL(/\/chord-sheets$/)
     await expect(drawer).not.toBeVisible()
   })

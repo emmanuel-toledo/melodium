@@ -1,11 +1,11 @@
 import { Badge } from '@/shared/components/shadcn/ui/badge'
-import type { InstrumentId } from '../../types/chordSheet.type'
+import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
 import {
   getVoicingStorageKey,
   resolveChordDiagram,
-} from '../../utils/chordCatalog'
+} from '@/shared/utils/chordCatalog'
+import type { InstrumentId } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
-import { ChordDiagramCard } from './ChordDiagramCard'
 import type { ChordInteractionEvent } from './ChordSheetReader'
 
 export interface ChordPreviewHoverCardProps {

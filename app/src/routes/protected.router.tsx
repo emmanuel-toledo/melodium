@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router-dom'
+import { chordLibraryRoutes } from '@/features/chord-library'
 import { chordSheetsRoutes } from '@/features/chord-sheets'
 import { homeRoutes } from '@/features/home'
 import { settingsRoutes } from '@/features/settings'
@@ -11,6 +12,11 @@ import { RequireAuth } from '@/shared/components/routes/RequireAuth'
 export const protectedRoutes: RouteObject[] = [
   {
     element: <RequireAuth />,
-    children: [...homeRoutes, ...chordSheetsRoutes, ...settingsRoutes],
+    children: [
+      ...homeRoutes,
+      ...chordSheetsRoutes,
+      ...chordLibraryRoutes,
+      ...settingsRoutes,
+    ],
   },
 ]

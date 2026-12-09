@@ -1,3 +1,7 @@
+import {
+  normalizeChordAccidentals,
+  transposeChordSymbol,
+} from '@/shared/utils/chordTheory'
 import type { InstrumentId, MusicalKey } from '../types/chordSheet.type'
 import { normalizeChordSheetContent } from './chordSheet.schema'
 import {
@@ -6,7 +10,6 @@ import {
   MINOR_MUSICAL_KEYS,
 } from './chordSheetConstants'
 import { isValidChordToken } from './detectMusicalKey'
-import { normalizeChordAccidentals, transposeChordSymbol } from './chordTheory'
 
 export interface ChordSheetSectionOption {
   readonly id:
