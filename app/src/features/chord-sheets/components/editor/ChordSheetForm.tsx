@@ -2,6 +2,7 @@ import {
   useCallback,
   useDeferredValue,
   useId,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -56,6 +57,12 @@ import {
 } from '../../utils/chordSheetContent'
 import { detectMusicalKey } from '../../utils/detectMusicalKey'
 import {
+  detectUnbracketedChords,
+  isUnbracketedDetectionDismissed,
+  wrapUnbracketedChords,
+  type UnbracketedChordsDetection,
+} from '../../utils/detectUnbracketedChords'
+import {
   extractUsedChords,
   extractUsedChordSymbols,
   insertChordIntoText,
@@ -75,7 +82,20 @@ import { ChordSheetsSidebar, type ChordSidebarTab } from './ChordSheetsSidebar'
 import { GuitarToPianoCapoDialog } from './GuitarToPianoCapoDialog'
 import { KeyDetectionBanner } from './KeyDetectionBanner'
 import { KeyDetectionDialog } from './KeyDetectionDialog'
+import { UnbracketedChordsBanner } from './UnbracketedChordsBanner'
+import { UnbracketedChordsDialog } from './UnbracketedChordsDialog'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
+
+const UNBRACKETED_ADJUSTED_TOAST_PREFIX = 'chord-sheet-unbracketed-adjusted'
+const UNBRACKETED_UNDO_TOAST_DURATION_MS = 8_000
+
+interface StagedSubmitState {
+  values: ChordSheetFormValues
+  forceContentDirty: boolean
+  appliedWrap: boolean
+  appliedTransposition: boolean
+  activeSubmitTransposeSemitones: number
+}
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
 const WIDE_DESKTOP_MEDIA_QUERY = '(min-width: 1280px)'
@@ -222,18 +242,55 @@ export function ChordSheetForm({
   } | null>(null)
   const [applyTranspositionOpen, setApplyTranspositionOpen] =
     useState<boolean>(false)
+  const [pendingUnbracketedPrompt, setPendingUnbracketedPrompt] = useState<{
+    staged: StagedSubmitState
+    detection: UnbracketedChordsDetection
+  } | null>(null)
   const [pendingTranspositionSubmit, setPendingTranspositionSubmit] =
-    useState<ChordSheetFormValues | null>(null)
+    useState<StagedSubmitState | null>(null)
 
   const [dismissedKey, setDismissedKey] = useState<MusicalKey | null>(null)
+  const [dismissedChordCounts, setDismissedChordCounts] = useState<Readonly<
+    Record<string, number>
+  > | null>(null)
+  const [ignoreStatusAnnouncement, setIgnoreStatusAnnouncement] = useState('')
   const [pendingKeyPrompt, setPendingKeyPrompt] = useState<{
-    values: ChordSheetFormValues
+    staged: StagedSubmitState
     detectedKey: MusicalKey
   } | null>(null)
   const [mobileDrawer, setMobileDrawer] = useState<
     'chords' | 'metadata' | null
   >(null)
-  const audioCleanupRef = useCallback(() => () => stopChordAudio(), [])
+  const isMountedRef = useRef(true)
+  const undoToastSeqRef = useRef(0)
+  const activeUndoToastIdRef = useRef<string | null>(null)
+  const lastUndoSnapshotRef = useRef<{
+    previousContent: string
+    appliedContent: string
+  } | null>(null)
+  const readerContainerRef = useRef<HTMLDivElement | null>(null)
+
+  const dismissActiveUndoToast = useCallback(() => {
+    const activeToastId = activeUndoToastIdRef.current
+    activeUndoToastIdRef.current = null
+    if (activeToastId !== null && typeof toast.dismiss === 'function') {
+      toast.dismiss(activeToastId)
+    }
+  }, [])
+
+  const formLifecycleRef = useCallback(
+    (node: HTMLFormElement | null) => {
+      if (!node) return
+      isMountedRef.current = true
+      return () => {
+        isMountedRef.current = false
+        lastUndoSnapshotRef.current = null
+        stopChordAudio()
+        dismissActiveUndoToast()
+      }
+    },
+    [dismissActiveUndoToast],
+  )
 
   const effectiveViewInstrument: InstrumentId =
     viewMode === 'read'
@@ -265,6 +322,16 @@ export function ChordSheetForm({
 
   const liveDetectedKey =
     watchedKey === NO_KEY_VALUE ? detectMusicalKey(deferredContent) : null
+
+  const liveUnbracketedDetection = useMemo(
+    () => detectUnbracketedChords(deferredContent),
+    [deferredContent],
+  )
+
+  // Clear session dismissal automatically when unbracketed chords reach 0 (zero useEffect, <StrictMode>-safe).
+  if (dismissedChordCounts !== null && liveUnbracketedDetection.count === 0) {
+    setDismissedChordCounts(null)
+  }
 
   const currentMusicalKey: MusicalKey | null =
     watchedKey === NO_KEY_VALUE ? null : watchedKey
@@ -690,6 +757,124 @@ export function ChordSheetForm({
     CHORD_SHEET_LIMITS.contentMax,
   )
 
+  const showUnbracketedBanner =
+    liveUnbracketedDetection.count > 0 &&
+    !isUnbracketedDetectionDismissed(
+      liveUnbracketedDetection,
+      dismissedChordCounts,
+    ) &&
+    !isContentOverLimit
+
+  const focusActiveEditorSurface = (
+    targetMode: ChordSheetEditorViewMode,
+    moveCaretToEnd = false,
+  ) => {
+    requestAnimationFrame(() => {
+      if (!isMountedRef.current) return
+      if (targetMode === 'write') {
+        const textarea = contentTextareaRef.current
+        if (!textarea) return
+        textarea.focus({ preventScroll: true })
+        if (moveCaretToEnd) {
+          const end = textarea.value.length
+          textarea.setSelectionRange(end, end)
+          syncContentSelection(textarea)
+        }
+      } else {
+        readerContainerRef.current?.focus({ preventScroll: true })
+      }
+    })
+  }
+
+  const handleUndoInlineUnbracketedChords = () => {
+    if (!isMountedRef.current) return
+    const snapshot = lastUndoSnapshotRef.current
+    if (!snapshot) return
+
+    if ((getValues('content') ?? '') !== snapshot.appliedContent) {
+      toast.error(CHORD_SHEET_COPY.toastUnbracketedUndoUnavailable, {
+        id: 'chord-sheet-unbracketed-undo',
+      })
+      return
+    }
+
+    lastUndoSnapshotRef.current = null
+    dismissActiveUndoToast()
+    setValue('content', snapshot.previousContent, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setDismissedChordCounts(null)
+    setIgnoreStatusAnnouncement('')
+    hasTouchedContentCursorRef.current = false
+    lastSelectionRef.current = null
+    setHoveredChord(null)
+    setModalChord(null)
+    toast.success(CHORD_SHEET_COPY.toastUnbracketedChordsUndone, {
+      id: 'chord-sheet-unbracketed-undo',
+    })
+  }
+
+  const handleAdjustInlineUnbracketedChords = () => {
+    if (isSubmitting) return
+
+    const currentContent = getValues('content') ?? ''
+    const result = wrapUnbracketedChords(
+      currentContent,
+      CHORD_SHEET_LIMITS.contentMax,
+    )
+
+    if (result.exceedsLimit) {
+      toast.error(CHORD_SHEET_COPY.toastContentLimitReached, {
+        id: 'chord-sheet-content-limit',
+      })
+      return
+    }
+
+    if (result.wrappedCount === 0) return
+
+    lastUndoSnapshotRef.current = {
+      previousContent: currentContent,
+      appliedContent: result.nextContent,
+    }
+
+    setValue('content', result.nextContent, {
+      shouldDirty: true,
+      shouldValidate: true,
+    })
+    setDismissedChordCounts(null)
+    setIgnoreStatusAnnouncement('')
+    hasTouchedContentCursorRef.current = false
+    lastSelectionRef.current = null
+    setHoveredChord(null)
+    setModalChord(null)
+    focusActiveEditorSurface(viewMode, true)
+
+    dismissActiveUndoToast()
+    undoToastSeqRef.current += 1
+    const toastId = `${UNBRACKETED_ADJUSTED_TOAST_PREFIX}-${undoToastSeqRef.current}`
+    activeUndoToastIdRef.current = toastId
+
+    toast.success(
+      CHORD_SHEET_COPY.toastUnbracketedChordsAdjusted(result.wrappedCount),
+      {
+        id: toastId,
+        duration: UNBRACKETED_UNDO_TOAST_DURATION_MS,
+        action: {
+          label: CHORD_SHEET_COPY.undoAction,
+          onClick: handleUndoInlineUnbracketedChords,
+        },
+      },
+    )
+  }
+
+  const handleIgnoreInlineUnbracketedChords = () => {
+    if (isSubmitting) return
+    setDismissedChordCounts(liveUnbracketedDetection.symbolCounts)
+    setIgnoreStatusAnnouncement(CHORD_SHEET_COPY.unbracketedIgnoredAnnouncement)
+    focusActiveEditorSurface(viewMode, false)
+  }
+
   const executeSubmit = (values: ChordSheetFormValues) => {
     const input = toChordSheetInput(values)
     void onSubmit(input, values, {
@@ -699,26 +884,75 @@ export function ChordSheetForm({
     })
   }
 
-  const proceedWithKeyCheckAndSubmit = (
-    values: ChordSheetFormValues,
-    forceContentDirty = false,
-  ) => {
+  const commitAndExecuteSubmit = (staged: StagedSubmitState) => {
+    lastUndoSnapshotRef.current = null
+    dismissActiveUndoToast()
+
+    if (staged.appliedWrap || staged.appliedTransposition) {
+      setValue('content', staged.values.content, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      hasTouchedContentCursorRef.current = false
+      lastSelectionRef.current = null
+    }
+
+    if (staged.values.key !== getValues('key')) {
+      setValue('key', staged.values.key, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+    }
+
+    if (staged.appliedTransposition) {
+      setTransposeSemitones(0)
+      setHoveredChord(null)
+      setModalChord(null)
+    }
+
+    if (staged.appliedWrap) {
+      setDismissedChordCounts(null)
+      setIgnoreStatusAnnouncement('')
+      setHoveredChord(null)
+      setModalChord(null)
+    }
+
+    executeSubmit(staged.values)
+  }
+
+  const proceedWithKeyCheckAndSubmit = (staged: StagedSubmitState) => {
     const exactDetectedKey =
-      values.key === NO_KEY_VALUE ? detectMusicalKey(values.content) : null
+      staged.values.key === NO_KEY_VALUE
+        ? detectMusicalKey(staged.values.content)
+        : null
     const hadInitialKey = defaultValues.key !== NO_KEY_VALUE
     const shouldPromptOnEdit =
-      forceContentDirty || Boolean(dirtyFields.content) || hadInitialKey
+      staged.forceContentDirty || Boolean(dirtyFields.content) || hadInitialKey
     const shouldPrompt =
       exactDetectedKey !== null &&
       dismissedKey !== exactDetectedKey &&
       (mode === 'create' || shouldPromptOnEdit)
 
     if (shouldPrompt) {
-      setPendingKeyPrompt({ values, detectedKey: exactDetectedKey })
+      setPendingKeyPrompt({ staged, detectedKey: exactDetectedKey })
       return
     }
 
-    executeSubmit(values)
+    commitAndExecuteSubmit(staged)
+  }
+
+  const proceedWithTranspositionAndKeyCheck = (staged: StagedSubmitState) => {
+    const hasPendingTransposition =
+      staged.activeSubmitTransposeSemitones !== 0 &&
+      extractUsedChordSymbols(staged.values.content).length > 0
+
+    if (hasPendingTransposition) {
+      setHoveredChord(null)
+      setPendingTranspositionSubmit(staged)
+      return
+    }
+
+    proceedWithKeyCheckAndSubmit(staged)
   }
 
   const applyTranspositionToValues = (
@@ -786,36 +1020,116 @@ export function ChordSheetForm({
   const handleValidSubmit = (values: ChordSheetFormValues) => {
     if (isSubmitting) return
 
-    const hasPendingTransposition =
-      transposeSemitones !== 0 &&
-      extractUsedChords(values.content, values.instrument).length > 0
+    const activeSubmitTransposeSemitones =
+      extractUsedChordSymbols(values.content).length > 0
+        ? transposeSemitones
+        : 0
 
-    if (hasPendingTransposition) {
+    const initialStaged: StagedSubmitState = {
+      values,
+      forceContentDirty: false,
+      appliedWrap: false,
+      appliedTransposition: false,
+      activeSubmitTransposeSemitones,
+    }
+
+    const exactDetection = detectUnbracketedChords(values.content)
+    const shouldPromptUnbracketed =
+      exactDetection.count > 0 &&
+      !isUnbracketedDetectionDismissed(exactDetection, dismissedChordCounts) &&
+      (mode === 'create' || Boolean(dirtyFields.content))
+
+    if (shouldPromptUnbracketed) {
       setHoveredChord(null)
-      setPendingTranspositionSubmit(values)
+      setPendingUnbracketedPrompt({
+        staged: initialStaged,
+        detection: exactDetection,
+      })
       return
     }
 
-    proceedWithKeyCheckAndSubmit(values)
+    proceedWithTranspositionAndKeyCheck(initialStaged)
+  }
+
+  const handleAcceptUnbracketedDialog = () => {
+    if (!pendingUnbracketedPrompt || isSubmitting) return
+    const { staged } = pendingUnbracketedPrompt
+    const wrapped = wrapUnbracketedChords(
+      staged.values.content,
+      CHORD_SHEET_LIMITS.contentMax,
+    )
+    setPendingUnbracketedPrompt(null)
+
+    if (wrapped.exceedsLimit) {
+      toast.error(CHORD_SHEET_COPY.toastContentLimitReached, {
+        id: 'chord-sheet-content-limit',
+      })
+      return
+    }
+
+    proceedWithTranspositionAndKeyCheck({
+      ...staged,
+      values: {
+        ...staged.values,
+        content: wrapped.nextContent,
+      },
+      forceContentDirty: true,
+      appliedWrap: true,
+    })
+  }
+
+  const handleDeclineUnbracketedDialog = () => {
+    if (!pendingUnbracketedPrompt || isSubmitting) return
+    const { staged } = pendingUnbracketedPrompt
+    setPendingUnbracketedPrompt(null)
+    proceedWithTranspositionAndKeyCheck(staged)
+  }
+
+  const handleCancelUnbracketedDialog = () => {
+    setPendingUnbracketedPrompt(null)
   }
 
   const handleConfirmApplyAndSave = () => {
     if (!pendingTranspositionSubmit) return
-    const values = pendingTranspositionSubmit
-    const semitones = transposeSemitones
+    const staged = pendingTranspositionSubmit
+    const semitones = staged.activeSubmitTransposeSemitones
     setPendingTranspositionSubmit(null)
 
-    const applied = applyTranspositionToValues(values, semitones)
-    if (applied === null) return
+    const result = transposeChordSheetContent(
+      staged.values.content,
+      semitones,
+      CHORD_SHEET_LIMITS.contentMax,
+    )
 
-    proceedWithKeyCheckAndSubmit(applied, true)
+    if (result.exceedsLimit) {
+      toast.error(CHORD_SHEET_COPY.toastContentLimitReached, {
+        id: 'chord-sheet-content-limit',
+      })
+      return
+    }
+
+    const nextKey =
+      staged.values.key !== NO_KEY_VALUE
+        ? transposeMusicalKey(staged.values.key, semitones)
+        : staged.values.key
+
+    proceedWithKeyCheckAndSubmit({
+      ...staged,
+      values: {
+        ...staged.values,
+        content: result.nextContent,
+        key: nextKey,
+      },
+      forceContentDirty: true,
+      appliedTransposition: true,
+    })
   }
 
   const handleKeepOriginalAndSave = () => {
     if (!pendingTranspositionSubmit) return
-    const values = pendingTranspositionSubmit
+    const staged = pendingTranspositionSubmit
     setPendingTranspositionSubmit(null)
-    proceedWithKeyCheckAndSubmit(values)
+    proceedWithKeyCheckAndSubmit(staged)
   }
 
   const handleCancelTranspositionDialog = () => {
@@ -871,20 +1185,22 @@ export function ChordSheetForm({
 
   const handleAcceptDialogKey = (key: MusicalKey) => {
     if (!pendingKeyPrompt) return
-    const updatedValues: ChordSheetFormValues = {
-      ...pendingKeyPrompt.values,
-      key,
-    }
-    setValue('key', key, { shouldDirty: true, shouldValidate: true })
+    const { staged } = pendingKeyPrompt
     setPendingKeyPrompt(null)
-    executeSubmit(updatedValues)
+    commitAndExecuteSubmit({
+      ...staged,
+      values: {
+        ...staged.values,
+        key,
+      },
+    })
   }
 
   const handleDeclineDialogKey = () => {
     if (!pendingKeyPrompt) return
-    const values = pendingKeyPrompt.values
+    const { staged } = pendingKeyPrompt
     setPendingKeyPrompt(null)
-    executeSubmit(values)
+    commitAndExecuteSubmit(staged)
   }
 
   const handleCancelDialogKey = () => {
@@ -903,12 +1219,26 @@ export function ChordSheetForm({
   const transpositionDialogMode: 'apply' | 'submit' =
     pendingTranspositionSubmit !== null ? 'submit' : 'apply'
   const isTranspositionDialogOpen =
-    pendingTranspositionSubmit !== null || applyTranspositionOpen
+    (pendingTranspositionSubmit !== null && !unsaved.isBlocked) ||
+    applyTranspositionOpen
+  const transpositionDialogSemitones =
+    transpositionDialogMode === 'submit'
+      ? (pendingTranspositionSubmit?.activeSubmitTransposeSemitones ?? 0)
+      : effectiveTransposeSemitones
+  const transpositionDialogCurrentKey: MusicalKey | null =
+    transpositionDialogMode === 'submit'
+      ? pendingTranspositionSubmit &&
+        pendingTranspositionSubmit.values.key !== NO_KEY_VALUE
+        ? pendingTranspositionSubmit.values.key
+        : null
+      : currentMusicalKey
+  const showCenterKeyBanner =
+    showInlineSuggestion && liveDetectedKey !== null && !isMetadataOpen
 
   return (
     <>
       <form
-        ref={audioCleanupRef}
+        ref={formLifecycleRef}
         id={formId}
         noValidate
         onKeyDown={(event) => {
@@ -982,18 +1312,31 @@ export function ChordSheetForm({
             data-slot="editor-content-canvas"
             className="flex min-h-0 min-w-0 flex-1 flex-col p-3 sm:p-4 lg:p-5"
           >
-            {showInlineSuggestion &&
-              liveDetectedKey !== null &&
-              !isMetadataOpen && (
-                <div className="mb-3 shrink-0">
+            <p role="status" aria-atomic="true" className="sr-only">
+              {ignoreStatusAnnouncement}
+            </p>
+
+            {(showCenterKeyBanner || showUnbracketedBanner) && (
+              <div className="mb-3 flex shrink-0 flex-col gap-2">
+                {showCenterKeyBanner && liveDetectedKey !== null && (
                   <KeyDetectionBanner
                     detectedKey={liveDetectedKey}
                     disabled={isSubmitting}
                     onApply={handleApplyInlineKey}
                     onIgnore={handleIgnoreInlineKey}
                   />
-                </div>
-              )}
+                )}
+
+                {showUnbracketedBanner && (
+                  <UnbracketedChordsBanner
+                    detection={liveUnbracketedDetection}
+                    disabled={isSubmitting}
+                    onAdjust={handleAdjustInlineUnbracketedChords}
+                    onIgnore={handleIgnoreInlineUnbracketedChords}
+                  />
+                )}
+              </div>
+            )}
 
             <Controller
               name="content"
@@ -1019,7 +1362,19 @@ export function ChordSheetForm({
                     field.ref(element)
                     contentTextareaRef.current = element
                   }}
-                  onContentChange={field.onChange}
+                  readerRef={readerContainerRef}
+                  onContentChange={(event) => {
+                    field.onChange(event)
+                    if (ignoreStatusAnnouncement !== '') {
+                      setIgnoreStatusAnnouncement('')
+                    }
+                    if (
+                      dismissedChordCounts !== null &&
+                      event.target.value.trim().length === 0
+                    ) {
+                      setDismissedChordCounts(null)
+                    }
+                  }}
                   onContentBlur={field.onBlur}
                   onTextareaCursorSync={syncContentSelection}
                   formattedCharCounter={formattedCharCounter}
@@ -1159,11 +1514,20 @@ export function ChordSheetForm({
         onCancel={handleCancelCapoConversion}
       />
 
+      <UnbracketedChordsDialog
+        open={pendingUnbracketedPrompt !== null && !unsaved.isBlocked}
+        detection={pendingUnbracketedPrompt?.detection ?? null}
+        disabled={isSubmitting}
+        onAccept={handleAcceptUnbracketedDialog}
+        onDecline={handleDeclineUnbracketedDialog}
+        onCancel={handleCancelUnbracketedDialog}
+      />
+
       <ApplyTranspositionDialog
         open={isTranspositionDialogOpen}
         mode={transpositionDialogMode}
-        semitones={effectiveTransposeSemitones}
-        currentKey={currentMusicalKey}
+        semitones={transpositionDialogSemitones}
+        currentKey={transpositionDialogCurrentKey}
         onConfirmApply={
           transpositionDialogMode === 'submit'
             ? handleConfirmApplyAndSave
@@ -1178,7 +1542,7 @@ export function ChordSheetForm({
       />
 
       <KeyDetectionDialog
-        open={pendingKeyPrompt !== null}
+        open={pendingKeyPrompt !== null && !unsaved.isBlocked}
         detectedKey={pendingKeyPrompt?.detectedKey ?? null}
         onAccept={handleAcceptDialogKey}
         onDecline={handleDeclineDialogKey}

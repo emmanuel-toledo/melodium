@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import {
   fireEvent,
   render,
@@ -1300,5 +1301,477 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
     expect(
       leftAside.querySelectorAll('[data-slot="guitar-chord-diagram"]').length,
     ).toBe(4)
+  })
+
+  it('Spec 011 FR-3 / AC-1 / AC-2: shows live banner in Write & Read modes, wraps in 1 click with focus handoff + safe + Insertar + 8s guarded content-only Undo, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    const { container } = renderForm({
+      mode: 'edit',
+      defaultValues: {
+        name: 'Hoja Sin Corchetes',
+        instrument: 'guitar',
+        key: 'none',
+        tempo: '',
+        capo: '0',
+        content: 'Am       G\nMe quieren agitar\nC       F\nMe incitan a gritar',
+      },
+    })
+
+    // Banner visible immediately in Write mode with exact count & preview
+    const banner = await screen.findByRole('region', {
+      name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+    })
+    expect(
+      within(banner).getByText(
+        'Detectamos 4 acordes sin corchetes (Am, G, C, F)',
+      ),
+    ).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Switch to Read mode -> banner stays visible and actionable
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    expect(
+      screen.getByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).toBeInTheDocument()
+
+    // Click "Ajustar acordes" from Read mode -> wraps chords, enables reader pills, detects key Am, hands focus to reader
+    await user.click(
+      screen.getByRole('button', { name: 'Ajustar acordes' }),
+    )
+    expect(
+      screen.queryByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    const reader = screen.getByRole('region', {
+      name: CHORD_SHEET_COPY.readerAriaLabel,
+    })
+    expect(reader.querySelectorAll('[data-slot="reader-chord-button"]')).toHaveLength(4)
+    expect(await screen.findByText('Tonalidad detectada: Am')).toBeInTheDocument()
+    await waitFor(() => expect(reader).toHaveFocus())
+
+    // Apply key Am independently, then click "Deshacer" on toast -> reverts ONLY content, leaving key Am intact
+    await user.click(screen.getByRole('button', { name: 'Aplicar Am' }))
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('Am')
+
+    const undoButton = await screen.findByRole('button', {
+      name: CHORD_SHEET_COPY.undoAction,
+    })
+    fireEvent.click(undoButton)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    const textarea = screen.getByRole('textbox', {
+      name: /Contenido/,
+    }) as HTMLTextAreaElement
+    expect(textarea.value).toBe(
+      'Am       G\nMe quieren agitar\nC       F\nMe incitan a gritar',
+    )
+    // Metadata key stays untouched per CL-4
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('Am')
+
+    // Adjust from Write mode -> focuses Textarea at end of content, and manual edit blocks stale Undo
+    textarea.focus()
+    textarea.setSelectionRange(1, 1)
+    fireEvent.select(textarea)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Ajustar acordes' }),
+    )
+    expect(textarea.value).toBe(
+      '[Am]       [G]\nMe quieren agitar\n[C]       [F]\nMe incitan a gritar',
+    )
+    await waitFor(() => expect(textarea).toHaveFocus())
+    expect(textarea.selectionStart).toBe(textarea.value.length)
+
+    // Subsequent + Insertar from library appends cleanly at end instead of splicing mid-chord
+    const leftAside = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+    await user.click(
+      within(leftAside).getByRole('tab', {
+        name: CHORD_SHEET_COPY.chordLibraryTabLabel,
+      }),
+    )
+    await user.click(
+      within(leftAside).getByRole('button', {
+        name: CHORD_SHEET_COPY.insertChordAriaLabel('C'),
+      }),
+    )
+    expect(textarea.value).toContain('[Am]       [G]')
+    expect(textarea.value.endsWith('[C] ')).toBe(true)
+
+    // Stale Undo refuses to clobber manual/library edits after adjustment
+    const staleUndo = await screen.findByRole('button', {
+      name: CHORD_SHEET_COPY.undoAction,
+    })
+    fireEvent.click(staleUndo)
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastUnbracketedUndoUnavailable),
+    ).toBeInTheDocument()
+    expect(textarea.value.endsWith('[C] ')).toBe(true)
+  })
+
+  it('Spec 011 FR-4 / AC-3: self-resetting smart Ignorar announces sr-only status, stays quiet on lyric edits & Edit saves without wrap, and re-arms after dropping to 0 under StrictMode', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<OnSubmitHandler>()
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/form',
+          element: (
+            <StrictMode>
+              <ChordSheetForm
+                mode="edit"
+                defaultValues={{
+                  name: 'Smart Ignore',
+                  instrument: 'guitar',
+                  key: 'Am',
+                  tempo: '',
+                  capo: '0',
+                  content: 'Am   G\nPrimera letra',
+                }}
+                cancelTo="/chord-sheets"
+                isSubmitting={false}
+                onSubmit={onSubmit}
+              />
+            </StrictMode>
+          ),
+        },
+        { path: '/chord-sheets', element: <div>Listado</div> },
+      ],
+      { initialEntries: ['/form'] },
+    )
+    render(
+      <>
+        <Toaster />
+        <RouterProvider router={router} />
+      </>,
+    )
+
+    const textarea = screen.getByRole('textbox', {
+      name: /Contenido/,
+    }) as HTMLTextAreaElement
+    const banner = await screen.findByRole('region', {
+      name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+    })
+    await user.click(within(banner).getByRole('button', { name: 'Ignorar' }))
+
+    expect(
+      screen.queryByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(CHORD_SHEET_COPY.unbracketedIgnoredAnnouncement),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(textarea).toHaveFocus())
+
+    // Editing unrelated lyrics keeps banner dismissed and allows saving without dialog
+    fireEvent.change(textarea, {
+      target: { value: 'Am   G\nPrimera letra modificada' },
+    })
+    expect(
+      screen.queryByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.editSubmit }),
+    )
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    // Preserves Ignorar after Edit save when appliedWrap === false (C2-4 / EC-13)
+    expect(
+      screen.queryByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    // Manually fixing all chords to 0 resets dismissal automatically (<StrictMode>-safe)
+    fireEvent.change(textarea, {
+      target: { value: '[Am]   [G]\nPrimera letra modificada' },
+    })
+    await waitFor(() =>
+      expect(textarea.value).toBe('[Am]   [G]\nPrimera letra modificada'),
+    )
+
+    // Pasting Am G again later re-shows the banner!
+    fireEvent.change(textarea, {
+      target: { value: '[Am]   [G]\nPrimera letra\nAm   G\nSegunda estrofa' },
+    })
+    expect(
+      await screen.findByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('Spec 011 FR-5 / AC-4 / AC-5: atomic 3-stage submit chain cancels cleanly with zero form mutation on Stage 2/3 cancel and commits atomically on accept', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm({
+      mode: 'create',
+      defaultValues: {
+        name: 'Cadena Atómica',
+        instrument: 'guitar',
+        key: 'none',
+        tempo: '',
+        capo: '0',
+        content: '[Am]   [G]\nVerso 1\nC   F\nVerso 2',
+      },
+    })
+
+    // Set +2 st visual transposition in Read mode (activeSubmitTransposeSemitones = 2)
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+
+    // Submit -> Stage 1 (Unbracketed) -> Accept -> Stage 2 (Transposition) -> Accept -> Stage 3 (Key Bm) -> CANCEL!
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    const stage1 = await screen.findByRole('alertdialog')
+    expect(
+      within(stage1).getByText(CHORD_SHEET_COPY.unbracketedDialogTitle),
+    ).toBeInTheDocument()
+    await user.click(
+      within(stage1).getByRole('button', {
+        name: CHORD_SHEET_COPY.unbracketedDialogAccept,
+      }),
+    )
+
+    const stage2 = await screen.findByRole('alertdialog')
+    expect(
+      within(stage2).getByText(CHORD_SHEET_COPY.transposeSubmitDialogTitle),
+    ).toBeInTheDocument()
+    await user.click(
+      within(stage2).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeSubmitApplyAndSave,
+      }),
+    )
+
+    const stage3 = await screen.findByRole('alertdialog')
+    expect(
+      within(stage3).getByText('Tonalidad detectada: Bm'),
+    ).toBeInTheDocument()
+    await user.click(
+      within(stage3).getByRole('button', { name: CHORD_SHEET_COPY.cancel }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    )
+
+    // ZERO form mutations occurred because user cancelled at Stage 3!
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    expect(
+      (screen.getByRole('textbox', { name: /Contenido/ }) as HTMLTextAreaElement)
+        .value,
+    ).toBe('[Am]   [G]\nVerso 1\nC   F\nVerso 2')
+    expect(screen.getByLabelText('Tonalidad')).toHaveTextContent('Sin tonalidad')
+
+    // Submit again and accept all 3 stages -> commits wrapped + transposed + detected key Bm!
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: CHORD_SHEET_COPY.unbracketedDialogAccept,
+      }),
+    )
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: CHORD_SHEET_COPY.transposeSubmitApplyAndSave,
+      }),
+    )
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: CHORD_SHEET_COPY.keyDialogAccept('Bm'),
+      }),
+    )
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Cadena Atómica',
+      key: 'Bm',
+      content: '[Bm]   [A]\nVerso 1\n[D]   [G]\nVerso 2',
+    })
+  })
+
+  it('Spec 011 EC-11 & C5-1: hides banner when >50k chars, blocks wrap exceeding 50k chars, skips stale inactive transposition on submit, and supports Guardar sin ajustar', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm({
+      mode: 'create',
+      defaultValues: {
+        name: 'Límite y Transposición Inactiva',
+        instrument: 'guitar',
+        key: 'Am',
+        tempo: '',
+        capo: '0',
+        content: '[C]\nLetra',
+      },
+    })
+
+    // Set +2 st in Read mode while [C] exists, then delete [C] leaving only unbracketed Am G
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+
+    const textarea = screen.getByRole('textbox', {
+      name: /Contenido/,
+    }) as HTMLTextAreaElement
+
+    // Over 50,000 chars -> banner hides
+    fireEvent.change(textarea, {
+      target: { value: `${'x'.repeat(50_005)}\nAm   G` },
+    })
+    expect(
+      screen.queryByRole('region', {
+        name: CHORD_SHEET_COPY.unbracketedBannerRegionAriaLabel,
+      }),
+    ).not.toBeInTheDocument()
+
+    // 49,999 chars + unbracketed Am (wrapping would reach 50,001) -> shows limit toast without truncating
+    const nearLimit = `${'x'.repeat(49_996)}\nAm`
+    fireEvent.change(textarea, { target: { value: nearLimit } })
+    await user.click(
+      await screen.findByRole('button', { name: 'Ajustar acorde' }),
+    )
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.toastContentLimitReached),
+    ).toBeInTheDocument()
+    expect(textarea.value).toBe(nearLimit)
+
+    // Now replace with Am G (no bracketed chords -> stale +2 st is inactive, must NOT deadlock!)
+    fireEvent.change(textarea, { target: { value: 'Am   G\nVerso limpio' } })
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.unbracketedDialogAccept,
+      }),
+    )
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      content: '[Am]   [G]\nVerso limpio',
+    })
+  })
+
+  it('Spec 011 FR-5 / EC-16: supports Guardar sin ajustar end-to-end and yields UnbracketedChordsDialog cleanly to UnsavedChangesDialog when navigation is blocked', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<OnSubmitHandler>()
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/form',
+          element: (
+            <ChordSheetForm
+              mode="create"
+              defaultValues={{
+                name: 'Sin Ajustar',
+                instrument: 'guitar',
+                key: 'Am',
+                tempo: '',
+                capo: '0',
+                content: 'Am   G\nVerso original',
+              }}
+              cancelTo="/chord-sheets"
+              isSubmitting={false}
+              onSubmit={onSubmit}
+            />
+          ),
+        },
+        { path: '/chord-sheets', element: <div>Listado</div> },
+      ],
+      { initialEntries: ['/form'] },
+    )
+    render(
+      <>
+        <Toaster />
+        <RouterProvider router={router} />
+      </>,
+    )
+
+    // Make form dirty so useUnsavedChanges blocks navigation
+    const textarea = screen.getByRole('textbox', { name: /Contenido/ })
+    fireEvent.change(textarea, {
+      target: { value: 'Am   G\nVerso original editado' },
+    })
+
+    // Open UnbracketedChordsDialog, then trigger navigation -> yields cleanly to UnsavedChangesDialog (never 2 alertdialogs!)
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    expect(
+      await screen.findByRole('alertdialog', {
+        name: CHORD_SHEET_COPY.unbracketedDialogTitle,
+      }),
+    ).toBeInTheDocument()
+
+    void router.navigate('/chord-sheets')
+    await waitFor(() => {
+      const dialogs = screen.getAllByRole('alertdialog')
+      expect(dialogs).toHaveLength(1)
+      expect(
+        within(dialogs[0]).getByText(CHORD_SHEET_COPY.unsavedDialogTitle),
+      ).toBeInTheDocument()
+    })
+
+    // Stay in editor -> UnbracketedChordsDialog returns; choose "Guardar sin ajustar" -> submits verbatim unbracketed content
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.unsavedStay }),
+    )
+    const unbracketedDialog = await screen.findByRole('alertdialog', {
+      name: CHORD_SHEET_COPY.unbracketedDialogTitle,
+    })
+    await user.click(
+      within(unbracketedDialog).getByRole('button', {
+        name: CHORD_SHEET_COPY.unbracketedDialogDecline,
+      }),
+    )
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'Sin Ajustar',
+      content: 'Am   G\nVerso original editado',
+    })
   })
 })

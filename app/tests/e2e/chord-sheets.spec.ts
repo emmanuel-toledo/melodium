@@ -87,6 +87,12 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
 
     await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
 
+    // Spec 011: UnbracketedChordsDialog opens on Create with unbracketed chord lines; decline to preserve exact unbracketed text
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Guardar sin ajustar' })
+      .click()
+
     // No false unsaved-changes modal; lands on detail with success toast
     await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
     await expect(page.getByText('Hoja de acordes creada.')).toBeVisible()
@@ -388,6 +394,15 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
         'C       G       Am      F       C       G       Am      F       C       G       Am      F       C       G\nLínea larga para probar scroll horizontal contenido en móvil',
       )
     await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(
+      page.getByRole('heading', {
+        name: '¿Ajustar acordes sin corchetes antes de guardar?',
+      }),
+    ).toBeVisible()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Guardar sin ajustar' })
+      .click()
     await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
     await expect(
       page.getByRole('heading', { level: 1, name: 'Privada de Alice' }),
@@ -1259,5 +1274,87 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
         document.documentElement.clientWidth,
     )
     expect(listMobileOverflow).toBe(false)
+  })
+
+  test('Spec 011: detects unbracketed chords in Write & Read modes, supports 1-click Adjust + Undo, atomic submit chain, and zero false positives on lyrics', async ({
+    page,
+  }) => {
+    await page.goto('/login')
+    await signInWithEmulator(page, 'musico.spec011@example.com', 'Spec 011 User')
+    await expect(page).toHaveURL(/\/$/)
+
+    await page.goto('/chord-sheets/new')
+    await expect(page).toHaveURL(/\/chord-sheets\/new$/)
+
+    const contentInput = page.getByRole('textbox', { name: /Contenido/ })
+    await page.getByLabel(/Nombre/).fill('Canción Sin Corchetes')
+
+    // Lyric false-positive traps trigger ZERO banner
+    await contentInput.fill(
+      'Am G C F sin corchetes\nA veces miro al cielo\nE imagino el mar',
+    )
+    await expect(
+      page.getByRole('region', { name: 'Sugerencia de acordes sin corchetes' }),
+    ).toHaveCount(0)
+
+    // Paste real chord lines over lyrics -> banner appears in Write & Read
+    const rawSong = 'Am       G\nMe quieren agitar\nC       F\nMe incitan a gritar'
+    await contentInput.fill(rawSong)
+
+    const banner = page.getByRole('region', {
+      name: 'Sugerencia de acordes sin corchetes',
+    })
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText(
+      'Detectamos 4 acordes sin corchetes (Am, G, C, F)',
+    )
+
+    // Switch to Read mode -> banner stays visible & 1-click adjusts chords into interactive pills
+    await page.getByRole('button', { name: 'Lectura' }).click()
+    await expect(banner).toBeVisible()
+    await banner.getByRole('button', { name: 'Ajustar acordes' }).click()
+
+    await expect(banner).toHaveCount(0)
+    await expect(
+      page.locator('[data-slot="reader-chord-button"]'),
+    ).toHaveCount(4)
+    await expect(page.getByText('Tonalidad detectada: Am')).toBeVisible()
+
+    // Click Deshacer in toast -> restores raw content cleanly
+    await page.getByRole('button', { name: 'Deshacer' }).click()
+    await expect(banner).toBeVisible()
+
+    // Submit -> "Ajustar y guardar" -> chains into KeyDetectionDialog -> Cancel leaves content untouched
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Ajustar y guardar' })
+      .click()
+    await expect(
+      page.getByRole('alertdialog').getByText('Tonalidad detectada: Am'),
+    ).toBeVisible()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Cancelar' })
+      .click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(banner).toBeVisible()
+
+    // Submit again -> accept both UnbracketedChordsDialog & KeyDetectionDialog -> lands on Detail with chords + key Am
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Ajustar y guardar' })
+      .click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Usar Am y guardar' })
+      .click()
+
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+$/)
+    await expect(page.getByText('Tonalidad: Am')).toBeVisible()
+    await expect(
+      page.locator('[data-slot="reader-chord-button"]'),
+    ).toHaveCount(4)
   })
 })

@@ -2,6 +2,7 @@ import {
   useState,
   type ChangeEventHandler,
   type FocusEventHandler,
+  type Ref,
 } from "react";
 import {
   ArrowRight,
@@ -88,6 +89,8 @@ export interface ChordSheetContentEditorProps {
   onViewInstrumentChange?: (nextInstrument: InstrumentId) => void;
   capoAdaptationSemitones?: number;
   adaptedFromCapo?: number | null;
+  /** Optional ref forwarded to `ChordSheetReader` for deterministic Read-mode focus handoff (Spec 011). */
+  readerRef?: Ref<HTMLDivElement>;
 }
 
 const NOOP = () => {};
@@ -132,6 +135,7 @@ export function ChordSheetContentEditor({
   onViewInstrumentChange = NOOP,
   capoAdaptationSemitones = 0,
   adaptedFromCapo = null,
+  readerRef,
 }: ChordSheetContentEditorProps) {
   const [toolbarStatus, setToolbarStatus] = useState("");
   const isWriteMode = viewMode === "write";
@@ -492,6 +496,7 @@ export function ChordSheetContentEditor({
       ) : (
         <>
           <ChordSheetReader
+            containerRef={readerRef}
             content={readerContent}
             transposeSemitones={totalDisplaySemitones}
             fontScale={fontScale}

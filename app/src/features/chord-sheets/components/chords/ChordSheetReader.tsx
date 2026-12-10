@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from 'react'
 import { cn } from '@/shared/utils/cn'
 import type { ChordSheetReaderFontScale } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
@@ -41,6 +41,11 @@ export interface ChordSheetReaderProps {
   onChordHoverEnd?: () => void
   /** Fired on click, tap, or keyboard activation (`Enter` / `Space`). */
   onChordClick?: (event: ChordInteractionEvent) => void
+  /**
+   * Optional container ref for deterministic Read-mode focus handoff in the editor
+   * (Spec 011 FR-3/FR-4). When omitted (e.g. Detail view), `tabIndex` is left unset.
+   */
+  containerRef?: Ref<HTMLDivElement>
   className?: string
 }
 
@@ -98,6 +103,7 @@ export function ChordSheetReader({
   onChordHover,
   onChordHoverEnd,
   onChordClick,
+  containerRef,
   className,
 }: ChordSheetReaderProps) {
   const lines = parseChordSheetDocument(content, transposeSemitones)
@@ -132,12 +138,14 @@ export function ChordSheetReader({
   if (lines.length === 0) {
     return (
       <div
+        ref={containerRef}
+        tabIndex={containerRef ? -1 : undefined}
         role="region"
         aria-label={CHORD_SHEET_COPY.readerAriaLabel}
         data-slot="chord-sheet-reader"
         data-font-scale={fontScale}
         className={cn(
-          'flex min-h-[52dvh] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center lg:min-h-0',
+          'flex min-h-[52dvh] flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 p-6 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0',
           className,
         )}
       >
@@ -150,6 +158,8 @@ export function ChordSheetReader({
 
   return (
     <div
+      ref={containerRef}
+      tabIndex={containerRef ? -1 : undefined}
       role="region"
       aria-label={CHORD_SHEET_COPY.readerAriaLabel}
       data-slot="chord-sheet-reader"
@@ -157,7 +167,7 @@ export function ChordSheetReader({
       onScroll={() => onChordHoverEnd?.()}
       onKeyDown={handleKeyDown}
       className={cn(
-        'studio-scroll min-h-[52dvh] flex-1 overflow-auto rounded-xl border border-border/70 bg-background/60 p-4 font-mono sm:p-6 lg:min-h-0',
+        'studio-scroll min-h-[52dvh] flex-1 overflow-auto rounded-xl border border-border/70 bg-background/60 p-4 font-mono outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6 lg:min-h-0',
         usesScaledTypography
           ? FONT_SCALE_CLASSES[fontScale]
           : 'text-sm leading-relaxed sm:text-base',
