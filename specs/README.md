@@ -31,3 +31,4 @@ specs/
 - `008-piano-instrument` — Done.
 - `009-chord-library` — Draft.
 - `010-chord-sheet-playback-viewer` — Draft.
+- `011-unbracketed-chords-detection` — Draft.
