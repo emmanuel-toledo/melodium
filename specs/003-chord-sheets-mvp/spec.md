@@ -285,7 +285,14 @@ sheet contains no bracketed chords.
        (ej. [Am], [G]) para detectarlos automáticamente."`, standard `Tab` focus
        behavior per WCAG 2.2 `2.1.2` with no keyboard trap; live character
        counter shown once length reaches `>= 40,000` chars, e.g.
-       `"42,150 / 50,000 caracteres"`).
+       `"42,150 / 50,000 caracteres"`). *(Amended by Spec
+       `011-unbracketed-chords-detection` `FR-1`..`FR-5`: adds memoized live
+       opt-in detection of unbracketed American chords on chord lines across
+       both Create and Edit—in `Escritura` and `Lectura` modes—via
+       `UnbracketedChordsBanner` with 1-click `[Chord]` wrapping + guarded 8s
+       Sonner `"Deshacer"` undo, deterministic focus handoff, and self-resetting
+       session `"Ignorar"`, plus atomic submit-time `UnbracketedChordsDialog` on
+       Create and on Edit when `content` is dirty.)*
   - Exact Spanish inline validation messages:
     - Name blank: `"El nombre es obligatorio."`
     - Name > 120 chars: `"El nombre no puede superar los 120 caracteres."`
@@ -348,6 +355,11 @@ sheet contains no bracketed chords.
       *(In Edit mode, if a sheet was already saved with `key: null` and the user
       did NOT edit `content`—e.g. only fixed a typo in `name`—the inline banner
       remains available, but submitting does NOT re-open the confirmation
+      dialog.)* *(Amended by Spec `011-unbracketed-chords-detection` `FR-5`:
+      `UnbracketedChordsDialog` is evaluated first in an atomic staged submit
+      chain before `ApplyTranspositionDialog` and `KeyDetectionDialog`, so
+      choosing `"Ajustar y guardar"` stages wrapped chords directly into musical
+      key detection without mutating the editor if the user cancels a later
       dialog.)*
     - Dialog content:
       - Title: `"Tonalidad detectada: <Key>"`
@@ -382,7 +394,13 @@ sheet contains no bracketed chords.
     (zero `useEffect` hydration), with submit button `"Guardar cambios"`
     (**disabled while `!formState.isDirty || isPending`**) and `"Cancelar"` link
     back to `/chord-sheets/:chordSheetId`.
-  - Supports `FR-9` automatic key detection per the Edit rules above.
+  - Supports `FR-9` automatic key detection per the Edit rules above. *(Amended
+    by Spec `011-unbracketed-chords-detection` `FR-3`..`FR-5`: displays
+    `UnbracketedChordsBanner` live in both `Escritura` and `Lectura` on Edit,
+    dismisses any active Undo toast immediately on save so saved edits cannot be
+    reverted by a lingering toast, and triggers submit-time
+    `UnbracketedChordsDialog` in Edit mode strictly when `dirtyFields.content`
+    is `true`—never interrupting metadata-only saves.)*
   - On success: resets dirty state (disabling `"Guardar cambios"` again and
     keeping the unsaved-changes guard active for future edits), invalidates
     list and detail queries, keeps the user in the Edit studio, and shows
@@ -729,7 +747,16 @@ sheet contains no bracketed chords.
       unapplied visual transposition (`semitones ≠ 0` with valid chords) is
       active opens a 3-action `AlertDialog` (`"Aplicar y guardar"`,
       `"Guardar tono original"`, `"Cancelar"`), chaining cleanly with
-      `KeyDetectionDialog` (`FR-9`) when applicable.
+      `KeyDetectionDialog` (`FR-9`) when applicable. *(Amended by Spec
+      `011-unbracketed-chords-detection` `FR-3`/`FR-5`:
+      `UnbracketedChordsBanner` remains visible and actionable in `Lectura` as
+      well as `Escritura` with deterministic `focus({ preventScroll: true })`
+      handoff to the reader container on dismiss/adjust, and
+      `UnbracketedChordsDialog` runs first in the atomic staged submit chain
+      prior to `ApplyTranspositionDialog` (gated strictly on synchronous
+      pre-wrap `activeSubmitTransposeSemitones !== 0`) so newly wrapped chords
+      participate if the user applies an active pending transposition, with zero
+      mutation if cancelled.)*
   - **Callback-driven chord previews (`Hover` & `Click/Tap`):**
     - Desktop mouse hover (`pointerType === 'mouse'`) triggers a single
       parent-owned, viewport-clamped, non-focusable floating preview card
