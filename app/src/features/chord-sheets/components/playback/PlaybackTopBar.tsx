@@ -74,10 +74,10 @@ export function PlaybackTopBar({
               state={exitState}
               data-slot="playback-exit-link"
               aria-label={CHORD_SHEET_COPY.playbackExitAriaLabel}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm motion-reduce:transition-none"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-background/80 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm motion-reduce:transition-none"
             >
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
-              <span>{CHORD_SHEET_COPY.playbackExitLabel}</span>
+              <span className="hidden xl:inline">{CHORD_SHEET_COPY.playbackExitLabel}</span>
             </Link>
 
             <span
