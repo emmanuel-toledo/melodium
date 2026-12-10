@@ -5,14 +5,19 @@ import { axe } from 'jest-axe'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getMock, updateMock, toastSuccessMock, toastErrorMock } = vi.hoisted(
-  () => ({
-    getMock: vi.fn(),
-    updateMock: vi.fn(),
-    toastSuccessMock: vi.fn(),
-    toastErrorMock: vi.fn(),
-  }),
-)
+const {
+  getMock,
+  updateMock,
+  toastSuccessMock,
+  toastErrorMock,
+  toastDismissMock,
+} = vi.hoisted(() => ({
+  getMock: vi.fn(),
+  updateMock: vi.fn(),
+  toastSuccessMock: vi.fn(),
+  toastErrorMock: vi.fn(),
+  toastDismissMock: vi.fn(),
+}))
 
 vi.mock('@/features/chord-sheets/apis/services/chordSheet.service', () => ({
   getChordSheetById: getMock,
@@ -23,6 +28,7 @@ vi.mock('sonner', () => ({
   toast: {
     success: toastSuccessMock,
     error: toastErrorMock,
+    dismiss: toastDismissMock,
   },
 }))
 
@@ -190,5 +196,127 @@ describe('ChordSheetEditPage', () => {
         { id: 'chord-sheet-save-error' },
       ),
     )
+  })
+
+  it('Spec 011 Edit mode: dismisses active Undo toast on save and opens UnbracketedChordsDialog when content is modified', async () => {
+    const user = userEvent.setup()
+    getMock
+      .mockResolvedValueOnce(SHEET)
+      .mockResolvedValueOnce({ ...SHEET, content: '[G]  [D]  [Em]  [C]' })
+      .mockResolvedValueOnce({
+        ...SHEET,
+        content: '[G]  [D]  [Em]  [C]\n[Am]   [F]\nNueva estrofa',
+      })
+    updateMock.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined)
+
+    renderEditPage()
+
+    const contentInput = (await screen.findByRole('textbox', {
+      name: /Contenido/,
+    })) as HTMLTextAreaElement
+
+    // Banner is immediately visible for legacy unbracketed sheet `'G  D  Em  C'`
+    expect(
+      screen.getByRole('region', {
+        name: 'Sugerencia de acordes sin corchetes',
+      }),
+    ).toBeInTheDocument()
+
+    // 1-click Adjust fires 8s Undo toast; Save immediately dismisses the active Undo toast
+    await user.click(screen.getByRole('button', { name: 'Ajustar acordes' }))
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      '4 acordes ajustados con corchetes.',
+      expect.objectContaining({
+        id: 'chord-sheet-unbracketed-adjusted-1',
+        duration: 8_000,
+        action: expect.objectContaining({
+          label: 'Deshacer',
+          onClick: expect.any(Function),
+        }),
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith('cs-1', {
+        name: 'Original',
+        instrument: 'guitar',
+        key: 'G',
+        tempo: 95,
+        capo: 1,
+        content: '[G]  [D]  [Em]  [C]',
+      }),
+    )
+    expect(toastDismissMock).toHaveBeenCalledWith(
+      'chord-sheet-unbracketed-adjusted-1',
+    )
+
+    // Typing new unbracketed chords triggers UnbracketedChordsDialog on save
+    await user.type(contentInput, '\nAm   F\nNueva estrofa')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      dialog.querySelector('button:last-child') as HTMLButtonElement,
+    )
+
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith('cs-1', {
+        name: 'Original',
+        instrument: 'guitar',
+        key: 'G',
+        tempo: 95,
+        capo: 1,
+        content: '[G]  [D]  [Em]  [C]\n[Am]   [F]\nNueva estrofa',
+      }),
+    )
+  })
+
+  it('Spec 011 FR-3 / FR-5: retains committed wrapped content on 503 retry and dismisses active Undo toast on unmount', async () => {
+    const user = userEvent.setup()
+    getMock.mockResolvedValueOnce(SHEET)
+    updateMock.mockRejectedValueOnce({ status: 503, message: 'Offline' })
+
+    const { unmount } = renderEditPage()
+
+    const contentInput = (await screen.findByRole('textbox', {
+      name: /Contenido/,
+    })) as HTMLTextAreaElement
+
+    // Adjust from banner then unmount without saving -> dismisses active Undo toast cleanly
+    await user.click(screen.getByRole('button', { name: 'Ajustar acordes' }))
+    unmount()
+    expect(toastDismissMock).toHaveBeenCalledWith(
+      'chord-sheet-unbracketed-adjusted-1',
+    )
+
+    // Remount fresh Edit page -> edit content -> "Ajustar y guardar" -> 503 error retains committed wrapped content for retry
+    vi.clearAllMocks()
+    getMock.mockResolvedValueOnce(SHEET)
+    updateMock.mockRejectedValueOnce({ status: 503, message: 'Offline' })
+
+    renderEditPage()
+    const freshContent = (await screen.findByRole('textbox', {
+      name: /Contenido/,
+    })) as HTMLTextAreaElement
+    await user.type(freshContent, '\nVerso extra')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      dialog.querySelector('button:last-child') as HTMLButtonElement,
+    )
+
+    await waitFor(() =>
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        'No se pudo guardar la hoja de acordes. Intenta de nuevo.',
+        { id: 'chord-sheet-save-error' },
+      ),
+    )
+    expect(freshContent.value).toBe('[G]  [D]  [Em]  [C]\nVerso extra')
+    expect(
+      screen.getByRole('button', { name: 'Guardar cambios' }),
+    ).not.toBeDisabled()
+    expect(contentInput).toBeDefined()
   })
 })

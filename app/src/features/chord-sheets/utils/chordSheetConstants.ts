@@ -193,6 +193,39 @@ export const CHORD_SHEET_COPY = {
   keyDialogAccept: (key: MusicalKey) => `Usar ${key} y guardar`,
   keyDialogDecline: 'Guardar sin tonalidad',
 
+  // Unbracketed Chords Detection & Adjustment (Spec 011)
+  unbracketedBannerRegionAriaLabel: 'Sugerencia de acordes sin corchetes',
+  unbracketedBannerLabel: (count: number, preview: string) =>
+    count === 1
+      ? `Detectamos 1 acorde sin corchetes (${preview})`
+      : `Detectamos ${count} acordes sin corchetes (${preview})`,
+  unbracketedBannerAdjustAction: (count: number) =>
+    count === 1 ? 'Ajustar acorde' : 'Ajustar acordes',
+  unbracketedBannerIgnoreAction: 'Ignorar',
+  unbracketedIgnoredAnnouncement:
+    'Sugerencia de acordes sin corchetes ignorada.',
+  unbracketedDialogTitle: '¿Ajustar acordes sin corchetes antes de guardar?',
+  unbracketedDialogDescription: (
+    count: number,
+    lineCount: number,
+    preview: string,
+  ) =>
+    count === 1
+      ? `Detectamos 1 acorde sin corchetes (${preview}). Envolverlo en [ ] permite ver su diagrama, transponer y detectar la tonalidad automáticamente.`
+      : lineCount === 1
+        ? `Detectamos ${count} acordes sin corchetes en 1 línea (${preview}). Envolverlos en [ ] permite ver sus diagramas, transponer y detectar la tonalidad automáticamente.`
+        : `Detectamos ${count} acordes sin corchetes en ${lineCount} líneas (${preview}). Envolverlos en [ ] permite ver sus diagramas, transponer y detectar la tonalidad automáticamente.`,
+  unbracketedDialogAccept: 'Ajustar y guardar',
+  unbracketedDialogDecline: 'Guardar sin ajustar',
+  undoAction: 'Deshacer',
+  toastUnbracketedChordsAdjusted: (count: number) =>
+    count === 1
+      ? '1 acorde ajustado con corchetes.'
+      : `${count} acordes ajustados con corchetes.`,
+  toastUnbracketedChordsUndone: 'Ajuste de acordes deshecho.',
+  toastUnbracketedUndoUnavailable:
+    'No se pudo deshacer porque el contenido cambió después del ajuste.',
+
   // Delete Dialog (FR-12)
   deleteDialogTitle: (name: string) => `¿Eliminar «${name}»?`,
   deleteDialogDescription:
