@@ -32,6 +32,12 @@ const ChordSheetEditPage = lazy(() =>
   })),
 )
 
+const ChordSheetPlaybackPage = lazy(() =>
+  import('../pages/ChordSheetPlaybackPage').then((module) => ({
+    default: module.ChordSheetPlaybackPage,
+  })),
+)
+
 /** Protected feature route tree under `/chord-sheets` (Spec 003 FR-1). */
 export const chordSheetsRoutes: RouteObject[] = [
   {
@@ -54,6 +60,11 @@ export const chordSheetsRoutes: RouteObject[] = [
         path: ':chordSheetId/edit',
         element: <ChordSheetEditPage />,
         handle: { layoutMode: 'studio' },
+      },
+      {
+        path: ':chordSheetId/play',
+        element: <ChordSheetPlaybackPage />,
+        handle: { layoutMode: 'playback', hideSidebar: true, hideHeader: true },
       },
     ],
   },

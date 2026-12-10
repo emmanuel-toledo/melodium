@@ -1,4 +1,5 @@
 import {
+  formatPlaybackSpeed,
   READER_FONT_SCALES,
   type AccentColor,
   type ReaderFontScale,
@@ -119,6 +120,41 @@ export const PREVIEW_CHORD_SNIPPET = {
   ],
 } as const
 
+export const PREVIEW_PLAYBACK_SNIPPET = {
+  section: 'Verso',
+  blocks: [
+    {
+      id: 'active',
+      chords: ['Em', 'Bm'],
+      lyric: 'Sigue cada compás sin perder la línea',
+    },
+    {
+      id: 'next',
+      chords: ['C', 'D'],
+      lyric: 'mientras avanzas al ritmo del escenario',
+    },
+  ],
+} as const
+
+export function getPlaybackSpeedPaceLabel(
+  speed: number,
+): 'Lento' | 'Moderado' | 'Rápido' {
+  if (speed <= 2.5) return 'Lento'
+  if (speed <= 6.5) return 'Moderado'
+  return 'Rápido'
+}
+
+export const PREVIEW_PLAYBACK_CHORD_VOICINGS = [
+  {
+    symbol: 'Em',
+    frets: [0, 2, 2, 0, 0, 0] as const,
+  },
+  {
+    symbol: 'Bm',
+    frets: [-1, 2, 4, 4, 3, 2] as const,
+  },
+] as const
+
 export const PREVIEW_C_MAJOR_VOICING = {
   symbol: 'C',
   frets: [-1, 3, 2, 0, 1, 0] as const,
@@ -187,6 +223,32 @@ export const SETTINGS_COPY = {
     'Automático adapta los paneles según el ancho de pantalla. Se aplican al abrir cada estudio en pantallas de escritorio.',
   panelsModuleBadge: 'Módulo',
 
+  playbackHeading: 'Visor de reproducción',
+  playbackHelper:
+    'Define cómo se abre el visor a pantalla completa. Los cambios de acordes, diagramas, velocidad y texto durante una sesión no alteran estos valores.',
+  playbackShowChordsLabel: 'Mostrar acordes al iniciar',
+  playbackShowChordsDescription:
+    'Muestra los acordes sobre la letra al abrir el visor de reproducción.',
+  playbackShowChordDiagramsLabel: 'Mostrar diagramas de acordes al iniciar',
+  playbackShowChordDiagramsDescription:
+    'Abre el panel lateral con los diagramas de acordes al iniciar el visor en escritorio. En móvil queda disponible desde el botón Diagramas.',
+  playbackHighlightLabel: 'Resaltar línea actual',
+  playbackHighlightDescription:
+    'Destaca visualmente la línea que corresponde a la posición actual del desplazamiento.',
+  playbackSpeedLabel: 'Velocidad predeterminada de desplazamiento',
+  playbackSpeedDescription:
+    'Velocidad inicial del desplazamiento automático (1 a 10).',
+  playbackSpeedSlowCue: 'Lento',
+  playbackSpeedFastCue: 'Rápido',
+  playbackSpeedValueText: (speed: number) =>
+    `Velocidad ${formatPlaybackSpeed(speed)} de 10 (${getPlaybackSpeedPaceLabel(speed)})`,
+  playbackPreviewTitle: 'Vista previa del visor',
+  playbackPreviewChordsVisibleBadge: 'Con acordes',
+  playbackPreviewChordsHiddenBadge: 'Solo letra',
+  playbackPreviewDiagramsOnBadge: 'Con diagramas',
+  playbackPreviewHighlightOnBadge: 'Resaltado activo',
+  playbackPreviewHighlightOffBadge: 'Sin resaltado',
+
   accountSectionHeading: 'Cuenta y restablecimiento',
   accountCardTitle: 'Cuenta conectada',
   googleAccountBadge: 'Cuenta de Google',
@@ -195,12 +257,12 @@ export const SETTINGS_COPY = {
 
   resetTitle: 'Restablecer preferencias',
   resetDescription:
-    'Vuelve el tema, el color de acento, el tamaño de lectura, el modo zurdo y los paneles del estudio a sus valores originales. Tus hojas de acordes no se verán afectadas.',
+    'Vuelve el tema, el color de acento, el tamaño de lectura, el modo zurdo, los paneles del estudio y el visor de reproducción (acordes visibles, diagramas ocultos, velocidad 3, resaltado activo) a sus valores originales. Tus hojas de acordes no se verán afectadas.',
   resetButton: 'Restablecer preferencias',
   resetAlreadyDefault: 'Ya estás usando los valores predeterminados',
   resetDialogTitle: '¿Restablecer tus preferencias?',
   resetDialogDescription:
-    'Se restaurarán el tema (Sistema), el color de acento (Violeta Estudio), el tamaño de texto (100%), el modo zurdo (desactivado) y los paneles del estudio (Automático) en todos tus dispositivos. Tus hojas de acordes permanecerán intactas.',
+    'Se restaurarán el tema (Sistema), el color de acento (Violeta Estudio), el tamaño de texto (100%), el modo zurdo (desactivado), los paneles del estudio (Automático) y el visor de reproducción (acordes visibles, diagramas ocultos, velocidad 3, resaltado activo) en todos tus dispositivos. Tus hojas de acordes permanecerán intactas.',
   resetDialogCancel: 'Cancelar',
   resetDialogConfirm: 'Sí, restablecer',
 
@@ -228,6 +290,20 @@ export const SETTINGS_COPY = {
       enabled ? 'Modo zurdo activado' : 'Modo zurdo desactivado',
     panel: (panelLabel: string, mode: StudioPanelMode) =>
       `${panelLabel}: ${PANEL_MODE_LABEL_MAP[mode]}`,
+    playbackShowChords: (enabled: boolean) =>
+      enabled
+        ? 'Mostrar acordes al iniciar activado'
+        : 'Mostrar acordes al iniciar desactivado',
+    playbackShowChordDiagrams: (enabled: boolean) =>
+      enabled
+        ? 'Mostrar diagramas de acordes al iniciar activado'
+        : 'Mostrar diagramas de acordes al iniciar desactivado',
+    playbackHighlight: (enabled: boolean) =>
+      enabled
+        ? 'Resaltado de línea actual activado'
+        : 'Resaltado de línea actual desactivado',
+    playbackScrollSpeed: (speed: number) =>
+      `Velocidad predeterminada ajustada a ${formatPlaybackSpeed(speed)} de 10`,
     reset: 'Preferencias restablecidas',
     retrying: 'Reintentando sincronización…',
     synced: 'Preferencias sincronizadas.',

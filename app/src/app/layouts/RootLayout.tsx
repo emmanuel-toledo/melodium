@@ -76,6 +76,16 @@ function hasStudioLayout(matches: ReturnType<typeof useMatches>): boolean {
   )
 }
 
+function hasPlaybackLayout(matches: ReturnType<typeof useMatches>): boolean {
+  return matches.some(
+    (match) =>
+      typeof match.handle === 'object' &&
+      match.handle !== null &&
+      'layoutMode' in match.handle &&
+      (match.handle as { layoutMode?: unknown }).layoutMode === 'playback',
+  )
+}
+
 function hasHiddenSidebar(matches: ReturnType<typeof useMatches>): boolean {
   return matches.some(
     (match) =>
@@ -83,6 +93,16 @@ function hasHiddenSidebar(matches: ReturnType<typeof useMatches>): boolean {
       match.handle !== null &&
       'hideSidebar' in match.handle &&
       (match.handle as { hideSidebar?: unknown }).hideSidebar === true,
+  )
+}
+
+function hasHiddenHeader(matches: ReturnType<typeof useMatches>): boolean {
+  return matches.some(
+    (match) =>
+      typeof match.handle === 'object' &&
+      match.handle !== null &&
+      'hideHeader' in match.handle &&
+      (match.handle as { hideHeader?: unknown }).hideHeader === true,
   )
 }
 
@@ -98,12 +118,18 @@ function hasHiddenSidebar(matches: ReturnType<typeof useMatches>): boolean {
  * - Studio routes (`handle: { layoutMode: 'studio' }`): lock desktop viewport
  *   height (`lg:h-dvh lg:overflow-hidden`), omit global footer, and auto-collapse
  *   the desktop sidebar per `location.key` without `useEffect`.
+ * - Playback routes (`handle: { layoutMode: 'playback', hideSidebar: true, hideHeader: true }`):
+ *   full-viewport `h-dvh overflow-hidden` shell omitting sidebar, global header,
+ *   and footer while retaining `<ScrollRestoration />`, skip link, and `<main>` (Spec 010 FR-1).
  */
 export function RootLayout() {
   const location = useLocation()
   const matches = useMatches()
   const isStudio = hasStudioLayout(matches)
   const hideSidebar = hasHiddenSidebar(matches)
+  const hideHeader = hasHiddenHeader(matches)
+  const isPlayback =
+    hasPlaybackLayout(matches) || (hideSidebar && hideHeader)
 
   const isAuthenticated = useSessionStore((state) => state.isAuthenticated)
   const profile = useSessionStore((state) => state.profile)
@@ -161,6 +187,36 @@ export function RootLayout() {
   const desktopToggleLabel = isDesktopExpanded
     ? PORTAL_SHELL_COPY.collapseSidebarLabel
     : PORTAL_SHELL_COPY.expandSidebarLabel
+
+  if (isPlayback) {
+    return (
+      <div
+        data-layout-mode="playback"
+        data-shell="fullscreen"
+        className="relative flex h-dvh w-full flex-col overflow-hidden"
+      >
+        <ScrollRestoration getKey={getScrollRestorationKey} />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+        >
+          {PORTAL_SHELL_COPY.skipToMain}
+        </a>
+
+        <main
+          id="main-content"
+          key={location.pathname}
+          ref={handleMainMount}
+          tabIndex={-1}
+          className="relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+        >
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+    )
+  }
 
   if (!showPortalSidebar) {
     return (

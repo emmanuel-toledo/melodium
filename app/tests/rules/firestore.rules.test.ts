@@ -302,6 +302,10 @@ function validPreferencesPayload(overrides: Record<string, unknown> = {}) {
     detailChordsPanelMode: 'auto',
     editorLeftPanelMode: 'auto',
     editorRightPanelMode: 'auto',
+    playbackShowChords: true,
+    playbackShowChordDiagrams: false,
+    playbackScrollSpeed: 3,
+    playbackHighlightEnabled: true,
     updatedAt: serverTimestamp(),
     ...overrides,
   }
@@ -350,19 +354,33 @@ describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 R
     // List collection is always denied (prevents UID enumeration)
     await assertFails(getDocs(collection(aliceDb, 'userPreferences')))
 
-    // Valid 8-field create
+    // Valid 12-field create
     await assertSucceeds(setDoc(aliceRef, validPreferencesPayload()))
     await assertSucceeds(getDoc(aliceRef))
 
-    // Valid partial updateDoc (Firestore validates merged 8-field post-update doc)
+    // Valid partial updateDoc including playbackShowChordDiagrams & integer/half-step scroll speeds
     await assertSucceeds(
       updateDoc(aliceRef, {
         accentColor: 'amber',
         leftHandedChords: true,
         detailChordsPanelMode: 'closed',
+        playbackShowChords: false,
+        playbackShowChordDiagrams: true,
+        playbackScrollSpeed: 3.5,
+        playbackHighlightEnabled: false,
         updatedAt: serverTimestamp(),
       }),
     )
+
+    // Valid boundary speeds (1, 1.5, 9.5, 10)
+    for (const speed of [1, 1.5, 9.5, 10]) {
+      await assertSucceeds(
+        updateDoc(aliceRef, {
+          playbackScrollSpeed: speed,
+          updatedAt: serverTimestamp(),
+        }),
+      )
+    }
 
     // Valid full setDoc reset
     await assertSucceeds(setDoc(aliceRef, validPreferencesPayload()))
@@ -405,6 +423,16 @@ describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 R
       ['invalid detailChordsPanelMode', { detailChordsPanelMode: 'pinned' }],
       ['invalid editorLeftPanelMode', { editorLeftPanelMode: true }],
       ['invalid editorRightPanelMode', { editorRightPanelMode: 'hidden' }],
+      ['non-boolean playbackShowChords', { playbackShowChords: 'true' }],
+      [
+        'non-boolean playbackShowChordDiagrams',
+        { playbackShowChordDiagrams: 'true' },
+      ],
+      ['non-boolean playbackHighlightEnabled', { playbackHighlightEnabled: 1 }],
+      ['playbackScrollSpeed below min', { playbackScrollSpeed: 0.5 }],
+      ['playbackScrollSpeed above max', { playbackScrollSpeed: 10.5 }],
+      ['playbackScrollSpeed non-half-step', { playbackScrollSpeed: 3.25 }],
+      ['playbackScrollSpeed string', { playbackScrollSpeed: '3' }],
       ['extra field', { role: 'admin' }],
       [
         'forged updatedAt',
@@ -425,11 +453,33 @@ describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 R
       )
     }
 
-    // Missing required field on create
+    // Missing required field on create (including legacy 11-field and 8-field payloads)
     const { accentColor: _omitted, ...missingField } = validPreferencesPayload()
     const charlieDb = testEnv.authenticatedContext('charlie').firestore()
     await assertFails(
       setDoc(doc(charlieDb, 'userPreferences/charlie'), missingField),
+    )
+
+    const {
+      playbackShowChordDiagrams: _pDiag,
+      ...legacyElevenFieldPayload
+    } = validPreferencesPayload()
+    await assertFails(
+      setDoc(
+        doc(charlieDb, 'userPreferences/charlie'),
+        legacyElevenFieldPayload,
+      ),
+    )
+
+    const {
+      playbackShowChords: _p1,
+      playbackShowChordDiagrams: _p2,
+      playbackScrollSpeed: _p3,
+      playbackHighlightEnabled: _p4,
+      ...legacyEightFieldPayload
+    } = validPreferencesPayload()
+    await assertFails(
+      setDoc(doc(charlieDb, 'userPreferences/charlie'), legacyEightFieldPayload),
     )
   })
 })

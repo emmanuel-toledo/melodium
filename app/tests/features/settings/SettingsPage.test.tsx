@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -98,6 +105,9 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
         level: 2,
         name: 'Cuenta y restablecimiento',
       }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Visor de reproducción' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 3, name: 'Paneles del estudio' }),
@@ -347,5 +357,190 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
     expect(
       document.querySelector('[data-slot="settings-sync-badge"]'),
     ).not.toBeInTheDocument()
+  })
+
+  it('Spec 010 FR-9: manages Playback Viewer defaults (including diagrams switch & no transposition setting), updates dedicated PlaybackSettingsPreview without altering SettingsMusicalPreview, and resets all 11 preferences', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<SettingsPage />)
+
+    // Verify transposition is intentionally NOT a persisted setting in /settings
+    expect(screen.queryByText(/transposición predeterminada/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /subir un semitono/i }),
+    ).not.toBeInTheDocument()
+
+    // Verify default speed 3 renders pace "Moderado" & ARIA attributes on slider thumb
+    const speedSlider = screen.getByRole('slider', {
+      name: 'Velocidad predeterminada de desplazamiento',
+    })
+    expect(speedSlider).toHaveAttribute('aria-valuenow', '3')
+    expect(speedSlider).toHaveAttribute(
+      'aria-valuetext',
+      'Velocidad 3 de 10 (Moderado)',
+    )
+    expect(
+      document.querySelector('[data-slot="settings-playback-speed-value"]'),
+    ).toHaveTextContent('3')
+    expect(
+      document.querySelector('[data-slot="settings-playback-speed-pace"]'),
+    ).toHaveTextContent('Moderado')
+
+    // Dedicated PlaybackSettingsPreview starts with chords visible, diagrams hidden & highlight active
+    const playbackPreview = document.querySelector(
+      '[data-slot="settings-playback-preview"]',
+    ) as HTMLElement
+    expect(playbackPreview).toBeInTheDocument()
+    expect(playbackPreview).toHaveAttribute('data-show-chords', 'true')
+    expect(playbackPreview).toHaveAttribute('data-show-diagrams', 'false')
+    expect(playbackPreview).toHaveAttribute('data-highlight-enabled', 'true')
+    expect(
+      playbackPreview.querySelector(
+        '[data-slot="settings-playback-preview-diagrams"]',
+      ),
+    ).toBeNull()
+    expect(
+      playbackPreview.querySelectorAll(
+        '[data-slot="settings-playback-preview-chords"]',
+      ).length,
+    ).toBe(2)
+
+    // Toggle "Mostrar diagramas de acordes al iniciar" ON -> updates store, announcement & mini diagrams in preview
+    const showDiagramsSwitch = screen.getByRole('switch', {
+      name: 'Mostrar diagramas de acordes al iniciar',
+    })
+    expect(showDiagramsSwitch).toHaveAttribute('aria-checked', 'false')
+    await user.click(showDiagramsSwitch)
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mostrar diagramas de acordes al iniciar activado',
+    )
+    expect(playbackPreview).toHaveAttribute('data-show-diagrams', 'true')
+    expect(
+      playbackPreview.querySelector(
+        '[data-slot="settings-playback-preview-diagrams"]',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      playbackPreview.querySelector(
+        '[data-slot="settings-playback-preview-diagrams-badge"]',
+      ),
+    ).toHaveTextContent('Con diagramas')
+
+    // Flipping left-handed also updates playback preview orientation attribute
+    await user.click(
+      screen.getByRole('switch', { name: 'Modo zurdo en diagramas' }),
+    )
+    expect(playbackPreview).toHaveAttribute('data-left-handed', 'true')
+    await user.click(
+      screen.getByRole('switch', { name: 'Modo zurdo en diagramas' }),
+    )
+    expect(playbackPreview).toHaveAttribute('data-left-handed', 'false')
+
+    // Toggle diagrams OFF -> announces deactivated and hides mini diagrams
+    await user.click(showDiagramsSwitch)
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(false)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mostrar diagramas de acordes al iniciar desactivado',
+    )
+    expect(
+      playbackPreview.querySelector(
+        '[data-slot="settings-playback-preview-diagrams"]',
+      ),
+    ).toBeNull()
+    await user.click(showDiagramsSwitch)
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(true)
+
+    // Toggle "Mostrar acordes al iniciar" OFF -> updates store, announcement & dedicated preview ONLY
+    const showChordsSwitch = screen.getByRole('switch', {
+      name: 'Mostrar acordes al iniciar',
+    })
+    await user.click(showChordsSwitch)
+    expect(usePreferencesStore.getState().playbackShowChords).toBe(false)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mostrar acordes al iniciar desactivado',
+    )
+    expect(playbackPreview).toHaveAttribute('data-show-chords', 'false')
+    expect(
+      playbackPreview.querySelectorAll(
+        '[data-slot="settings-playback-preview-chords"]',
+      ).length,
+    ).toBe(0)
+    // SettingsMusicalPreview stays strictly scoped to Reading/Studio (still renders C/G chords)
+    const musicalPreview = document.querySelector(
+      '[data-slot="settings-musical-preview"]',
+    ) as HTMLElement
+    expect(within(musicalPreview).getByText('G')).toBeInTheDocument()
+
+    // Toggle "Resaltar línea actual" OFF -> removes active/dimmed highlight markers
+    const highlightSwitch = screen.getByRole('switch', {
+      name: 'Resaltar línea actual',
+    })
+    await user.click(highlightSwitch)
+    expect(usePreferencesStore.getState().playbackHighlightEnabled).toBe(false)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Resaltado de línea actual desactivado',
+    )
+    expect(playbackPreview).toHaveAttribute('data-highlight-enabled', 'false')
+    expect(
+      playbackPreview.querySelector('[data-playback-active="true"]'),
+    ).toBeNull()
+    expect(
+      playbackPreview.querySelector('[data-playback-dimmed="true"]'),
+    ).toBeNull()
+
+    // Keyboard adjustment on Slider updates speed via onValueCommit + announcement + pace descriptors
+    speedSlider.focus()
+    await user.keyboard('{End}')
+    expect(usePreferencesStore.getState().playbackScrollSpeed).toBe(10)
+    expect(
+      document.querySelector('[data-slot="settings-playback-speed-pace"]'),
+    ).toHaveTextContent('Rápido')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Velocidad predeterminada ajustada a 10 de 10',
+    )
+
+    await user.keyboard('{Home}')
+    expect(usePreferencesStore.getState().playbackScrollSpeed).toBe(1)
+    expect(
+      document.querySelector('[data-slot="settings-playback-speed-pace"]'),
+    ).toHaveTextContent('Lento')
+
+    // Pointer cancel clears any draft cleanly without throwing
+    fireEvent.pointerCancel(speedSlider)
+
+    // Reset button is enabled because playback prefs differ from defaults; confirming restores all 11
+    const resetButton = screen.getByRole('button', {
+      name: 'Restablecer preferencias',
+    })
+    expect(resetButton).toBeEnabled()
+    await user.click(resetButton)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      /acordes visibles, diagramas ocultos, velocidad 3, resaltado activo/i,
+    )
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Sí, restablecer' }),
+    )
+
+    expect(usePreferencesStore.getState().playbackShowChords).toBe(true)
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(false)
+    expect(usePreferencesStore.getState().playbackScrollSpeed).toBe(3)
+    expect(usePreferencesStore.getState().playbackHighlightEnabled).toBe(true)
+    expect(resetButton).toBeDisabled()
+
+    // Toggle switches back ON/OFF while testing signingOut disabled state
+    act(() => {
+      useSessionStore.setState({ signingOut: true })
+    })
+    expect(showChordsSwitch).toBeDisabled()
+    expect(showDiagramsSwitch).toBeDisabled()
+    expect(highlightSwitch).toBeDisabled()
+    expect(speedSlider).toHaveAttribute('data-disabled')
+
+    act(() => {
+      useSessionStore.setState({ signingOut: false })
+    })
+
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

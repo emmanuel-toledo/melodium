@@ -12,6 +12,8 @@ export interface ReaderFontScaleControlsProps {
   onIncrease: () => void
   onReset: () => void
   disabled?: boolean
+  /** `'stage'` enlarges touch targets for coarse/mobile playback use without changing Detail/Editor. */
+  size?: 'default' | 'stage'
   /** Optional callback fired with the Spanish live-region announcement text. */
   onAnnounce?: (message: string) => void
   /** Optional `data-slot` attributes to preserve screen-specific test hooks. */
@@ -21,8 +23,8 @@ export interface ReaderFontScaleControlsProps {
 
 /**
  * Pure, store-agnostic reading typography scale control (`A− / % / A+`) shared
- * between the Detail Live Reading Studio (`Spec 006 FR-7`) and the Editor's
- * Read view (`Spec 003 FR-24`).
+ * between the Detail Live Reading Studio (`Spec 006 FR-7`), the Editor's
+ * Read view (`Spec 003 FR-24`), and the Playback Viewer (`Spec 010 FR-8`).
  */
 export function ReaderFontScaleControls({
   fontScale,
@@ -30,10 +32,12 @@ export function ReaderFontScaleControls({
   onIncrease,
   onReset,
   disabled = false,
+  size = 'default',
   onAnnounce,
   groupSlot = 'reader-font-scale-controls',
   valueSlot = 'reader-font-scale-value',
 }: ReaderFontScaleControlsProps) {
+  const isStage = size === 'stage'
   const scaleIndex = READER_FONT_SCALES.findIndex(
     (item) => item.id === fontScale,
   )
@@ -75,7 +79,12 @@ export function ReaderFontScaleControls({
         disabled={!canDecrease}
         aria-label={CHORD_SHEET_COPY.detailFontScaleDecrease}
         onClick={handleDecrease}
-        className="inline-flex min-h-7 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
+        className={cn(
+          'inline-flex cursor-pointer items-center justify-center rounded-full font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none',
+          isStage
+            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9'
+            : 'min-h-7 min-w-8 px-2 text-xs',
+        )}
       >
         A−
       </button>
@@ -87,7 +96,10 @@ export function ReaderFontScaleControls({
         aria-label={CHORD_SHEET_COPY.detailFontScaleReset}
         onClick={handleReset}
         className={cn(
-          'inline-flex min-h-7 min-w-11 items-center justify-center rounded-full px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none motion-reduce:transition-none',
+          'inline-flex items-center justify-center rounded-full font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none motion-reduce:transition-none',
+          isStage
+            ? 'min-h-10 min-w-12 px-2 sm:min-h-9 sm:min-w-11'
+            : 'min-h-7 min-w-11 px-1.5',
           isDefault || disabled
             ? 'text-muted-foreground'
             : 'cursor-pointer text-primary hover:bg-muted',
@@ -101,7 +113,12 @@ export function ReaderFontScaleControls({
         disabled={!canIncrease}
         aria-label={CHORD_SHEET_COPY.detailFontScaleIncrease}
         onClick={handleIncrease}
-        className="inline-flex min-h-7 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none"
+        className={cn(
+          'inline-flex cursor-pointer items-center justify-center rounded-full font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none',
+          isStage
+            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9'
+            : 'min-h-7 min-w-8 px-2 text-xs',
+        )}
       >
         A+
       </button>

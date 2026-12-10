@@ -21,6 +21,10 @@ export interface SyncedUserPreferences {
   detailChordsPanelMode: StudioPanelMode
   editorLeftPanelMode: StudioPanelMode
   editorRightPanelMode: StudioPanelMode
+  playbackShowChords: boolean
+  playbackShowChordDiagrams: boolean
+  playbackScrollSpeed: number
+  playbackHighlightEnabled: boolean
 }
 
 export type SyncedPreferenceKey = keyof SyncedUserPreferences
@@ -52,6 +56,11 @@ export const STUDIO_PANEL_MODES: readonly StudioPanelMode[] = [
 
 export const DEFAULT_READER_FONT_SCALE: ReaderFontScale = 'md'
 
+export const PLAYBACK_SCROLL_SPEED_MIN = 1 as const
+export const PLAYBACK_SCROLL_SPEED_MAX = 10 as const
+export const PLAYBACK_SCROLL_SPEED_STEP = 0.5 as const
+export const DEFAULT_PLAYBACK_SCROLL_SPEED = 3 as const
+
 export const READER_FONT_SCALES: readonly {
   id: ReaderFontScale
   label: string
@@ -71,6 +80,10 @@ export const SYNCED_PREFERENCE_KEYS: readonly SyncedPreferenceKey[] = [
   'detailChordsPanelMode',
   'editorLeftPanelMode',
   'editorRightPanelMode',
+  'playbackShowChords',
+  'playbackShowChordDiagrams',
+  'playbackScrollSpeed',
+  'playbackHighlightEnabled',
 ] as const
 
 export const DEFAULT_PREFERENCES: SyncedUserPreferences = {
@@ -81,6 +94,10 @@ export const DEFAULT_PREFERENCES: SyncedUserPreferences = {
   detailChordsPanelMode: 'auto',
   editorLeftPanelMode: 'auto',
   editorRightPanelMode: 'auto',
+  playbackShowChords: true,
+  playbackShowChordDiagrams: false,
+  playbackScrollSpeed: DEFAULT_PLAYBACK_SCROLL_SPEED,
+  playbackHighlightEnabled: true,
 }
 
 export const THEME_COLOR_HEX: Record<ResolvedTheme, string> = {
@@ -118,6 +135,33 @@ export function isSyncedPreferenceKey(
   return typeof value === 'string' && VALID_SYNCED_KEY_SET.has(value)
 }
 
+export function isPlaybackScrollSpeed(value: unknown): value is number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false
+  if (
+    value < PLAYBACK_SCROLL_SPEED_MIN ||
+    value > PLAYBACK_SCROLL_SPEED_MAX
+  ) {
+    return false
+  }
+  return Math.round(value * 2) === value * 2
+}
+
+export function sanitizePlaybackScrollSpeed(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_PLAYBACK_SCROLL_SPEED
+  }
+  const clamped = Math.min(
+    PLAYBACK_SCROLL_SPEED_MAX,
+    Math.max(PLAYBACK_SCROLL_SPEED_MIN, value),
+  )
+  return Math.round(clamped * 2) / 2
+}
+
+export function formatPlaybackSpeed(speed: number): string {
+  const safe = sanitizePlaybackScrollSpeed(speed)
+  return Number.isInteger(safe) ? String(safe) : safe.toFixed(1)
+}
+
 export function sanitizePreferences(raw: unknown): SyncedUserPreferences {
   const input =
     typeof raw === 'object' && raw !== null
@@ -147,6 +191,21 @@ export function sanitizePreferences(raw: unknown): SyncedUserPreferences {
     editorRightPanelMode: isStudioPanelMode(input.editorRightPanelMode)
       ? input.editorRightPanelMode
       : DEFAULT_PREFERENCES.editorRightPanelMode,
+    playbackShowChords:
+      typeof input.playbackShowChords === 'boolean'
+        ? input.playbackShowChords
+        : DEFAULT_PREFERENCES.playbackShowChords,
+    playbackShowChordDiagrams:
+      typeof input.playbackShowChordDiagrams === 'boolean'
+        ? input.playbackShowChordDiagrams
+        : DEFAULT_PREFERENCES.playbackShowChordDiagrams,
+    playbackScrollSpeed: isPlaybackScrollSpeed(input.playbackScrollSpeed)
+      ? input.playbackScrollSpeed
+      : DEFAULT_PREFERENCES.playbackScrollSpeed,
+    playbackHighlightEnabled:
+      typeof input.playbackHighlightEnabled === 'boolean'
+        ? input.playbackHighlightEnabled
+        : DEFAULT_PREFERENCES.playbackHighlightEnabled,
   }
 }
 
@@ -158,6 +217,11 @@ export function isDefaultPreferences(prefs: SyncedUserPreferences): boolean {
     prefs.leftHandedChords === DEFAULT_PREFERENCES.leftHandedChords &&
     prefs.detailChordsPanelMode === DEFAULT_PREFERENCES.detailChordsPanelMode &&
     prefs.editorLeftPanelMode === DEFAULT_PREFERENCES.editorLeftPanelMode &&
-    prefs.editorRightPanelMode === DEFAULT_PREFERENCES.editorRightPanelMode
+    prefs.editorRightPanelMode === DEFAULT_PREFERENCES.editorRightPanelMode &&
+    prefs.playbackShowChords === DEFAULT_PREFERENCES.playbackShowChords &&
+    prefs.playbackShowChordDiagrams ===
+      DEFAULT_PREFERENCES.playbackShowChordDiagrams &&
+    prefs.playbackScrollSpeed === DEFAULT_PREFERENCES.playbackScrollSpeed &&
+    prefs.playbackHighlightEnabled === DEFAULT_PREFERENCES.playbackHighlightEnabled
   )
 }

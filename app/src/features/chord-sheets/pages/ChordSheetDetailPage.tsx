@@ -44,6 +44,10 @@ import {
   extractUsedChords,
   extractUsedChordSymbols,
 } from '../utils/extractUsedChords'
+import {
+  clearPlaybackDetailReturnState,
+  peekPlaybackDetailReturnState,
+} from '../utils/playbackDetailHandoff'
 
 const DETAIL_USED_CHORDS_ASIDE_ID = 'detail-used-chords-aside'
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
@@ -134,9 +138,13 @@ function ChordSheetDetailContent({
   const resetFontScale = usePreferencesStore((state) => state.resetFontScale)
 
   const [viewInstrument, setViewInstrument] = useState<InstrumentId>(
-    sheet.instrument,
+    () =>
+      peekPlaybackDetailReturnState(sheet.id)?.viewInstrument ??
+      sheet.instrument,
   )
-  const [transposeSemitones, setTransposeSemitones] = useState(0)
+  const [transposeSemitones, setTransposeSemitones] = useState<number>(
+    () => peekPlaybackDetailReturnState(sheet.id)?.transposeSemitones ?? 0,
+  )
   const [voicingBySymbol, setVoicingBySymbol] = useState<
     Record<string, number>
   >({})
@@ -146,7 +154,11 @@ function ChordSheetDetailContent({
     null,
   )
   const [mobileChordsOpen, setMobileChordsOpen] = useState(false)
-  const audioCleanupRef = useCallback(() => () => stopChordAudio(), [])
+  const detailLifecycleRef = useCallback((node: HTMLElement | null) => {
+    if (!node) return undefined
+    clearPlaybackDetailReturnState()
+    return () => stopChordAudio()
+  }, [])
 
   const baseChordSymbols = extractUsedChordSymbols(sheet.content)
   const hasChords = baseChordSymbols.length > 0
@@ -230,7 +242,7 @@ function ChordSheetDetailContent({
   return (
     <>
       <div
-        ref={audioCleanupRef}
+        ref={detailLifecycleRef}
         data-slot="detail-studio"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && hoveredChord !== null) {
@@ -242,6 +254,7 @@ function ChordSheetDetailContent({
         <ChordSheetDetailHeader
           sheet={sheet}
           viewInstrument={viewInstrument}
+          transposeSemitones={effectiveTransposeSemitones}
           backToListUrl={backToListUrl}
           navState={navState}
           usedChordsCount={usedChords.length}

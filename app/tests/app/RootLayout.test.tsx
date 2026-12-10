@@ -44,6 +44,15 @@ function renderLayout(initialPath = '/') {
             element: <h1>Estudio</h1>,
             handle: { layoutMode: 'studio' },
           },
+          {
+            path: 'reproducir',
+            element: <h1>Visor de reproducción</h1>,
+            handle: {
+              layoutMode: 'playback',
+              hideSidebar: true,
+              hideHeader: true,
+            },
+          },
         ],
       },
     ],
@@ -313,5 +322,38 @@ describe('RootLayout (Spec 004 FR-1..FR-6)', () => {
     expect(
       screen.getByRole('heading', { name: 'Hojas de acordes' }),
     ).toBeInTheDocument()
+  })
+
+  it('Spec 010 FR-1: renderiza el shell fullscreen en layoutMode="playback" sin sidebar, header global ni footer, preservando skip link y <main>', async () => {
+    mockDesktopViewport(true)
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'u1',
+        displayName: 'Emmanuel Toledo',
+        email: 'emmanuel@example.com',
+        photoURL: null,
+      },
+    })
+
+    const { container } = renderLayout('/reproducir')
+
+    expect(
+      document.querySelector('[data-layout-mode="playback"][data-shell="fullscreen"]'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Saltar al contenido principal' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Visor de reproducción' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('complementary', { name: 'Menú lateral' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

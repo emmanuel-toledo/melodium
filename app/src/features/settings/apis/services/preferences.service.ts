@@ -11,6 +11,7 @@ import { db } from '@/shared/apis/firebase/firestore'
 import { mapFirestoreError } from '@/shared/apis/firebase/firestoreErrors'
 import {
   sanitizePreferences,
+  SYNCED_PREFERENCE_KEYS,
   type SyncedUserPreferences,
 } from '@/shared/constants/preferences'
 import type { ApiError } from '@/shared/interfaces/apiError.interface'
@@ -21,10 +22,22 @@ function userPreferencesRef(uid: string): DocumentReference {
   return doc(db, USER_PREFERENCES_COLLECTION, uid)
 }
 
+function hasAllSyncedPreferenceKeys(raw: unknown): boolean {
+  if (typeof raw !== 'object' || raw === null) return false
+  const record = raw as Record<string, unknown>
+  return SYNCED_PREFERENCE_KEYS.every(
+    (key) =>
+      Object.prototype.hasOwnProperty.call(record, key) &&
+      record[key] !== undefined,
+  )
+}
+
 export interface RemotePreferencesSnapshot {
   exists: boolean
   data: SyncedUserPreferences | null
   hasPendingWrites: boolean
+  /** True when an existing remote doc lacks newly introduced preference fields (e.g. legacy 8-field or 11-field docs). */
+  needsSchemaBackfill?: boolean
 }
 
 /**
@@ -44,8 +57,8 @@ export async function getUserPreferences(
 }
 
 /**
- * Writes the full 8-field preference payload (used for initial seed & Reset,
- * Spec 007 FR-11 / FR-12).
+ * Writes the full 12-field preference payload (used for initial seed, schema
+ * backfill, & Reset, Spec 007 FR-11 / FR-12 / Spec 010 FR-9).
  */
 export async function setUserPreferences(
   uid: string,
@@ -64,7 +77,7 @@ export async function setUserPreferences(
 
 /**
  * Field-level partial update preserving concurrent edits on unrelated fields
- * across devices while satisfying full 8-field Firestore Security Rules
+ * across devices while satisfying full 12-field Firestore Security Rules
  * validation on the merged post-update document (Spec 007 FR-11 / FR-12 / EC-4).
  */
 export async function updateUserPreferences(
@@ -93,10 +106,13 @@ export function subscribeUserPreferences(
   return onSnapshot(
     userPreferencesRef(uid),
     (snapshot) => {
+      const exists = snapshot.exists()
+      const rawData = exists ? snapshot.data() : null
       onData({
-        exists: snapshot.exists(),
-        data: snapshot.exists() ? sanitizePreferences(snapshot.data()) : null,
+        exists,
+        data: exists ? sanitizePreferences(rawData) : null,
         hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        needsSchemaBackfill: exists ? !hasAllSyncedPreferenceKeys(rawData) : false,
       })
     },
     (error) => {

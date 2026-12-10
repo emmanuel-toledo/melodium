@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   Pencil,
+  Play,
   Trash2,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -37,6 +38,7 @@ import { cn } from '@/shared/utils/cn'
 import type {
   ChordSheet,
   ChordSheetNavState,
+  ChordSheetPlaybackNavState,
 } from '../../interfaces/chordSheet.interface'
 import type {
   ChordSheetSort,
@@ -126,6 +128,13 @@ export function ChordSheetsTable({
   const [sortAnnouncement, setSortAnnouncement] = useState('')
 
   const navState: ChordSheetNavState = fromSearch ? { fromSearch } : {}
+  const playNavState: ChordSheetPlaybackNavState = {
+    ...(fromSearch ? { fromSearch } : {}),
+    returnTo: fromSearch
+      ? `${CHORD_SHEETS_ROUTES.list}${fromSearch}`
+      : CHORD_SHEETS_ROUTES.list,
+    returnOrigin: 'list',
+  }
   const currentSort: ChordSheetSort = `${sortColumn}-${sortDirection}`
 
   const announceSort = (
@@ -267,6 +276,7 @@ export function ChordSheetsTable({
             <TableBody>
               {sheets.map((sheet) => {
                 const detailUrl = CHORD_SHEETS_ROUTES.detail(sheet.id)
+                const playUrl = CHORD_SHEETS_ROUTES.play(sheet.id)
                 const editUrl = CHORD_SHEETS_ROUTES.edit(sheet.id)
                 const tempoLabel = formatTempo(sheet.tempo)
 
@@ -363,6 +373,24 @@ export function ChordSheetsTable({
 
                     <TableCell className="py-3.5 pr-5 pl-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1">
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Link
+                              to={playUrl}
+                              state={playNavState}
+                              aria-label={CHORD_SHEET_COPY.playSheetAriaLabel(
+                                sheet.name,
+                              )}
+                              className="inline-flex size-9 scroll-mt-20 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <Play aria-hidden="true" className="size-4" />
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {CHORD_SHEET_COPY.playAction}
+                          </TooltipContent>
+                        </Tooltip>
+
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Link
@@ -463,6 +491,7 @@ export function ChordSheetsTable({
           >
             {sheets.map((sheet) => {
               const detailUrl = CHORD_SHEETS_ROUTES.detail(sheet.id)
+              const playUrl = CHORD_SHEETS_ROUTES.play(sheet.id)
               const editUrl = CHORD_SHEETS_ROUTES.edit(sheet.id)
               const tempoLabel = formatTempo(sheet.tempo)
 
@@ -484,6 +513,17 @@ export function ChordSheetsTable({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-0.5">
+                      <Link
+                        to={playUrl}
+                        state={playNavState}
+                        aria-label={CHORD_SHEET_COPY.playSheetAriaLabel(
+                          sheet.name,
+                        )}
+                        className="inline-flex size-9 scroll-mt-20 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Play aria-hidden="true" className="size-4" />
+                      </Link>
+
                       <Link
                         to={editUrl}
                         state={navState}

@@ -168,17 +168,25 @@ test.describe('009 Multi-Instrument Chord Library & Shared Chord Audio (E2E)', (
     await expect(page).toHaveURL(/chord=D/)
     await expect(dialog.getByText('Re mayor')).toBeVisible()
 
-    // AC-8: Play Strum & Arpeggio audio inside modal
-    const headerAudio = dialog.locator('[data-slot="chord-detail-header-audio"]')
-    await headerAudio.getByRole('button', { name: 'Escuchar' }).click()
-    await expect(
-      headerAudio.getByRole('button', { name: 'Detener' }),
-    ).toBeVisible()
-    await headerAudio.getByRole('button', { name: 'Detener' }).click()
+    // AC-8: Play & stop Strum audio inside active voicing tile
+    const firstTile = dialog
+      .locator('[data-slot="chord-detail-voicing-tile"]')
+      .first()
+    const tilePlayButton = firstTile.getByRole('button', {
+      name: /Escuchar D /i,
+    })
+    await tilePlayButton.click()
+    const tileStopButton = firstTile.getByRole('button', {
+      name: /Detener audio de D /i,
+    })
+    await expect(tileStopButton).toBeVisible()
+    await tileStopButton.click()
 
-    // AC-7: Local Comparar tab hides header audio without changing ?instrument=
+    // AC-7: Local Comparar tab switches to side-by-side cards without changing ?instrument=
     await dialog.getByRole('button', { name: 'Comparar' }).click()
-    await expect(headerAudio).toHaveCount(0)
+    await expect(
+      dialog.locator('[data-slot="chord-detail-voicings-grid"]'),
+    ).toHaveCount(0)
     await expect(
       dialog.locator('[data-slot="comparison-card-guitar"]'),
     ).toBeVisible()

@@ -7,6 +7,7 @@ import {
 } from '@/shared/constants/instruments'
 import {
   DEFAULT_READER_FONT_SCALE,
+  formatPlaybackSpeed,
   READER_FONT_SCALES,
 } from '@/shared/constants/preferences'
 import { getInstrumentMetadata } from '@/shared/utils/instruments'
@@ -78,6 +79,7 @@ export const CHORD_SHEETS_ROUTES = {
   create: '/chord-sheets/new',
   detail: (chordSheetId: string) => `/chord-sheets/${chordSheetId}`,
   edit: (chordSheetId: string) => `/chord-sheets/${chordSheetId}/edit`,
+  play: (chordSheetId: string) => `/chord-sheets/${chordSheetId}/play`,
 } as const
 
 export const CHORD_LIBRARY_BATCH_SIZE = 24 as const
@@ -162,6 +164,8 @@ export const CHORD_SHEET_COPY = {
   saving: 'Guardando…',
 
   // Card & Detail Actions
+  playAction: 'Reproducir',
+  playSheetAriaLabel: (name: string) => `Reproducir ${name}`,
   editAction: 'Editar',
   deleteAction: 'Eliminar',
   deletingAction: 'Eliminando…',
@@ -371,4 +375,54 @@ export const CHORD_SHEET_COPY = {
     `Instrumento cambiado a Piano y acordes transpuestos (+${capo} st).`,
   toastSwitchedToPianoKept:
     'Instrumento cambiado a Piano manteniendo los acordes originales.',
+
+  // Chord Sheet Playback Viewer (Spec 010 FR-1..FR-10)
+  playbackLoadingAriaLabel: 'Cargando visor de reproducción…',
+  playbackExitLabel: 'Salir',
+  playbackExitAriaLabel: 'Salir del visor de reproducción',
+  playbackCanvasAriaLabel: 'Visor de reproducción de la hoja de acordes',
+  playbackControlsRegionAriaLabel: 'Controles de reproducción',
+  playbackTransportGroupAriaLabel: 'Transporte',
+  playbackSpeedGroupAriaLabel: 'Velocidad',
+  playbackTransposeGroupAriaLabel: 'Transposición',
+  playbackTransposeResetAriaLabel: 'Restablecer transposición al tono original',
+  playbackDisplayGroupAriaLabel: 'Visualización',
+  playbackPlayLabel: 'Iniciar',
+  playbackPlayTooltip: 'Iniciar (Espacio)',
+  playbackPauseLabel: 'Pausar',
+  playbackPauseTooltip: 'Pausar (Espacio)',
+  playbackRestartLabel: 'Reiniciar',
+  playbackRestartTooltip: 'Reiniciar (Espacio)',
+  playbackScrollToTopLabel: 'Volver al inicio',
+  playbackSpeedLabel: 'Velocidad de desplazamiento',
+  playbackSpeedSlowCue: 'Lento',
+  playbackSpeedFastCue: 'Rápido',
+  playbackSpeedValueText: (speed: number) =>
+    `Velocidad ${formatPlaybackSpeed(speed)} de 10`,
+  playbackChordsLabel: 'Acordes',
+  playbackChordsToggleAriaLabel: 'Mostrar acordes',
+  playbackDiagramsLabel: 'Diagramas',
+  playbackDiagramsToggleAriaLabel: 'Mostrar diagramas de acordes',
+  playbackNoChordsHint: 'Esta hoja no tiene acordes',
+  playbackEnterFullscreenLabel: 'Pantalla completa',
+  playbackExitFullscreenLabel: 'Salir de pantalla completa',
+  playbackHideControlsLabel: 'Ocultar controles',
+  playbackShowControlsLabel: 'Mostrar controles',
+  playbackHiddenChordsOnlyNotice:
+    'Esta hoja solo contiene acordes y actualmente están ocultos.',
+  playbackShowChordsCta: 'Mostrar acordes',
+  playbackStatus: {
+    started: 'Desplazamiento automático iniciado',
+    paused: 'Desplazamiento automático pausado',
+    reachedEnd: 'Fin de la hoja de acordes',
+    returnedToTop: 'De vuelta al inicio de la hoja',
+    chordsShown: 'Acordes visibles en esta sesión',
+    chordsHidden: 'Acordes ocultos en esta sesión',
+    diagramsShown: 'Diagramas de acordes visibles en esta sesión',
+    diagramsHidden: 'Diagramas de acordes ocultos en esta sesión',
+    fullscreenEntered: 'Pantalla completa activada',
+    fullscreenExited: 'Pantalla completa desactivada',
+    controlsHidden: 'Controles ocultos',
+    controlsVisible: 'Controles visibles',
+  },
 } as const

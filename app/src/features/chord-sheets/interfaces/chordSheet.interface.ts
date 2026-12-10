@@ -45,6 +45,14 @@ export interface ChordSheetNavState {
   fromSearch?: string
 }
 
+/** Router location state forwarded into `/chord-sheets/:id/play` (Spec 010 FR-1). */
+export interface ChordSheetPlaybackNavState extends ChordSheetNavState {
+  returnTo?: string
+  returnOrigin?: 'detail' | 'list'
+  transposeSemitones?: number
+  viewInstrument?: InstrumentId
+}
+
 /** Unique written chord detected in a chord sheet paired with its resolved instrument diagram. */
 export interface UsedChordItem {
   /** Written chord symbol as authored by the musician (Unicode accidentals normalized). */

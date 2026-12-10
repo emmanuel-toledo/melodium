@@ -38,7 +38,9 @@ test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
     await expect(page).toHaveURL(/\/$/)
 
     // Create a chord sheet with chords to verify left-handed fretboard & font scale end-to-end
-    await page.getByRole('link', { name: 'Hojas de acordes' }).click()
+    await page
+      .getByRole('link', { name: 'Hojas de acordes', exact: true })
+      .click()
     await page.getByRole('link', { name: /Nueva hoja de acordes/ }).click()
     await page.getByLabel(/Nombre/).fill('Canción de Prueba Zurda')
     await page

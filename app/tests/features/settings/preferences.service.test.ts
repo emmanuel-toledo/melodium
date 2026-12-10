@@ -146,6 +146,66 @@ describe('preferences.service (Spec 007 FR-11)', () => {
       exists: true,
       data: { ...DEFAULT_PREFERENCES, theme: 'light' },
       hasPendingWrites: false,
+      needsSchemaBackfill: false,
+    })
+
+    // Legacy 8-field Firestore document (missing playback fields) sets needsSchemaBackfill: true
+    nextCb({
+      exists: () => true,
+      data: () => ({
+        theme: 'dark',
+        accentColor: 'indigo',
+        readerFontScale: 'lg',
+        leftHandedChords: false,
+        detailChordsPanelMode: 'auto',
+        editorLeftPanelMode: 'auto',
+        editorRightPanelMode: 'auto',
+      }),
+      metadata: { hasPendingWrites: false },
+    })
+    expect(onData).toHaveBeenLastCalledWith({
+      exists: true,
+      data: {
+        ...DEFAULT_PREFERENCES,
+        theme: 'dark',
+        accentColor: 'indigo',
+        readerFontScale: 'lg',
+      },
+      hasPendingWrites: false,
+      needsSchemaBackfill: true,
+    })
+
+    // Legacy 11-field Firestore document (missing playbackShowChordDiagrams) also sets needsSchemaBackfill: true
+    nextCb({
+      exists: () => true,
+      data: () => ({
+        theme: 'dark',
+        accentColor: 'indigo',
+        readerFontScale: 'lg',
+        leftHandedChords: false,
+        detailChordsPanelMode: 'auto',
+        editorLeftPanelMode: 'auto',
+        editorRightPanelMode: 'auto',
+        playbackShowChords: false,
+        playbackScrollSpeed: 5,
+        playbackHighlightEnabled: true,
+      }),
+      metadata: { hasPendingWrites: false },
+    })
+    expect(onData).toHaveBeenLastCalledWith({
+      exists: true,
+      data: {
+        ...DEFAULT_PREFERENCES,
+        theme: 'dark',
+        accentColor: 'indigo',
+        readerFontScale: 'lg',
+        playbackShowChords: false,
+        playbackShowChordDiagrams: false,
+        playbackScrollSpeed: 5,
+        playbackHighlightEnabled: true,
+      },
+      hasPendingWrites: false,
+      needsSchemaBackfill: true,
     })
 
     nextCb({
@@ -157,6 +217,7 @@ describe('preferences.service (Spec 007 FR-11)', () => {
       exists: false,
       data: null,
       hasPendingWrites: true,
+      needsSchemaBackfill: false,
     })
 
     errCb({ code: 'firestore/unavailable' })

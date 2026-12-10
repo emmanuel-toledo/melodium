@@ -23,7 +23,7 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
     chordAudio.resetChordAudioForTests()
   })
 
-  it('displays accurate add9 intervals (1, 3, 5, 9), all voicings with strictly sibling buttons, synchronized playback, Comparar hiding header audio, and passes jest-axe', async () => {
+  it('displays accurate add9 intervals (1, 3, 5, 9), all voicings with strictly sibling buttons, synchronized tile playback, Comparar side-by-side cards, and passes jest-axe', async () => {
     const user = userEvent.setup()
     const onVoicingChange = vi.fn()
     const onPlayVoicing = vi.fn()
@@ -65,19 +65,18 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
       expect(button.querySelector('button')).toBeNull()
     }
 
-    // Header audio button is synced with active tile (index 1, strum) -> shows Detener
-    const headerAudio = dialog.querySelector(
-      '[data-slot="chord-detail-header-audio"]',
-    ) as HTMLElement
-    expect(
-      within(headerAudio).getByRole('button', { name: 'Detener' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-
-    // Active tile 1 shows Activa; clicking Arpegio on tile 0 marks tile 0 active and triggers arpeggio
+    // Active tile 1 reflects synchronized strum playback (`Detener`, aria-pressed="true")
     const tiles = dialog.querySelectorAll(
       '[data-slot="chord-detail-voicing-tile"]',
     )
     expect(tiles[1]).toHaveAttribute('data-active', 'true')
+    expect(
+      within(tiles[1] as HTMLElement).getByRole('button', {
+        name: /Detener .*Cadd9/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // Clicking Arpegio on tile 0 marks tile 0 active and triggers arpeggio
     await user.click(
       within(tiles[0] as HTMLElement).getByRole('button', {
         name: /Escuchar arpegio de Cadd9/,
@@ -104,10 +103,10 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
       dialog.querySelectorAll('[data-slot="chord-detail-voicing-tile"]'),
     ).toHaveLength(4)
 
-    // Switch to Comparar -> hides header audio, shows Modo zurdo again + Guitarra & Piano side-by-side
+    // Switch to Comparar -> replaces voicing grid with Guitarra & Piano comparison cards and keeps Modo zurdo
     await user.click(within(dialog).getByRole('button', { name: 'Comparar' }))
     expect(
-      dialog.querySelector('[data-slot="chord-detail-header-audio"]'),
+      dialog.querySelector('[data-slot="chord-detail-voicings-grid"]'),
     ).toBeNull()
     expect(
       within(dialog).getByRole('switch', { name: 'Modo zurdo' }),

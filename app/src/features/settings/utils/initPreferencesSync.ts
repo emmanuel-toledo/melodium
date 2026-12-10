@@ -42,7 +42,7 @@ function showScopedSyncErrorToast(): void {
 }
 
 /**
- * Resets all 7 synced preferences locally (0ms) and flushes the default full
+ * Resets all 11 synced preferences locally (0ms) and flushes the default full
  * payload to Firestore while suppressing the generic error toast so the caller
  * can display one unified toast (`settings-reset-success` or `settings-reset-offline`).
  */
@@ -76,6 +76,7 @@ export function initPreferencesSync(): () => void {
   let loadedService: PreferencesServiceModule | null = null
   let initialSnapshotSettled = false
   let hasRemoteDoc = false
+  let needsSchemaBackfill = false
   let isWriting = false
   let pendingTrailingFlush = false
   let pendingTrailingFullWrite = false
@@ -107,9 +108,12 @@ export function initPreferencesSync(): () => void {
     }
 
     const currentState = usePreferencesStore.getState()
-    const shouldFullWrite =
-      Boolean(options?.fullWrite) || currentState.needsSeed || !hasRemoteDoc
     const keysToWrite = currentState.pendingFields
+    const shouldFullWrite =
+      Boolean(options?.fullWrite) ||
+      currentState.needsSeed ||
+      !hasRemoteDoc ||
+      (needsSchemaBackfill && keysToWrite.length > 0)
 
     if (!shouldFullWrite && keysToWrite.length === 0) {
       if (currentState.syncStatus !== 'synced' && hasRemoteDoc) {
@@ -138,6 +142,7 @@ export function initPreferencesSync(): () => void {
       if (shouldFullWrite) {
         await service.setUserPreferences(uid, snapshotPrefs)
         hasRemoteDoc = true
+        needsSchemaBackfill = false
       } else {
         const patch: Partial<SyncedUserPreferences> = {}
         for (const key of keysBatch) {
@@ -151,6 +156,7 @@ export function initPreferencesSync(): () => void {
           if (apiErr.status === 404) {
             await service.setUserPreferences(uid, snapshotPrefs)
             hasRemoteDoc = true
+            needsSchemaBackfill = false
           } else {
             throw updateError
           }
@@ -210,6 +216,7 @@ export function initPreferencesSync(): () => void {
     cleanupSnapshot()
     initialSnapshotSettled = false
     hasRemoteDoc = false
+    needsSchemaBackfill = false
     isWriting = false
     pendingTrailingFlush = false
     pendingTrailingFullWrite = false
@@ -245,6 +252,7 @@ export function initPreferencesSync(): () => void {
         const store = usePreferencesStore.getState()
         if (snapshot.exists && snapshot.data) {
           hasRemoteDoc = true
+          needsSchemaBackfill = Boolean(snapshot.needsSchemaBackfill)
           const protectedKeys = new Set<SyncedPreferenceKey>(inFlightKeys)
           if (store.ownerUid === null || store.ownerUid === uid) {
             for (const key of store.pendingFields) protectedKeys.add(key)
@@ -274,6 +282,7 @@ export function initPreferencesSync(): () => void {
           }
         } else {
           hasRemoteDoc = false
+          needsSchemaBackfill = false
           store.setOwnerUid(uid)
           store.setNeedsSeed(true)
           void flushPendingWrites({ fullWrite: true }).then((result) => {
@@ -318,6 +327,7 @@ export function initPreferencesSync(): () => void {
     activeUid = nextUid
     initialSnapshotSettled = false
     hasRemoteDoc = false
+    needsSchemaBackfill = false
     isWriting = false
     pendingTrailingFlush = false
     pendingTrailingFullWrite = false
