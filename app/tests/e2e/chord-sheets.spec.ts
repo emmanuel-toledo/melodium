@@ -63,7 +63,10 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     await expect(page).toHaveURL(/\/$/)
 
     // AC-1: Navigate via Hero card
-    await page.getByRole('link', { name: /Hojas de acordes/ }).click()
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /Hojas de acordes/ })
+      .click()
     await expect(page).toHaveURL(/\/chord-sheets$/)
     await expect(
       page.getByRole('heading', { name: 'Aún no tienes hojas de acordes' }),

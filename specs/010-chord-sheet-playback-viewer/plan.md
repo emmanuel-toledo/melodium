@@ -5,23 +5,24 @@
 - Strictly `app → features → shared`; **zero cross-feature imports**; **zero React effects** (`useEffect`, `useLayoutEffect`, `useInsertionEffect`, `useEffectEvent`); **zero new npm dependencies** (`shadcn/ui` `Slider` uses already-installed `radix-ui`; Fullscreen API, Screen Wake Lock API, `scrollend`, `ResizeObserver`, and `requestAnimationFrame` are native browser standards).
 - Playback viewer lives cleanly inside `app/src/features/chord-sheets/` (keeping its public API `export { chordSheetsRoutes }` completely unchanged):
   ```text
-  shared/constants/preferences.ts           (+3 scalar playback preference keys, bounds, sanitizers & formatPlaybackSpeed)
+  shared/constants/preferences.ts           (+4 scalar playback preference keys, bounds, sanitizers & formatPlaybackSpeed)
         ▲
-  shared/stores/preferences.store.ts        (10 synced preferences persisted + pendingFields + logout reset)
+  shared/stores/preferences.store.ts        (11 synced preferences persisted + pendingFields + logout reset)
         ▲
   shared/components/shadcn/ui/slider.tsx    (official shadcn/ui Radix Slider with Thumb ARIA forwarding, shared by settings & chord-sheets)
         ▲
         ├── features/settings/              (Visor de reproducción subsection, PlaybackSettingsPreview, needsSchemaBackfill sync)
         └── features/chord-sheets/
+              ├── components/chords/UsedChordsPanel.tsx (optional disableAudio prop for silent playback diagrams)
               ├── utils/playbackContent.ts       (pure block pairing, chord hiding, speed curve, progressive focal resolver)
-              ├── utils/playbackDetailHandoff.ts (ephemeral one-shot in-memory Detail round-trip state — never survives F5)
+              ├── utils/playbackDetailHandoff.ts (ephemeral one-shot in-memory Detail round-trip state — synced on live transpose, never survives F5)
               ├── utils/playbackEngine.ts        (pure TS rAF auto-scroll, store subscription, inertia-safe handoff, exact 32% lead-out, Fullscreen, WakeLock)
               ├── hooks/usePlaybackController.ts (useSyncExternalStore + React 19 ref-callback cleanup — zero useEffect)
-              ├── components/playback/{PlaybackTopBar, PlaybackCanvas, PlaybackControlBar}.tsx
+              ├── components/playback/{PlaybackTopBar, PlaybackChordsPanel, PlaybackCanvas, PlaybackControlBar}.tsx
               └── pages/ChordSheetPlaybackPage.tsx (/chord-sheets/:chordSheetId/play)
   ```
 - `app/src/app/layouts/RootLayout.tsx` extends its declarative route-handle support with `layoutMode: 'playback'` (`hideSidebar: true, hideHeader: true`), omitting `PortalSidebar`, global `<header>`, and `<footer>` while remaining the sole owner of `<ScrollRestoration />`, the skip link, and `<main id="main-content">`.
-- `firestore.rules` updates `userPreferences/{userId}` validation from 8 fields to **11 fields** (`hasAll` + `hasOnly`, identical on `create` and `update`, `5/5` audited), paired with `needsSchemaBackfill` full-`setDoc` upgrade in `features/settings`.
+- `firestore.rules` updates `userPreferences/{userId}` validation from 8/11 fields to **12 fields** (`hasAll` + `hasOnly`, identical on `create` and `update`, `5/5` audited), paired with `needsSchemaBackfill` full-`setDoc` upgrade in `features/settings`.
 
 ## 2. Shared Additions & Promotion Gate Record (`react-shared`)
 
@@ -31,31 +32,31 @@ Every addition under `app/src/shared/` satisfies `Constitution §3`, `react-stac
 | :--- | :--- | :--- |
 | `components/shadcn/ui/slider.tsx` | `settings`, `chord-sheets` | Official `shadcn/ui` `Slider` added via CLI (`radix-maia`, backed by already-installed `radix-ui`; zero new npm dependencies), forwarding accessible thumb props (`aria-label` / `aria-labelledby` / `aria-valuetext`) onto `[role="slider"]`. Exposes `onValueChange` (1:1 live adjustment) and `onValueCommit` (single Firestore write & announcement on release in `/settings`). |
 | `constants/preferences.ts` (extended) | `settings`, `chord-sheets`, `shared/stores` | Adds `PLAYBACK_SCROLL_SPEED_{MIN,MAX,STEP}`, `DEFAULT_PLAYBACK_SCROLL_SPEED`, `isPlaybackScrollSpeed`, `sanitizePlaybackScrollSpeed`, `formatPlaybackSpeed`, and extends `SyncedUserPreferences` / `DEFAULT_PREFERENCES` / `sanitizePreferences` / `isDefaultPreferences`. |
-| `stores/preferences.store.ts` (extended) | `settings`, `chord-sheets`, `app/bootstrap` | Adds `playbackShowChords`, `playbackScrollSpeed`, `playbackHighlightEnabled`, their setters, `pendingFields` tracking, `hydrateFromRemote`, `resetPreferences`, and `clearAuthenticatedPreferences`. |
+| `stores/preferences.store.ts` (extended) | `settings`, `chord-sheets`, `app/bootstrap` | Adds `playbackShowChords`, `playbackShowChordDiagrams`, `playbackScrollSpeed`, `playbackHighlightEnabled`, their setters, `pendingFields` tracking, `hydrateFromRemote`, `resetPreferences`, and `clearAuthenticatedPreferences`. |
 
 ## 3. File Layout
 
 ### Specs & Traceability (`specs/`)
-- `specs/010-chord-sheet-playback-viewer/{spec.md, plan.md, task.md}` — [NEW / UPDATED `v1.2.1`] formal specification (with `§9 Test Plan`), technical plan, and task breakdown.
+- `specs/010-chord-sheet-playback-viewer/{spec.md, plan.md, task.md}` — [NEW / UPDATED `v1.3.0`] formal specification (with `§9 Test Plan`), technical plan, and task breakdown.
 - `specs/README.md` — [MODIFY] register `010-chord-sheet-playback-viewer`.
 - `specs/004-portal-sidebar/spec.md`, `specs/005-chord-sheets-list/spec.md`, `specs/006-chord-sheet-detail/spec.md`, `specs/007-configuration/spec.md` — [MODIFY] complete lockstep amendment notes referencing Spec `010-chord-sheet-playback-viewer` (`Constitution §4`).
 
 ### Security Rules (`firestore.rules`)
-- `firestore.rules` — [MODIFY] add `isValidPlaybackScrollSpeed(speed)` and expand `isValidUserPreferences(data)` `hasAll`/`hasOnly` to the exact 11 fields on both `create` and `update` (audited `5/5`).
+- `firestore.rules` — [MODIFY] add `isValidPlaybackScrollSpeed(speed)` and expand `isValidUserPreferences(data)` `hasAll`/`hasOnly` to the exact 12 fields (including `playbackShowChordDiagrams is bool`) on both `create` and `update` (audited `5/5`).
 
 ### Shared Layer & Global CSS (`app/src/shared/`, `app/src/index.css`)
 - `app/src/shared/components/shadcn/ui/slider.tsx` — [NEW] added via `shadcn` CLI (`radix-maia`) with accessible thumb ARIA forwarding.
-- `app/src/shared/constants/preferences.ts` — [MODIFY] playback speed bounds/validators/formatter and 10-field `SyncedUserPreferences`.
-- `app/src/shared/stores/preferences.store.ts` — [MODIFY] 3 new persisted/synced fields + setters + logout reset.
+- `app/src/shared/constants/preferences.ts` — [MODIFY] playback speed bounds/validators/formatter and 11-field `SyncedUserPreferences` (`playbackShowChordDiagrams: false`).
+- `app/src/shared/stores/preferences.store.ts` — [MODIFY] 4 new persisted/synced fields + setters + logout reset.
 - `app/src/index.css` — [MODIFY] `@media (prefers-reduced-transparency: reduce)` for `[data-slot='playback-top-bar']`, `[data-slot='playback-control-bar']`, `[data-slot='playback-floating-pill']`, and `@media (prefers-contrast: more)` for active/inactive playback highlight blocks.
 
 ### Settings Feature (`app/src/features/settings/`)
 - `apis/services/preferences.service.ts` — [MODIFY] compute `needsSchemaBackfill: boolean` on `RemotePreferencesSnapshot` when a remote doc is missing any key in `SYNCED_PREFERENCE_KEYS`.
-- `utils/initPreferencesSync.ts` — [MODIFY] track `needsSchemaBackfill` and force full 11-field `setDoc` on next write when upgrading a legacy 8-field doc (preserving genuine `403` error reporting).
-- `utils/settingsConstants.ts` — [MODIFY] canonical Spanish copy, pace descriptors (`1–2.5 Lento`, `3–6.5 Moderado`, `7–10 Rápido`), reset dialog copy, and live-region announcements for the 3 playback settings.
-- `components/PlaybackSettingsPreview.tsx` — [NEW] self-contained mini stage preview (`"Vista previa del visor"`, zero imports from `features/chord-sheets`) reacting live to `playbackShowChords`, `playbackHighlightEnabled`, `readerFontScale`, `theme`, and `accentColor` (keeping `SettingsMusicalPreview.tsx` strictly focused on Reading/Studio).
-- `components/ReadingStudioSection.tsx` — [MODIFY] add **Visor de reproducción** subsection (`Switch` show chords, `Switch` highlight, `shadcn` `Slider` default speed using base-keyed `draftSpeed` on `onValueChange` + `onValueCommit`, paired with `PlaybackSettingsPreview`).
-- `pages/SettingsPage.tsx` — [MODIFY] wire new preference selectors/setters into `ReadingStudioSection` and `isDefaultPreferences`.
+- `utils/initPreferencesSync.ts` — [MODIFY] track `needsSchemaBackfill` and force full 12-field `setDoc` on next write when upgrading a legacy 8-field or 11-field doc (preserving genuine `403` error reporting).
+- `utils/settingsConstants.ts` — [MODIFY] canonical Spanish copy, pace descriptors (`1–2.5 Lento`, `3–6.5 Moderado`, `7–10 Rápido`), reset dialog copy, and live-region announcements for the 4 playback settings.
+- `components/PlaybackSettingsPreview.tsx` — [NEW] self-contained mini stage preview (`"Vista previa del visor"`, zero imports from `features/chord-sheets`) reacting live to `playbackShowChords`, `playbackShowChordDiagrams` (with `leftHanded` mirrored mini chord diagrams), `playbackHighlightEnabled`, `readerFontScale`, `theme`, and `accentColor` (keeping `SettingsMusicalPreview.tsx` strictly focused on Reading/Studio).
+- `components/ReadingStudioSection.tsx` — [MODIFY] add **Visor de reproducción** subsection (`Switch` show chords, `Switch` show chord diagrams, `Switch` highlight, `shadcn` `Slider` default speed using base-keyed `draftSpeed` on `onValueChange` + `onValueCommit`, paired with `PlaybackSettingsPreview`).
+- `pages/SettingsPage.tsx` — [MODIFY] wire new preference selectors/setters into `ReadingStudioSection` and `isDefaultPreferences` (11 fields).
 
 ### App Composition (`app/src/app/`)
 - `app/src/app/layouts/RootLayout.tsx` — [MODIFY] add `layoutMode: 'playback'` (`hideSidebar: true, hideHeader: true`) full-viewport shell branch preserving `<ScrollRestoration />`, skip link, and `<main id="main-content">`.
@@ -64,14 +65,16 @@ Every addition under `app/src/shared/` satisfies `Constitution §3`, `react-stac
 - `interfaces/chordSheet.interface.ts` — [MODIFY] add `ChordSheetPlaybackNavState` (`returnTo`, `returnOrigin: 'detail' | 'list'`, `transposeSemitones`, `viewInstrument`).
 - `utils/chordSheetConstants.ts` — [MODIFY] add `CHORD_SHEETS_ROUTES.play(id)` and Spanish Playback Viewer copy/announcements/tooltips.
 - `components/chords/ReaderFontScaleControls.tsx` — [MODIFY] add optional `size?: 'default' | 'stage'` prop (`'stage'` provides mobile `44px`-ergonomic targets in `PlaybackControlBar` without altering Detail/Editor density).
+- `components/chords/UsedChordsPanel.tsx` — [MODIFY] add optional `disableAudio?: boolean` prop (default `false`); when `true`, passes `onPlayAudio={undefined}` and `isPlaying={false}` to `ChordDiagramCard` so zero audio controls render inside the playback viewer while leaving Detail & Editor unchanged.
 - `utils/playbackContent.ts` — [NEW] pure `buildPlaybackBlocks` (preserving original `blank` lines verbatim when hiding chords), `playbackSpeedToPixelsPerSecond`, `resolveFocalY`, `resolveActiveBlockIndex` (deterministic edge/gap tie-breaking), `PLAYBACK_FOCAL_RATIO`.
 - `utils/playbackDetailHandoff.ts` — [NEW] tiny ephemeral in-memory `<StrictMode>`-safe handoff (`setPlaybackDetailReturnState`, `peekPlaybackDetailReturnState`, `clearPlaybackDetailReturnState`) restoring Detail transposition/instrument on `"Salir"` or browser Back while naturally clearing on mount commit, `F5` reload, Edit, or sign-out.
 - `utils/playbackEngine.ts` — [NEW] pure TypeScript imperative playback engine (rAF float accumulator, `usePreferencesStore.subscribe` inside `attachRoot` for cold-load speed/font-scale sync, atomic `adjustScrollTopBy(delta)` for drift-free bar hide/show compensation, inertia-safe `scrollend` + `180ms` inactivity fallback handoff with `window` `pointerup`, horizontal `scrollLeft` independence, `scrollToTop` resetting both `scrollTop` & `scrollLeft`, independent `[data-slot="playback-lines"]` `isVerticallyScrollable` + exact `leadOutHeightPx` calculation + auto-pause on `true → false` transition, `isAtEnd` clear on manual scroll up, Fullscreen API toggle/listener/unmount exit, Screen Wake Lock lifecycle, snapshot diffing, deterministic cleanup).
 - `hooks/usePlaybackController.ts` — [NEW] thin `useSyncExternalStore` + React 19 ref-callback hook wrapping `playbackEngine.ts` (zero `useEffect`).
-- `components/playback/PlaybackTopBar.tsx` — [NEW] translucent flex top bar (`shrink-0`, `Salir`, truncated `<h1>`, stage key/capo badges, conditional browser Fullscreen action button, `Ocultar controles` with focus ref).
+- `components/playback/PlaybackTopBar.tsx` — [NEW] translucent flex top bar (`shrink-0`, `Salir`, truncated `<h1>`, stage key/capo badges reflecting live transposition, conditional browser Fullscreen action button, `Ocultar controles` with focus ref).
+- `components/playback/PlaybackChordsPanel.tsx` — [NEW] collapsible left desktop pane (`lg+`, `w-80 xl:w-[21rem]`, `inert` + `aria-hidden` when collapsed, stays visible when `controlsHidden === true`) and mobile `< lg` left `Sheet` drawer rendering `<UsedChordsPanel disableAudio ... />` synchronized live with transposition, viewing instrument, capo/capo-to-piano adaptation, `leftHandedChords`, and voicing selection.
 - `components/playback/PlaybackCanvas.tsx` — [NEW] flex-1 `overflow-auto` canvas starting line 1 cleanly at the top (unobstructed native horizontal scrollbar), independent `[data-slot="playback-lines"]` wrapper + conditional trailing `leadOutHeightPx` spacer (only when `highlightEnabled && isVerticallyScrollable`), strict `whitespace-pre` / `flex-nowrap` / `w-max min-w-full` no-wrap blocks, non-interactive chord pills, conditional highlight/dimming, and instrumental chords-hidden recovery banner.
-- `components/playback/PlaybackControlBar.tsx` — [NEW] compact translucent flex bottom bar (`shrink-0`, `role="region"`, `role="group"` clusters: Play/Pause/Restart action button, `Volver al inicio`, `shadcn` `<Slider />` + formatted speed readout, static-label `aria-pressed` `Acordes` toggle, reused `<ReaderFontScaleControls size="stage" />`) + minimal floating corner pill (`right-4 bottom-5`, mirroring `Reiniciar`/disabled state + focus handoff ref) when controls are hidden.
-- `pages/ChordSheetPlaybackPage.tsx` — [NEW] lazy route screen with loading/404/retry states, keyed `ChordSheetPlaybackSession`, override-or-store session derivation, inherited transposition/instrument state + ephemeral `playbackDetailHandoff` save on unmount when `returnOrigin === 'detail'`, atomic `adjustScrollTopBy(-/+topBarHeight)` on top-bar hide/show + deterministic focus handoff, WCAG 2.1.4-compliant `Space` (ignoring `event.repeat` & modifiers)/`Escape` keyboard handlers, mid-playback instrumental chords-hidden pause, and single polite `role="status"` live region.
+- `components/playback/PlaybackControlBar.tsx` — [NEW] compact translucent flex bottom bar (`shrink-0`, `role="region"`, `role="group"` clusters: Play/Pause/Restart action button, `Volver al inicio`, `shadcn` `<Slider />` + formatted speed readout, compact **Transposición** stepper `−` / `0 st` / `+`, static-label `aria-pressed` `Acordes` and `Diagramas` toggles, reused `<ReaderFontScaleControls size="stage" />`) + minimal floating corner pill (`right-4 bottom-5`, mirroring `Reiniciar`/disabled state + focus handoff ref) when controls are hidden.
+- `pages/ChordSheetPlaybackPage.tsx` — [NEW] lazy route screen with loading/404/retry states, keyed `ChordSheetPlaybackSession`, override-or-store session derivation (`showChords`, desktop `diagrams`, `speed`, `fontScale`), live session transposition state + voicing state + ephemeral `playbackDetailHandoff` sync when `returnOrigin === 'detail'`, stage body `[PlaybackChordsPanel | PlaybackCanvas]`, atomic `adjustScrollTopBy(-/+topBarHeight)` on top-bar hide/show + deterministic focus handoff, WCAG 2.1.4-compliant `Space`/`Escape` keyboard handlers guarded when mobile diagrams `Sheet` is open, mid-playback instrumental chords-hidden pause, and single polite `role="status"` live region.
 - `routes/chordSheets.routes.tsx` — [MODIFY] lazy-load `ChordSheetPlaybackPage` at `:chordSheetId/play` with `handle: { layoutMode: 'playback', hideSidebar: true, hideHeader: true }`.
 - `components/detail/ChordSheetDetailHeader.tsx` & `pages/ChordSheetDetailPage.tsx` — [MODIFY] add compact responsive `"Reproducir"` CTA forwarding `{ fromSearch, returnTo, returnOrigin: 'detail', transposeSemitones, viewInstrument }`, and read `peekPlaybackDetailReturnState(sheet.id)` inside `ChordSheetDetailContent` `useState` initializers + clear via mount ref callback (`<StrictMode>`-safe, zero `useEffect`, resets cleanly on `F5` reload).
 - `components/list/ChordSheetsTable.tsx` — [MODIFY] add quick `"Reproducir"` icon link in desktop table and mobile stacked rows forwarding `{ fromSearch, returnTo, returnOrigin: 'list' }` while keeping `320px` mobile reflow clean.
@@ -100,3 +103,4 @@ Every addition under `app/src/shared/` satisfies `Constitution §3`, `react-stac
 | D8 | Ephemeral `<StrictMode>`-safe in-memory `playbackDetailHandoff.ts` (`peek` in `useState` + `clear` on mount ref callback) for Detail round-trip restoration (`"Salir"` & browser Back) | Restores active temporary transposition and viewing instrument reliably under React 19 `<StrictMode>` double-invoked initializers while guaranteeing `F5` reload, direct URL visit, and `"Editar"` round-trips still reset cleanly to `0 st` (`Spec 006 AC-5` preserved intact). | FR-1, AC-1, EC-10 |
 | D9 | Dedicated self-contained `PlaybackSettingsPreview.tsx` + `"Moderado"` pace at default `3` + explicit 19-value speed rules in `firestore.rules` + `needsSchemaBackfill` full-`setDoc` upgrade (no `403` masking) | Clarifies playback-only preference scope in `/settings`, labels default speed accurately, achieves `5/5` audited security validation across both `int` and `float` speeds, and upgrades legacy 8-field docs cleanly after `initialSnapshotSettled` without hiding genuine permission errors. | FR-9, AC-9, EC-12 |
 | D10 | Strict no-wrap (`whitespace-pre`, `flex-nowrap`, `w-max min-w-full`) + preserved original `blank` lines + mid-playback instrumental chords-hidden pause + automatic Screen Wake Lock | Fulfills `CA-06` faithfully without altering Detail/Editor wrapping, handles instrumental hide cleanly during active playback, and prevents screen dimming during hands-free live performance. | FR-2, FR-3, FR-4, FR-6, AC-6, AC-8, EC-6 |
+| D11 | Visual-only `PlaybackChordsPanel` (reusing `UsedChordsPanel` with `disableAudio`, desktop auto-open via `playbackShowChordDiagrams`, mobile `Sheet` closed by default, desktop panel persisting on `"Ocultar controles"`) + session-only live transposition stepper inside `PlaybackControlBar` | Gives musicians instant visual fretboard/piano references and on-stage key adjustments without breaking the strictly visual zero-audio guarantee, avoiding modal obstruction on narrow mobile screens, and keeping `/settings` free of transposition settings. | FR-2, FR-6, FR-9, AC-2, AC-7, EC-18, EC-19 |

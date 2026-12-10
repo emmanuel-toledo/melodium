@@ -60,9 +60,9 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
     ).toBeVisible()
 
     // AC-4 & Spec 003 / Spec 009 AC-1: Active Hojas de acordes + Biblioteca de acordes links ("Disponible") + 4 upcoming buttons + Mi cuenta
-    const chordSheetsLink = page.getByRole('link', {
-      name: /Hojas de acordes/,
-    })
+    const chordSheetsLink = page
+      .getByRole('main')
+      .getByRole('link', { name: /Hojas de acordes/ })
     const chordLibraryLink = page
       .getByRole('main')
       .getByRole('link', { name: /Biblioteca de acordes/ })

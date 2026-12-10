@@ -21,6 +21,8 @@ export interface UsedChordsPanelProps {
   onVoicingChange: (voicingKey: string, nextIndex: number) => void
   /** Omitted in read-only views (Detail page) to hide `Insertar` actions. */
   onInsertChord?: (symbol: string) => void
+  /** Disables chord audio playback buttons (used in strictly visual Playback Viewer, Spec 010 FR-2). */
+  disableAudio?: boolean
   disabled?: boolean
   variant?: 'desktop' | 'studio' | 'drawer' | 'detail-desktop'
 }
@@ -38,6 +40,7 @@ export function UsedChordsPanel({
   voicingBySymbol,
   onVoicingChange,
   onInsertChord,
+  disableAudio = false,
   disabled = false,
   variant = 'desktop',
 }: UsedChordsPanelProps) {
@@ -171,14 +174,16 @@ export function UsedChordsPanel({
                     : undefined
                 }
                 onPlayAudio={
-                  definition && playId
+                  !disableAudio && definition && playId
                     ? () =>
                         togglePlay(playId, definition, voicingIndex, {
                           capo: effectiveCapo,
                         })
                     : undefined
                 }
-                isPlaying={playId !== undefined && playingId === playId}
+                isPlaying={
+                  !disableAudio && playId !== undefined && playingId === playId
+                }
                 onInsert={onInsertChord}
                 disabled={disabled}
               />

@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Play,
   Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -29,6 +30,7 @@ import { cn } from '@/shared/utils/cn'
 import type {
   ChordSheet,
   ChordSheetNavState,
+  ChordSheetPlaybackNavState,
 } from '../../interfaces/chordSheet.interface'
 import type { InstrumentId, MusicalKey } from '../../types/chordSheet.type'
 import {
@@ -47,6 +49,7 @@ import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 export interface ChordSheetDetailHeaderProps {
   sheet: ChordSheet
   viewInstrument?: InstrumentId
+  transposeSemitones?: number
   backToListUrl: string
   navState?: ChordSheetNavState
   usedChordsCount: number
@@ -71,6 +74,7 @@ export interface ChordSheetDetailHeaderProps {
 export function ChordSheetDetailHeader({
   sheet,
   viewInstrument = sheet.instrument,
+  transposeSemitones = 0,
   backToListUrl,
   navState,
   usedChordsCount,
@@ -93,6 +97,14 @@ export function ChordSheetDetailHeader({
   const chordsToggleAriaLabel = isChordsOpen
     ? CHORD_SHEET_COPY.detailHideChords
     : CHORD_SHEET_COPY.detailShowChords(usedChordsCount)
+
+  const playNavState: ChordSheetPlaybackNavState = {
+    ...(navState?.fromSearch ? { fromSearch: navState.fromSearch } : {}),
+    returnTo: CHORD_SHEETS_ROUTES.detail(sheet.id),
+    returnOrigin: 'detail',
+    transposeSemitones,
+    viewInstrument,
+  }
 
   return (
     <div
@@ -126,8 +138,8 @@ export function ChordSheetDetailHeader({
             </h1>
           </div>
 
-          {/* Right cluster: Chords toggle + Info popover + Edit + discrete Delete icon */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end">
+          {/* Right cluster: Chords toggle + Info popover + Play + Edit + discrete Delete icon */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-1.5 md:w-auto md:justify-end md:gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {hasChords && (
                 <button
@@ -171,7 +183,7 @@ export function ChordSheetDetailHeader({
                     type="button"
                     data-slot="detail-info-trigger"
                     aria-label={CHORD_SHEET_COPY.detailInfoButtonLabel}
-                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background/80 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3 motion-reduce:transition-none"
+                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-background/80 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-1.5 sm:px-3 motion-reduce:transition-none"
                   >
                     <Info
                       aria-hidden="true"
@@ -276,11 +288,21 @@ export function ChordSheetDetailHeader({
               className="hidden h-5 w-px shrink-0 bg-border/80 md:block"
             />
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to={CHORD_SHEETS_ROUTES.play(sheet.id)}
+                state={playNavState}
+                data-slot="detail-play-link"
+                className="inline-flex min-h-9 shrink-0 scroll-mt-20 items-center justify-center gap-1 rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:gap-1.5 sm:px-3.5 sm:text-sm motion-reduce:transition-none"
+              >
+                <Play aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{CHORD_SHEET_COPY.playAction}</span>
+              </Link>
+
               <Link
                 to={CHORD_SHEETS_ROUTES.edit(sheet.id)}
                 state={navState}
-                className="inline-flex min-h-9 shrink-0 scroll-mt-20 items-center justify-center gap-1.5 rounded-full border border-border bg-background/80 px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:text-sm motion-reduce:transition-none"
+                className="inline-flex min-h-9 shrink-0 scroll-mt-20 items-center justify-center gap-1 rounded-full border border-border bg-background/80 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-1.5 sm:px-3.5 sm:text-sm motion-reduce:transition-none"
               >
                 <Pencil aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>{CHORD_SHEET_COPY.editAction}</span>

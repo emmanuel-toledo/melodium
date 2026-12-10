@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { SixteenthNotes } from 'lucide-react'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import {
@@ -6,19 +6,26 @@ import {
   RadioGroupItem,
 } from '@/shared/components/shadcn/ui/radio-group'
 import { Separator } from '@/shared/components/shadcn/ui/separator'
+import { Slider } from '@/shared/components/shadcn/ui/slider'
 import { Switch } from '@/shared/components/shadcn/ui/switch'
-import type {
-  ReaderFontScale,
-  StudioPanelMode,
+import {
+  formatPlaybackSpeed,
+  PLAYBACK_SCROLL_SPEED_MAX,
+  PLAYBACK_SCROLL_SPEED_MIN,
+  PLAYBACK_SCROLL_SPEED_STEP,
+  type ReaderFontScale,
+  type StudioPanelMode,
 } from '@/shared/constants/preferences'
 import { cn } from '@/shared/utils/cn'
 import type { StudioPanelField } from '../interfaces/settings.interface'
 import {
   FONT_SCALE_OPTIONS,
+  getPlaybackSpeedPaceLabel,
   SETTINGS_COPY,
   STUDIO_PANEL_GROUPS,
   STUDIO_PANEL_MODE_OPTIONS,
 } from '../utils/settingsConstants'
+import { PlaybackSettingsPreview } from './PlaybackSettingsPreview'
 import { SettingsMusicalPreview } from './SettingsMusicalPreview'
 
 export interface ReadingStudioSectionProps {
@@ -27,6 +34,10 @@ export interface ReadingStudioSectionProps {
   detailChordsPanelMode: StudioPanelMode
   editorLeftPanelMode: StudioPanelMode
   editorRightPanelMode: StudioPanelMode
+  playbackShowChords: boolean
+  playbackShowChordDiagrams: boolean
+  playbackScrollSpeed: number
+  playbackHighlightEnabled: boolean
   disabled: boolean
   onFontScaleChange: (scale: ReaderFontScale) => void
   onLeftHandedChange: (enabled: boolean) => void
@@ -35,6 +46,10 @@ export interface ReadingStudioSectionProps {
     label: string,
     mode: StudioPanelMode,
   ) => void
+  onPlaybackShowChordsChange: (enabled: boolean) => void
+  onPlaybackShowChordDiagramsChange: (enabled: boolean) => void
+  onPlaybackScrollSpeedCommit: (speed: number) => void
+  onPlaybackHighlightChange: (enabled: boolean) => void
 }
 
 /**
@@ -51,14 +66,43 @@ export function ReadingStudioSection({
   detailChordsPanelMode,
   editorLeftPanelMode,
   editorRightPanelMode,
+  playbackShowChords,
+  playbackShowChordDiagrams,
+  playbackScrollSpeed,
+  playbackHighlightEnabled,
   disabled,
   onFontScaleChange,
   onLeftHandedChange,
   onPanelModeChange,
+  onPlaybackShowChordsChange,
+  onPlaybackShowChordDiagramsChange,
+  onPlaybackScrollSpeedCommit,
+  onPlaybackHighlightChange,
 }: ReadingStudioSectionProps) {
   const fontScaleLabelId = useId()
   const leftHandedSwitchId = useId()
   const leftHandedDescId = useId()
+  const playbackShowChordsId = useId()
+  const playbackShowChordsDescId = useId()
+  const playbackShowChordDiagramsId = useId()
+  const playbackShowChordDiagramsDescId = useId()
+  const playbackHighlightId = useId()
+  const playbackHighlightDescId = useId()
+  const playbackSpeedLabelId = useId()
+  const playbackSpeedDescId = useId()
+
+  // Base-keyed draft avoids stale values when external speed changes (Reset/remote)
+  // or when `disabled` flips to true without requiring `useEffect` (Spec 010 FR-9).
+  const [draftSpeed, setDraftSpeed] = useState<{
+    baseSpeed: number
+    value: number
+  } | null>(null)
+
+  const displayedSpeed =
+    !disabled && draftSpeed && draftSpeed.baseSpeed === playbackScrollSpeed
+      ? draftSpeed.value
+      : playbackScrollSpeed
+  const displayedSpeedPace = getPlaybackSpeedPaceLabel(displayedSpeed)
 
   const panelValues: Record<StudioPanelField, StudioPanelMode> = {
     detailChordsPanelMode,
@@ -160,6 +204,191 @@ export function ReadingStudioSection({
             fontScale={readerFontScale}
             leftHanded={leftHandedChords}
           />
+        </div>
+
+        <Separator className="my-6" />
+
+        {/* Playback Viewer defaults subsection (Spec 010 FR-9) */}
+        <div
+          data-slot="settings-playback-subsection"
+          className="flex flex-col gap-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h3 className="font-heading text-base font-semibold tracking-tight text-foreground">
+              {SETTINGS_COPY.playbackHeading}
+            </h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {SETTINGS_COPY.playbackHelper}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
+            <div className="flex flex-col gap-5">
+              {/* Show chords on open */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <label
+                    htmlFor={playbackShowChordsId}
+                    className="cursor-pointer text-sm font-medium text-foreground"
+                  >
+                    {SETTINGS_COPY.playbackShowChordsLabel}
+                  </label>
+                  <p
+                    id={playbackShowChordsDescId}
+                    className="text-xs leading-relaxed text-muted-foreground"
+                  >
+                    {SETTINGS_COPY.playbackShowChordsDescription}
+                  </p>
+                </div>
+                <Switch
+                  id={playbackShowChordsId}
+                  checked={playbackShowChords}
+                  disabled={disabled}
+                  aria-describedby={playbackShowChordsDescId}
+                  onCheckedChange={onPlaybackShowChordsChange}
+                  className="mt-0.5 shrink-0"
+                />
+              </div>
+
+              <Separator />
+
+              {/* Show chord diagrams panel on open (desktop lg+) */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <label
+                    htmlFor={playbackShowChordDiagramsId}
+                    className="cursor-pointer text-sm font-medium text-foreground"
+                  >
+                    {SETTINGS_COPY.playbackShowChordDiagramsLabel}
+                  </label>
+                  <p
+                    id={playbackShowChordDiagramsDescId}
+                    className="text-xs leading-relaxed text-muted-foreground"
+                  >
+                    {SETTINGS_COPY.playbackShowChordDiagramsDescription}
+                  </p>
+                </div>
+                <Switch
+                  id={playbackShowChordDiagramsId}
+                  checked={playbackShowChordDiagrams}
+                  disabled={disabled}
+                  aria-describedby={playbackShowChordDiagramsDescId}
+                  onCheckedChange={onPlaybackShowChordDiagramsChange}
+                  className="mt-0.5 shrink-0"
+                />
+              </div>
+
+              <Separator />
+
+              {/* Highlight current line */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <label
+                    htmlFor={playbackHighlightId}
+                    className="cursor-pointer text-sm font-medium text-foreground"
+                  >
+                    {SETTINGS_COPY.playbackHighlightLabel}
+                  </label>
+                  <p
+                    id={playbackHighlightDescId}
+                    className="text-xs leading-relaxed text-muted-foreground"
+                  >
+                    {SETTINGS_COPY.playbackHighlightDescription}
+                  </p>
+                </div>
+                <Switch
+                  id={playbackHighlightId}
+                  checked={playbackHighlightEnabled}
+                  disabled={disabled}
+                  aria-describedby={playbackHighlightDescId}
+                  onCheckedChange={onPlaybackHighlightChange}
+                  className="mt-0.5 shrink-0"
+                />
+              </div>
+
+              <Separator />
+
+              {/* Default auto-scroll speed slider */}
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span
+                      id={playbackSpeedLabelId}
+                      className="text-sm font-medium text-foreground"
+                    >
+                      {SETTINGS_COPY.playbackSpeedLabel}
+                    </span>
+                    <span
+                      id={playbackSpeedDescId}
+                      className="text-xs leading-relaxed text-muted-foreground"
+                    >
+                      {SETTINGS_COPY.playbackSpeedDescription}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Badge
+                      variant="secondary"
+                      data-slot="settings-playback-speed-value"
+                      className="font-mono text-xs font-semibold tabular-nums"
+                    >
+                      {formatPlaybackSpeed(displayedSpeed)}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      data-slot="settings-playback-speed-pace"
+                      className="text-[11px] font-medium"
+                    >
+                      {displayedSpeedPace}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <Slider
+                    min={PLAYBACK_SCROLL_SPEED_MIN}
+                    max={PLAYBACK_SCROLL_SPEED_MAX}
+                    step={PLAYBACK_SCROLL_SPEED_STEP}
+                    value={[displayedSpeed]}
+                    disabled={disabled}
+                    aria-labelledby={playbackSpeedLabelId}
+                    aria-describedby={playbackSpeedDescId}
+                    aria-valuetext={SETTINGS_COPY.playbackSpeedValueText(
+                      displayedSpeed,
+                    )}
+                    onValueChange={([next]) => {
+                      if (typeof next !== 'number') return
+                      setDraftSpeed({
+                        baseSpeed: playbackScrollSpeed,
+                        value: next,
+                      })
+                    }}
+                    onValueCommit={([next]) => {
+                      setDraftSpeed(null)
+                      if (typeof next !== 'number') return
+                      onPlaybackScrollSpeedCommit(next)
+                    }}
+                    onPointerCancel={() => setDraftSpeed(null)}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="flex items-center justify-between text-[11px] font-medium text-muted-foreground"
+                  >
+                    <span>{SETTINGS_COPY.playbackSpeedSlowCue}</span>
+                    <span>{SETTINGS_COPY.playbackSpeedFastCue}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Dedicated self-contained Playback Viewer live preview */}
+            <PlaybackSettingsPreview
+              fontScale={readerFontScale}
+              showChords={playbackShowChords}
+              showChordDiagrams={playbackShowChordDiagrams}
+              leftHanded={leftHandedChords}
+              highlightEnabled={playbackHighlightEnabled}
+            />
+          </div>
         </div>
 
         <Separator className="my-6" />

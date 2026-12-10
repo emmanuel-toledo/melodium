@@ -542,4 +542,65 @@ describe('initPreferencesSync (Spec 007 FR-12)', () => {
     expect(usePreferencesStore.getState().pendingFields).toEqual([])
     expect(usePreferencesStore.getState().syncStatus).toBe('synced')
   })
+
+  it('Spec 010 EC-12: upgrades legacy 8-field/11-field docs via full 12-field setDoc on next write and preserves genuine 403 error propagation', async () => {
+    let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
+    subscribeUserPreferencesMock.mockImplementation((_uid, onData) => {
+      onDataCb = onData
+      return vi.fn()
+    })
+    setUserPreferencesMock.mockResolvedValueOnce(undefined)
+
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      profile: {
+        id: 'uid-legacy',
+        displayName: null,
+        email: null,
+        photoURL: null,
+      },
+    })
+    await flushMicrotasks()
+
+    // Legacy 8-field snapshot arrives without local pendingFields -> does NOT write on read
+    onDataCb?.({
+      exists: true,
+      data: { ...DEFAULT_PREFERENCES, theme: 'dark' },
+      hasPendingWrites: false,
+      needsSchemaBackfill: true,
+    })
+    await flushMicrotasks()
+    expect(setUserPreferencesMock).not.toHaveBeenCalled()
+    expect(updateUserPreferencesMock).not.toHaveBeenCalled()
+
+    // Next user edit upgrades the document via full 11-field setDoc
+    usePreferencesStore.getState().setPlaybackScrollSpeed(5.5)
+    await flushMicrotasks()
+
+    expect(setUserPreferencesMock).toHaveBeenCalledTimes(1)
+    expect(setUserPreferencesMock).toHaveBeenCalledWith('uid-legacy', {
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      playbackScrollSpeed: 5.5,
+    })
+    expect(updateUserPreferencesMock).not.toHaveBeenCalled()
+    expect(usePreferencesStore.getState().syncStatus).toBe('synced')
+
+    // Subsequent edit uses partial updateDoc and propagates genuine 403 without masking via setDoc
+    updateUserPreferencesMock.mockRejectedValueOnce({
+      status: 403,
+      code: 'permission-denied',
+      message: 'Denied',
+    })
+    usePreferencesStore.getState().setPlaybackShowChords(false)
+    await flushMicrotasks()
+
+    expect(updateUserPreferencesMock).toHaveBeenCalledWith('uid-legacy', {
+      playbackShowChords: false,
+    })
+    expect(setUserPreferencesMock).toHaveBeenCalledTimes(1)
+    expect(usePreferencesStore.getState().syncStatus).toBe('error')
+    expect(usePreferencesStore.getState().syncError?.status).toBe(403)
+  })
 })

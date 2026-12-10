@@ -358,13 +358,25 @@ body {
     --scrollbar-thumb: #ffffff;
     --scrollbar-track: #000000;
   }
+
+  [data-slot='playback-block'][data-playback-active='true'] {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  [data-slot='playback-block'][data-playback-dimmed='true'] {
+    opacity: 0.85;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   [data-slot='app-header'],
   [data-slot='detail-studio-bar'],
   [data-slot='editor-studio-bar'],
-  [data-slot='chord-library-toolbar'] {
+  [data-slot='chord-library-toolbar'],
+  [data-slot='playback-top-bar'],
+  [data-slot='playback-control-bar'],
+  [data-slot='playback-floating-pill'] {
     background-color: var(--background);
     backdrop-filter: none;
   }

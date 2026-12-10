@@ -94,6 +94,10 @@ function renderListPage(initialUrl = '/chord-sheets') {
       { path: '/chord-sheets/new', element: <div>Crear</div> },
       { path: '/chord-sheets/:chordSheetId', element: <div>Detalle</div> },
       { path: '/chord-sheets/:chordSheetId/edit', element: <div>Editar</div> },
+      {
+        path: '/chord-sheets/:chordSheetId/play',
+        element: <div data-testid="list-play-route">Reproductor</div>,
+      },
       { path: '/', element: <div>Home</div> },
     ],
     { initialEntries: [initialUrl] },
@@ -402,5 +406,43 @@ describe('ChordSheetsListPage (Spec 005)', () => {
     expect(
       screen.getByRole('combobox', { name: 'Instrumento original' }),
     ).toHaveTextContent('Todos los instrumentos')
+  })
+
+  it('Spec 010 FR-1: renders "Reproducir" quick action in both desktop table and mobile rows forwarding fromSearch & returnOrigin without triggering row navigation', async () => {
+    const user = userEvent.setup()
+    listMock.mockResolvedValue(SAMPLE_SHEETS)
+
+    // Desktop table row
+    mockDesktopMatchMedia(true)
+    const { router, unmount } = renderListPage('/chord-sheets?q=oto')
+
+    const playLinkDesktop = await screen.findByRole('link', {
+      name: 'Reproducir Canción de Otoño',
+    })
+    expect(playLinkDesktop).toHaveAttribute('href', '/chord-sheets/cs-1/play')
+    await user.click(playLinkDesktop)
+
+    expect(await screen.findByTestId('list-play-route')).toBeInTheDocument()
+    expect(router.state.location.state).toEqual({
+      fromSearch: '?q=oto',
+      returnTo: '/chord-sheets?q=oto',
+      returnOrigin: 'list',
+    })
+    unmount()
+
+    // Mobile stacked row
+    mockDesktopMatchMedia(false)
+    const mobileRender = renderListPage('/chord-sheets')
+    const playLinkMobile = await screen.findByRole('link', {
+      name: 'Reproducir Canción de Otoño',
+    })
+    expect(playLinkMobile).toHaveAttribute('href', '/chord-sheets/cs-1/play')
+    await user.click(playLinkMobile)
+
+    expect(await screen.findByTestId('list-play-route')).toBeInTheDocument()
+    expect(mobileRender.router.state.location.state).toEqual({
+      returnTo: '/chord-sheets',
+      returnOrigin: 'list',
+    })
   })
 })

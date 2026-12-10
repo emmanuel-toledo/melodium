@@ -3,13 +3,18 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import {
   DEFAULT_PREFERENCES,
   DEFAULT_READER_FONT_SCALE,
+  formatPlaybackSpeed,
   isDefaultPreferences,
   isSyncedPreferenceKey,
   LEGACY_DETAIL_STORAGE_KEY,
   LEGACY_EDITOR_STORAGE_KEY,
   LEGACY_THEME_STORAGE_KEY,
+  PLAYBACK_SCROLL_SPEED_MAX,
+  PLAYBACK_SCROLL_SPEED_MIN,
+  PLAYBACK_SCROLL_SPEED_STEP,
   PREFERENCES_STORAGE_KEY,
   READER_FONT_SCALES,
+  sanitizePlaybackScrollSpeed,
   sanitizePreferences,
   SYNCED_PREFERENCE_KEYS,
   THEME_COLOR_HEX,
@@ -28,8 +33,13 @@ import { useSessionStore } from '@/shared/stores/session.store'
 
 export {
   DEFAULT_PREFERENCES,
+  formatPlaybackSpeed,
   isDefaultPreferences,
+  PLAYBACK_SCROLL_SPEED_MAX,
+  PLAYBACK_SCROLL_SPEED_MIN,
+  PLAYBACK_SCROLL_SPEED_STEP,
   PREFERENCES_STORAGE_KEY,
+  sanitizePlaybackScrollSpeed,
   sanitizePreferences,
 }
 export type {
@@ -84,6 +94,10 @@ export interface PreferencesState extends PersistedPreferencesSlice {
   toggleEditorLeftPanel: (currentLeftOpen: boolean) => void
   toggleEditorRightPanel: (currentRightOpen: boolean) => void
   openEditorRightPanel: () => void
+  setPlaybackShowChords: (playbackShowChords: boolean) => void
+  setPlaybackShowChordDiagrams: (playbackShowChordDiagrams: boolean) => void
+  setPlaybackScrollSpeed: (playbackScrollSpeed: number) => void
+  setPlaybackHighlightEnabled: (playbackHighlightEnabled: boolean) => void
   resetPreferences: () => void
   announce: (message: string) => void
 
@@ -277,6 +291,10 @@ export function extractSyncedPreferences(
     detailChordsPanelMode: state.detailChordsPanelMode,
     editorLeftPanelMode: state.editorLeftPanelMode,
     editorRightPanelMode: state.editorRightPanelMode,
+    playbackShowChords: state.playbackShowChords,
+    playbackShowChordDiagrams: state.playbackShowChordDiagrams,
+    playbackScrollSpeed: state.playbackScrollSpeed,
+    playbackHighlightEnabled: state.playbackHighlightEnabled,
   }
 }
 
@@ -527,6 +545,67 @@ export const usePreferencesStore = create<PreferencesState>()(
           }
         }),
 
+      setPlaybackShowChords: (playbackShowChords) =>
+        set((state) => {
+          const isAuth =
+            useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+          return {
+            playbackShowChords,
+            pendingFields: mergePendingFields(
+              state.pendingFields,
+              ['playbackShowChords'],
+              isAuth,
+            ),
+            localChangeId: state.localChangeId + 1,
+          }
+        }),
+
+      setPlaybackShowChordDiagrams: (playbackShowChordDiagrams) =>
+        set((state) => {
+          const isAuth =
+            useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+          return {
+            playbackShowChordDiagrams,
+            pendingFields: mergePendingFields(
+              state.pendingFields,
+              ['playbackShowChordDiagrams'],
+              isAuth,
+            ),
+            localChangeId: state.localChangeId + 1,
+          }
+        }),
+
+      setPlaybackScrollSpeed: (playbackScrollSpeed) =>
+        set((state) => {
+          const nextSpeed = sanitizePlaybackScrollSpeed(playbackScrollSpeed)
+          const isAuth =
+            useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+          return {
+            playbackScrollSpeed: nextSpeed,
+            pendingFields: mergePendingFields(
+              state.pendingFields,
+              ['playbackScrollSpeed'],
+              isAuth,
+            ),
+            localChangeId: state.localChangeId + 1,
+          }
+        }),
+
+      setPlaybackHighlightEnabled: (playbackHighlightEnabled) =>
+        set((state) => {
+          const isAuth =
+            useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+          return {
+            playbackHighlightEnabled,
+            pendingFields: mergePendingFields(
+              state.pendingFields,
+              ['playbackHighlightEnabled'],
+              isAuth,
+            ),
+            localChangeId: state.localChangeId + 1,
+          }
+        }),
+
       resetPreferences: () =>
         set((state) => {
           const isAuth =
@@ -582,6 +661,18 @@ export const usePreferencesStore = create<PreferencesState>()(
             editorRightPanelMode: dirtySet.has('editorRightPanelMode')
               ? state.editorRightPanelMode
               : remote.editorRightPanelMode,
+            playbackShowChords: dirtySet.has('playbackShowChords')
+              ? state.playbackShowChords
+              : remote.playbackShowChords,
+            playbackShowChordDiagrams: dirtySet.has('playbackShowChordDiagrams')
+              ? state.playbackShowChordDiagrams
+              : remote.playbackShowChordDiagrams,
+            playbackScrollSpeed: dirtySet.has('playbackScrollSpeed')
+              ? state.playbackScrollSpeed
+              : remote.playbackScrollSpeed,
+            playbackHighlightEnabled: dirtySet.has('playbackHighlightEnabled')
+              ? state.playbackHighlightEnabled
+              : remote.playbackHighlightEnabled,
             ownerUid: uid,
             pendingFields: sameOwner ? state.pendingFields : [],
             needsSeed: false,
@@ -630,6 +721,10 @@ export const usePreferencesStore = create<PreferencesState>()(
         detailChordsPanelMode: state.detailChordsPanelMode,
         editorLeftPanelMode: state.editorLeftPanelMode,
         editorRightPanelMode: state.editorRightPanelMode,
+        playbackShowChords: state.playbackShowChords,
+        playbackShowChordDiagrams: state.playbackShowChordDiagrams,
+        playbackScrollSpeed: state.playbackScrollSpeed,
+        playbackHighlightEnabled: state.playbackHighlightEnabled,
         ownerUid: state.ownerUid,
         pendingFields: state.pendingFields,
         needsSeed: state.needsSeed,

@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_PREFERENCES,
+  formatPlaybackSpeed,
   isDefaultPreferences,
+  isPlaybackScrollSpeed,
   LEGACY_DETAIL_STORAGE_KEY,
   LEGACY_EDITOR_STORAGE_KEY,
   LEGACY_THEME_STORAGE_KEY,
   PREFERENCES_STORAGE_KEY,
+  sanitizePlaybackScrollSpeed,
   sanitizePreferences,
 } from '@/shared/constants/preferences'
 import {
@@ -87,7 +90,7 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     vi.restoreAllMocks()
   })
 
-  it('sanitizes invalid or missing fields cleanly and evaluates isDefaultPreferences strictly on the 7 visible fields', () => {
+  it('sanitizes invalid or missing fields cleanly and evaluates isDefaultPreferences strictly on all 11 synced fields', () => {
     expect(sanitizePreferences(null)).toEqual(DEFAULT_PREFERENCES)
     expect(
       sanitizePreferences({
@@ -98,8 +101,30 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
         detailChordsPanelMode: 'pinned',
         editorLeftPanelMode: 123,
         editorRightPanelMode: null,
+        playbackShowChords: 'yes',
+        playbackShowChordDiagrams: 'yes',
+        playbackScrollSpeed: 3.25,
+        playbackHighlightEnabled: 0,
       }),
     ).toEqual(DEFAULT_PREFERENCES)
+
+    // Playback speed helpers (Spec 010 FR-5 / FR-9)
+    expect(isPlaybackScrollSpeed(1)).toBe(true)
+    expect(isPlaybackScrollSpeed(3.5)).toBe(true)
+    expect(isPlaybackScrollSpeed(10)).toBe(true)
+    expect(isPlaybackScrollSpeed(0.5)).toBe(false)
+    expect(isPlaybackScrollSpeed(10.5)).toBe(false)
+    expect(isPlaybackScrollSpeed(3.25)).toBe(false)
+    expect(isPlaybackScrollSpeed('3')).toBe(false)
+    expect(isPlaybackScrollSpeed(Number.NaN)).toBe(false)
+
+    expect(sanitizePlaybackScrollSpeed(Number.NaN)).toBe(3)
+    expect(sanitizePlaybackScrollSpeed(0)).toBe(1)
+    expect(sanitizePlaybackScrollSpeed(12)).toBe(10)
+    expect(sanitizePlaybackScrollSpeed(3.4)).toBe(3.5)
+    expect(formatPlaybackSpeed(3)).toBe('3')
+    expect(formatPlaybackSpeed(3.5)).toBe('3.5')
+    expect(formatPlaybackSpeed(10)).toBe('10')
 
     expect(isDefaultPreferences(DEFAULT_PREFERENCES)).toBe(true)
     expect(
@@ -109,6 +134,30 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
       isDefaultPreferences({
         ...DEFAULT_PREFERENCES,
         detailChordsPanelMode: 'closed',
+      }),
+    ).toBe(false)
+    expect(
+      isDefaultPreferences({
+        ...DEFAULT_PREFERENCES,
+        playbackShowChords: false,
+      }),
+    ).toBe(false)
+    expect(
+      isDefaultPreferences({
+        ...DEFAULT_PREFERENCES,
+        playbackShowChordDiagrams: true,
+      }),
+    ).toBe(false)
+    expect(
+      isDefaultPreferences({
+        ...DEFAULT_PREFERENCES,
+        playbackScrollSpeed: 5.5,
+      }),
+    ).toBe(false)
+    expect(
+      isDefaultPreferences({
+        ...DEFAULT_PREFERENCES,
+        playbackHighlightEnabled: false,
       }),
     ).toBe(false)
 
@@ -129,11 +178,15 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     s.setEditorRightPanelMode('open')
     s.toggleEditorRightPanel(true)
     s.openEditorRightPanel()
+    s.setPlaybackShowChords(false)
+    s.setPlaybackShowChordDiagrams(true)
+    s.setPlaybackScrollSpeed(6.5)
+    s.setPlaybackHighlightEnabled(false)
     s.resetPreferences()
     expect(usePreferencesStore.getState().pendingFields).toEqual([])
   })
 
-  it('updates all 7 preferences optimistically, tracks pendingFields when authenticated, and resets cleanly', () => {
+  it('updates all 11 preferences optimistically, tracks pendingFields when authenticated, and resets cleanly', () => {
     useSessionStore.setState({ isAuthenticated: true })
 
     const store = usePreferencesStore.getState()
@@ -151,6 +204,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     store.setEditorRightPanelMode('closed')
     store.toggleEditorRightPanel(false)
     store.openEditorRightPanel()
+    store.setPlaybackShowChords(false)
+    store.setPlaybackShowChordDiagrams(true)
+    store.setPlaybackScrollSpeed(7.4)
+    store.setPlaybackHighlightEnabled(false)
     store.announce('Hola')
 
     const updated = usePreferencesStore.getState()
@@ -162,6 +219,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
       detailChordsPanelMode: 'open',
       editorLeftPanelMode: 'open',
       editorRightPanelMode: 'open',
+      playbackShowChords: false,
+      playbackShowChordDiagrams: true,
+      playbackScrollSpeed: 7.5,
+      playbackHighlightEnabled: false,
     })
     expect(updated.pendingFields).toEqual(
       expect.arrayContaining([
@@ -172,6 +233,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
         'detailChordsPanelMode',
         'editorLeftPanelMode',
         'editorRightPanelMode',
+        'playbackShowChords',
+        'playbackShowChordDiagrams',
+        'playbackScrollSpeed',
+        'playbackHighlightEnabled',
       ]),
     )
     expect(updated.lastAnnouncement?.message).toBe('Hola')
@@ -222,6 +287,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
         detailChordsPanelMode: 'closed',
         editorLeftPanelMode: 'closed',
         editorRightPanelMode: 'open',
+        playbackShowChords: false,
+        playbackShowChordDiagrams: true,
+        playbackScrollSpeed: 6.5,
+        playbackHighlightEnabled: false,
       },
       'uid-a',
       new Set(['accentColor']),
@@ -232,6 +301,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(hydrated.theme).toBe('dark')
     expect(hydrated.leftHandedChords).toBe(true)
     expect(hydrated.detailChordsPanelMode).toBe('closed')
+    expect(hydrated.playbackShowChords).toBe(false)
+    expect(hydrated.playbackShowChordDiagrams).toBe(true)
+    expect(hydrated.playbackScrollSpeed).toBe(6.5)
+    expect(hydrated.playbackHighlightEnabled).toBe(false)
 
     // Clear authenticated preferences preserves ONLY theme for /login continuity
     usePreferencesStore.getState().clearAuthenticatedPreferences()
@@ -240,6 +313,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(afterLogout.accentColor).toBe('violet')
     expect(afterLogout.leftHandedChords).toBe(false)
     expect(afterLogout.detailChordsPanelMode).toBe('auto')
+    expect(afterLogout.playbackShowChords).toBe(true)
+    expect(afterLogout.playbackShowChordDiagrams).toBe(false)
+    expect(afterLogout.playbackScrollSpeed).toBe(3)
+    expect(afterLogout.playbackHighlightEnabled).toBe(true)
     expect(afterLogout.ownerUid).toBeNull()
     expect(afterLogout.pendingFields).toEqual([])
   })
@@ -390,6 +467,34 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(usePreferencesStore.getState().pendingFields).toEqual(['theme'])
     expect(usePreferencesStore.getState().needsSeed).toBe(true)
     expect(document.documentElement.dataset.accent).toBe('coral')
+
+    // Rehydrate from legacy 7-field localStorage snapshot fills missing playback fields with defaults
+    localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          theme: 'light',
+          accentColor: 'indigo',
+          readerFontScale: 'lg',
+          leftHandedChords: true,
+          detailChordsPanelMode: 'closed',
+          editorLeftPanelMode: 'open',
+          editorRightPanelMode: 'auto',
+          ownerUid: 'uid-legacy',
+          pendingFields: [],
+          needsSeed: false,
+        },
+        version: 0,
+      }),
+    )
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: PREFERENCES_STORAGE_KEY }),
+    )
+    expect(usePreferencesStore.getState().accentColor).toBe('indigo')
+    expect(usePreferencesStore.getState().playbackShowChords).toBe(true)
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(false)
+    expect(usePreferencesStore.getState().playbackScrollSpeed).toBe(3)
+    expect(usePreferencesStore.getState().playbackHighlightEnabled).toBe(true)
 
     // Rehydrate with corrupt/non-object state recovers cleanly
     localStorage.setItem(

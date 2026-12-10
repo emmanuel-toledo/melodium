@@ -47,6 +47,18 @@ export function SettingsPage() {
   const editorRightPanelMode = usePreferencesStore(
     (state) => state.editorRightPanelMode,
   )
+  const playbackShowChords = usePreferencesStore(
+    (state) => state.playbackShowChords,
+  )
+  const playbackShowChordDiagrams = usePreferencesStore(
+    (state) => state.playbackShowChordDiagrams,
+  )
+  const playbackScrollSpeed = usePreferencesStore(
+    (state) => state.playbackScrollSpeed,
+  )
+  const playbackHighlightEnabled = usePreferencesStore(
+    (state) => state.playbackHighlightEnabled,
+  )
   const systemTheme = usePreferencesStore((state) => state.systemTheme)
   const resolvedTheme = usePreferencesStore((state) => state.resolvedTheme)
   const syncStatus = usePreferencesStore((state) => state.syncStatus)
@@ -71,6 +83,18 @@ export function SettingsPage() {
   const setEditorRightPanelMode = usePreferencesStore(
     (state) => state.setEditorRightPanelMode,
   )
+  const setPlaybackShowChords = usePreferencesStore(
+    (state) => state.setPlaybackShowChords,
+  )
+  const setPlaybackShowChordDiagrams = usePreferencesStore(
+    (state) => state.setPlaybackShowChordDiagrams,
+  )
+  const setPlaybackScrollSpeed = usePreferencesStore(
+    (state) => state.setPlaybackScrollSpeed,
+  )
+  const setPlaybackHighlightEnabled = usePreferencesStore(
+    (state) => state.setPlaybackHighlightEnabled,
+  )
   const requestRetrySync = usePreferencesStore(
     (state) => state.requestRetrySync,
   )
@@ -84,6 +108,10 @@ export function SettingsPage() {
     detailChordsPanelMode,
     editorLeftPanelMode,
     editorRightPanelMode,
+    playbackShowChords,
+    playbackShowChordDiagrams,
+    playbackScrollSpeed,
+    playbackHighlightEnabled,
   })
 
   const handleThemeChange = (next: ThemePreference) => {
@@ -119,6 +147,26 @@ export function SettingsPage() {
       setEditorRightPanelMode(mode)
     }
     announce(SETTINGS_COPY.announcements.panel(label, mode))
+  }
+
+  const handlePlaybackShowChordsChange = (enabled: boolean) => {
+    setPlaybackShowChords(enabled)
+    announce(SETTINGS_COPY.announcements.playbackShowChords(enabled))
+  }
+
+  const handlePlaybackShowChordDiagramsChange = (enabled: boolean) => {
+    setPlaybackShowChordDiagrams(enabled)
+    announce(SETTINGS_COPY.announcements.playbackShowChordDiagrams(enabled))
+  }
+
+  const handlePlaybackScrollSpeedCommit = (speed: number) => {
+    setPlaybackScrollSpeed(speed)
+    announce(SETTINGS_COPY.announcements.playbackScrollSpeed(speed))
+  }
+
+  const handlePlaybackHighlightChange = (enabled: boolean) => {
+    setPlaybackHighlightEnabled(enabled)
+    announce(SETTINGS_COPY.announcements.playbackHighlight(enabled))
   }
 
   const handleResetConfirm = () => {
@@ -226,10 +274,18 @@ export function SettingsPage() {
         detailChordsPanelMode={detailChordsPanelMode}
         editorLeftPanelMode={editorLeftPanelMode}
         editorRightPanelMode={editorRightPanelMode}
+        playbackShowChords={playbackShowChords}
+        playbackShowChordDiagrams={playbackShowChordDiagrams}
+        playbackScrollSpeed={playbackScrollSpeed}
+        playbackHighlightEnabled={playbackHighlightEnabled}
         disabled={signingOut}
         onFontScaleChange={handleFontScaleChange}
         onLeftHandedChange={handleLeftHandedChange}
         onPanelModeChange={handlePanelModeChange}
+        onPlaybackShowChordsChange={handlePlaybackShowChordsChange}
+        onPlaybackShowChordDiagramsChange={handlePlaybackShowChordDiagramsChange}
+        onPlaybackScrollSpeedCommit={handlePlaybackScrollSpeedCommit}
+        onPlaybackHighlightChange={handlePlaybackHighlightChange}
       />
 
       {/* Section 3 — Cuenta y restablecimiento */}

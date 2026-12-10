@@ -33,6 +33,11 @@ import {
   usePreferencesStore,
 } from '@/shared/stores/preferences.store'
 import { CHORD_SHEET_COPY } from '@/features/chord-sheets/utils/chordSheetConstants'
+import {
+  clearPlaybackDetailReturnState,
+  peekPlaybackDetailReturnState,
+  setPlaybackDetailReturnState,
+} from '@/features/chord-sheets/utils/playbackDetailHandoff'
 import { useSessionStore } from '@/shared/stores/session.store'
 
 const SHEET: ChordSheet = {
@@ -90,6 +95,10 @@ function renderDetailPage(
         element: <ChordSheetDetailPage />,
       },
       { path: '/chord-sheets/:chordSheetId/edit', element: <div>Editar</div> },
+      {
+        path: '/chord-sheets/:chordSheetId/play',
+        element: <div data-testid="play-route">Reproductor</div>,
+      },
     ],
     { initialEntries: [{ pathname: initialPath, state }] },
   )
@@ -107,6 +116,7 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
+    clearPlaybackDetailReturnState()
     usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     mockViewport('xl')
     useSessionStore.setState({
@@ -892,5 +902,72 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(within(aside).getByText('Digitación base')).toBeInTheDocument()
 
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('Spec 010 FR-1: forwards active transposition, viewing instrument, and fromSearch via "Reproducir" and restores them once from ephemeral playbackDetailHandoff', async () => {
+    const user = userEvent.setup()
+    getMock.mockResolvedValue(SHEET_WITH_CHORDS)
+
+    const { router } = renderDetailPage({ fromSearch: '?q=lamento' })
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Lamento Boliviano',
+      }),
+    ).toBeInTheDocument()
+
+    // Shift +2 semitones and switch viewing instrument to Piano before clicking Reproducir
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcher).getByRole('button', { name: /Piano/ }))
+
+    const playLink = screen.getByRole('link', {
+      name: CHORD_SHEET_COPY.playAction,
+    })
+    expect(playLink).toHaveAttribute('href', '/chord-sheets/cs-1/play')
+    await user.click(playLink)
+
+    expect(await screen.findByTestId('play-route')).toBeInTheDocument()
+    expect(router.state.location.state).toEqual({
+      fromSearch: '?q=lamento',
+      returnTo: '/chord-sheets/cs-1',
+      returnOrigin: 'detail',
+      transposeSemitones: 2,
+      viewInstrument: 'piano',
+    })
+
+    // Simulate ephemeral handoff set on /play teardown -> Detail restores once and clears immediately
+    setPlaybackDetailReturnState({
+      sheetId: 'cs-1',
+      transposeSemitones: 2,
+      viewInstrument: 'piano',
+    })
+    await act(async () => {
+      await router.navigate('/chord-sheets/cs-1', {
+        state: { fromSearch: '?q=lamento' },
+      })
+    })
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Lamento Boliviano',
+      }),
+    ).toBeInTheDocument()
+    expect(peekPlaybackDetailReturnState('cs-1')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      document.querySelector('[data-slot="detail-transpose-offset"]'),
+    ).toHaveTextContent('+2 st')
   })
 })
