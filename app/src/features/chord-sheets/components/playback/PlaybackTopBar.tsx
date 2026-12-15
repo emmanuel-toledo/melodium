@@ -13,6 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/shared/components/shadcn/ui/tooltip'
+import { cn } from '@/shared/utils/cn'
 import type { ChordSheetNavState } from '../../interfaces/chordSheet.interface'
 import type { MusicalKey } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
@@ -58,6 +59,8 @@ export function PlaybackTopBar({
   const fullscreenLabel = isFullscreen
     ? CHORD_SHEET_COPY.playbackExitFullscreenLabel
     : CHORD_SHEET_COPY.playbackEnterFullscreenLabel
+  const hasContextBadges =
+    originalKey !== null || effectiveCapo > 0 || adaptedFromCapo !== null
 
   return (
     <header
@@ -66,9 +69,9 @@ export function PlaybackTopBar({
       className="z-20 shrink-0 border-b border-border/80 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md"
     >
       <TooltipProvider delayDuration={300}>
-        <div className="flex min-h-13 w-full items-center justify-between gap-2 px-3 py-1.5 sm:px-5">
-          {/* Left cluster: Exit + song title + stage context badges */}
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-h-13 w-full flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:flex-nowrap sm:px-5">
+          {/* Left cluster: Exit + song title */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial">
             <Link
               to={exitTo}
               state={exitState}
@@ -88,48 +91,10 @@ export function PlaybackTopBar({
             <h1 className="min-w-0 truncate font-heading text-sm font-semibold tracking-tight text-foreground sm:text-base">
               {title}
             </h1>
-
-            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-              {originalKey !== null && (
-                <Badge
-                  variant="default"
-                  data-slot="playback-key-badge"
-                  className="h-auto gap-1 px-2 py-0.5 font-mono text-xs"
-                >
-                  <span>{originalKey}</span>
-                  {transposedKey !== null && (
-                    <>
-                      <ArrowRight aria-hidden="true" className="size-3" />
-                      <span className="font-semibold">{transposedKey}</span>
-                    </>
-                  )}
-                </Badge>
-              )}
-
-              {effectiveCapo > 0 && (
-                <Badge
-                  variant="outline"
-                  data-slot="playback-capo-badge"
-                  className="h-auto px-2 py-0.5 text-xs"
-                >
-                  {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
-                </Badge>
-              )}
-
-              {adaptedFromCapo !== null && (
-                <Badge
-                  variant="secondary"
-                  data-slot="playback-adapted-badge"
-                  className="h-auto px-2 py-0.5 text-xs"
-                >
-                  {CHORD_SHEET_COPY.capoAdaptedShortBadge(adaptedFromCapo)}
-                </Badge>
-              )}
-            </div>
           </div>
 
           {/* Right cluster: Browser Fullscreen (when supported) + Hide Controls */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:order-3">
             {canFullscreen && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -176,6 +141,57 @@ export function PlaybackTopBar({
               </TooltipContent>
             </Tooltip>
           </div>
+
+          {/* Stage context badges (single DOM instance, zero Tab-order shift):
+              inline next to title on sm+; compact sub-row on mobile < 640px strictly when adaptedFromCapo !== null */}
+          {hasContextBadges && (
+            <div
+              data-slot="playback-context-badges"
+              data-mobile-visible={adaptedFromCapo !== null ? 'true' : 'false'}
+              className={cn(
+                'shrink-0 items-center gap-1.5 sm:order-2 sm:mr-auto sm:flex',
+                adaptedFromCapo !== null
+                  ? 'order-3 flex w-full flex-wrap border-t border-border/60 pt-1.5 sm:w-auto sm:flex-nowrap sm:border-t-0 sm:pt-0'
+                  : 'hidden',
+              )}
+            >
+              {originalKey !== null && (
+                <Badge
+                  variant="default"
+                  data-slot="playback-key-badge"
+                  className="h-auto gap-1 px-2 py-0.5 font-mono text-xs"
+                >
+                  <span>{originalKey}</span>
+                  {transposedKey !== null && (
+                    <>
+                      <ArrowRight aria-hidden="true" className="size-3" />
+                      <span className="font-semibold">{transposedKey}</span>
+                    </>
+                  )}
+                </Badge>
+              )}
+
+              {effectiveCapo > 0 && (
+                <Badge
+                  variant="outline"
+                  data-slot="playback-capo-badge"
+                  className="h-auto px-2 py-0.5 text-xs"
+                >
+                  {CHORD_SHEET_COPY.capoBarLabel(effectiveCapo)}
+                </Badge>
+              )}
+
+              {adaptedFromCapo !== null && (
+                <Badge
+                  variant="secondary"
+                  data-slot="playback-adapted-badge"
+                  className="h-auto px-2 py-0.5 text-xs"
+                >
+                  {CHORD_SHEET_COPY.capoAdaptedShortBadge(adaptedFromCapo)}
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
       </TooltipProvider>
     </header>

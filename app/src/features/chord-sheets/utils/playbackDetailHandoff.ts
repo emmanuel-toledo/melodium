@@ -1,4 +1,5 @@
 import type { InstrumentId } from '../types/chordSheet.type'
+import { CHORD_SHEETS_ROUTES } from './chordSheetConstants'
 
 export interface PlaybackDetailReturnState {
   readonly sheetId: string
@@ -42,4 +43,19 @@ export function peekPlaybackDetailReturnState(
  */
 export function clearPlaybackDetailReturnState(): void {
   pendingReturnState = null
+}
+
+/**
+ * Clears any pending handoff whenever navigation lands on a pathname that is
+ * neither the target song's Detail route nor its Playback route — preventing
+ * orphaned state when leaving `/play` for List, Settings, Edit, or another song
+ * (Spec 010 v1.4.2 FR-1, EC-10).
+ */
+export function prunePlaybackDetailReturnState(pathname: string): void {
+  if (!pendingReturnState) return
+  const expectedDetail = CHORD_SHEETS_ROUTES.detail(pendingReturnState.sheetId)
+  const expectedPlay = CHORD_SHEETS_ROUTES.play(pendingReturnState.sheetId)
+  if (pathname !== expectedDetail && pathname !== expectedPlay) {
+    pendingReturnState = null
+  }
 }

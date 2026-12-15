@@ -14,6 +14,7 @@ import {
 import {
   clearPlaybackDetailReturnState,
   peekPlaybackDetailReturnState,
+  prunePlaybackDetailReturnState,
   setPlaybackDetailReturnState,
 } from '@/features/chord-sheets/utils/playbackDetailHandoff'
 
@@ -244,6 +245,44 @@ describe('playbackContent & playbackDetailHandoff (Spec 010 FR-1..FR-7)', () => 
     expect(peekPlaybackDetailReturnState('song-2')).toBeNull()
 
     clearPlaybackDetailReturnState()
+    expect(peekPlaybackDetailReturnState('song-1')).toBeNull()
+  })
+
+  it('prunes orphaned playbackDetailHandoff when pathname is neither target Detail nor Play route (v1.4.2 EC-10)', () => {
+    // Safe no-op when empty
+    prunePlaybackDetailReturnState('/settings')
+    expect(peekPlaybackDetailReturnState('song-1')).toBeNull()
+
+    setPlaybackDetailReturnState({
+      sheetId: 'song-1',
+      transposeSemitones: 0,
+      viewInstrument: 'piano',
+    })
+
+    // Preserved on target song Play or Detail route
+    prunePlaybackDetailReturnState('/chord-sheets/song-1/play')
+    expect(peekPlaybackDetailReturnState('song-1')).not.toBeNull()
+    prunePlaybackDetailReturnState('/chord-sheets/song-1')
+    expect(peekPlaybackDetailReturnState('song-1')).not.toBeNull()
+
+    // Cleared when landing on List, another song, Edit, or non-chord-sheets route
+    prunePlaybackDetailReturnState('/chord-sheets')
+    expect(peekPlaybackDetailReturnState('song-1')).toBeNull()
+
+    setPlaybackDetailReturnState({
+      sheetId: 'song-1',
+      transposeSemitones: 2,
+      viewInstrument: 'piano',
+    })
+    prunePlaybackDetailReturnState('/chord-sheets/song-2')
+    expect(peekPlaybackDetailReturnState('song-1')).toBeNull()
+
+    setPlaybackDetailReturnState({
+      sheetId: 'song-1',
+      transposeSemitones: 2,
+      viewInstrument: 'piano',
+    })
+    prunePlaybackDetailReturnState('/settings')
     expect(peekPlaybackDetailReturnState('song-1')).toBeNull()
   })
 })

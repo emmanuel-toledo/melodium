@@ -177,6 +177,7 @@ function ChordSheetDetailContent({
       : transposeChordSheetContent(
           sheet.content,
           readingState.totalDisplaySemitones,
+          Number.POSITIVE_INFINITY,
         ).nextContent
   const usedChords = extractUsedChords(displayContent, viewInstrument)
 

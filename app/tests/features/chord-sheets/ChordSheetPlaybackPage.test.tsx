@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -966,5 +966,556 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
       document.querySelector('[data-slot="playback-live-status"]'),
     ).toHaveTextContent('Transposición restablecida al tono original')
     expect(peekPlaybackDetailReturnState('cs-1')).toBeNull()
+  })
+
+  it('v1.4.2 FR-2 / AC-7 / EC-20: switches Guitar Capo 2 ([F], [F/A], [Fm9]) <-> Piano live with canonical # chords, silent Piano diagrams, mobile adaptation badge, symmetrical announcements, preserved transposition & mod-12 suppression, and passes jest-axe', async () => {
+    const user = userEvent.setup()
+    mockDesktopMediaQuery(true)
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      playbackShowChordDiagrams: true,
+    })
+
+    const GUITAR_CAPO2_SHEET: ChordSheet = {
+      ...SAMPLE_SHEET,
+      id: 'cs-capo2',
+      name: 'Tema Capo 2',
+      instrument: 'guitar',
+      key: 'F',
+      capo: 2,
+      content: '[Verso]\n[F]   [F/A]   [Fm9]\nLetra con acorde F en capo 2',
+    }
+    getMock.mockResolvedValueOnce(GUITAR_CAPO2_SHEET)
+
+    const { container } = renderPlaybackPage(
+      {
+        returnTo: '/chord-sheets/cs-capo2',
+        returnOrigin: 'detail',
+        transposeSemitones: 0,
+        viewInstrument: 'guitar',
+      },
+      '/chord-sheets/cs-capo2/play',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Tema Capo 2' }),
+    ).toBeInTheDocument()
+
+    // Uniform accessible names in size="stage" without "Original" inline text (`WCAG 4.1.2`)
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    const guitarBtn = within(switcher).getByRole('button', {
+      name: 'Guitarra',
+    })
+    const pianoBtn = within(switcher).getByRole('button', { name: 'Piano' })
+    expect(guitarBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(guitarBtn).toHaveAttribute('data-original', 'true')
+    expect(pianoBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(within(switcher).queryByText('Original')).not.toBeInTheDocument()
+
+    // Initially Guitar with Capo 2: [F], [F/A], [Fm9] and hidden mobile context badges
+    const canvas = screen.getByRole('region', {
+      name: CHORD_SHEET_COPY.playbackCanvasAriaLabel,
+    })
+    const sidebar = document.querySelector(
+      '[data-slot="playback-chords-sidebar"]',
+    ) as HTMLElement
+    expect(
+      Array.from(
+        canvas.querySelectorAll('[data-slot="playback-chord-badge"]'),
+      ).map((el) => el.textContent),
+    ).toEqual(['F', 'F/A', 'Fm9'])
+    expect(
+      document.querySelector('[data-slot="playback-context-badges"]'),
+    ).toHaveAttribute('data-mobile-visible', 'false')
+    expect(
+      document.querySelector('[data-slot="playback-capo-badge"]'),
+    ).toHaveTextContent('Capo 2')
+    expect(
+      sidebar.querySelectorAll('[data-slot="guitar-chord-diagram"]').length,
+    ).toBe(2)
+
+    // Switch live to Piano -> [F] -> [G], [F/A] -> [G/B], exotic [Fm9] -> [Gm9] ("Diagrama no disponible")
+    await user.click(pianoBtn)
+
+    expect(pianoBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(guitarBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      Array.from(
+        canvas.querySelectorAll('[data-slot="playback-chord-badge"]'),
+      ).map((el) => el.textContent),
+    ).toEqual(['G', 'G/B', 'Gm9'])
+    expect(
+      document.querySelector('[data-slot="playback-context-badges"]'),
+    ).toHaveAttribute('data-mobile-visible', 'true')
+    expect(
+      document.querySelector('[data-slot="playback-key-badge"]'),
+    ).toHaveTextContent('FG')
+    expect(
+      document.querySelector('[data-slot="playback-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado (capo 2)')
+    expect(
+      document.querySelector('[data-slot="playback-capo-badge"]'),
+    ).toBeNull()
+    expect(
+      within(sidebar).getByText('Adaptado al tono real (capo 2)'),
+    ).toBeInTheDocument()
+    expect(
+      sidebar.querySelectorAll('[data-slot="piano-chord-diagram"]').length,
+    ).toBe(2)
+    expect(within(sidebar).getByText('Gm9')).toBeInTheDocument()
+    expect(
+      within(sidebar).getByText(CHORD_SHEET_COPY.diagramUnavailable),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelectorAll('[data-slot="chord-audio-button"]'),
+    ).toHaveLength(0)
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent(
+      'Mostrando acordes para Piano. Acordes adaptados al tono real (capo 2)',
+    )
+    expect(peekPlaybackDetailReturnState('cs-capo2')).toEqual({
+      sheetId: 'cs-capo2',
+      transposeSemitones: 0,
+      viewInstrument: 'piano',
+    })
+
+    // Step manual transposition +1 st -> preserves +1 st (+3 total: [F] -> [G#])
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    expect(
+      Array.from(
+        canvas.querySelectorAll('[data-slot="playback-chord-badge"]'),
+      ).map((el) => el.textContent),
+    ).toEqual(['G#', 'G#/C', 'G#m9'])
+    expect(
+      within(sidebar).getByText('Adaptado al tono real (capo 2) · +1 st'),
+    ).toBeInTheDocument()
+
+    // Switch back to Guitarra -> preserves +1 st ([F#]), restores Capo 2, symmetrical announcement!
+    await user.click(guitarBtn)
+    expect(
+      Array.from(
+        canvas.querySelectorAll('[data-slot="playback-chord-badge"]'),
+      ).map((el) => el.textContent),
+    ).toEqual(['F#', 'F#/A#', 'F#m9'])
+    expect(
+      document.querySelector('[data-slot="playback-capo-badge"]'),
+    ).toHaveTextContent('Capo 2')
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent(
+      'Mostrando acordes para Guitarra. Posiciones relativas al capo 2',
+    )
+
+    // Switch back to Piano, then step down 3 times (+1 -> -2 st = net 0 mod 12) -> suppresses redundant F -> F arrow
+    await user.click(pianoBtn)
+    const downBtn = screen.getByRole('button', {
+      name: CHORD_SHEET_COPY.transposeDownLabel,
+    })
+    await user.click(downBtn)
+    await user.click(downBtn)
+    await user.click(downBtn)
+    expect(
+      document.querySelector('[data-slot="playback-transpose-offset"]'),
+    ).toHaveTextContent('-2 st')
+    expect(
+      document.querySelector('[data-slot="playback-key-badge"]'),
+    ).toHaveTextContent(/^F$/)
+    expect(
+      document.querySelector('[data-slot="playback-adapted-badge"]'),
+    ).toHaveTextContent('Adaptado (capo 2)')
+
+    // Reset transpose to 0 st -> stays in Piano & keeps Detail handoff with viewInstrument: 'piano'
+    await user.click(
+      document.querySelector(
+        '[data-slot="playback-transpose-offset"]',
+      ) as HTMLButtonElement,
+    )
+    expect(peekPlaybackDetailReturnState('cs-capo2')).toEqual({
+      sheetId: 'cs-capo2',
+      transposeSemitones: 0,
+      viewInstrument: 'piano',
+    })
+
+    // Return to Guitarra at 0 st -> clears Detail handoff cleanly
+    await user.click(guitarBtn)
+    expect(peekPlaybackDetailReturnState('cs-capo2')).toBeNull()
+
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('v1.4.2 EC-20: handles canonical # Capo 1, near-50,000-char parity, Capo 0 & 12 non-adaptation, Piano -> Guitarra (leftHandedChords + voicing isolation), List isolation, and hiddenChordsOnlySheet', async () => {
+    const user = userEvent.setup()
+    mockDesktopMediaQuery(true)
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      playbackShowChordDiagrams: true,
+      leftHandedChords: true,
+    })
+
+    // 1. Near-50,000-char Guitar Capo 1 sheet: [F] -> [F#] & [A] -> [A#] stay in sync in BOTH canvas and diagrams
+    const near50kContent = `[F] [A] ${'a'.repeat(49_985)}`
+    const NEAR_50K_SHEET: ChordSheet = {
+      ...SAMPLE_SHEET,
+      id: 'cs-50k',
+      name: 'Hoja 50k Capo 1',
+      instrument: 'guitar',
+      key: 'F',
+      capo: 1,
+      content: near50kContent,
+    }
+    getMock.mockResolvedValueOnce(NEAR_50K_SHEET)
+    const first = renderPlaybackPage(
+      {
+        returnTo: '/chord-sheets',
+        returnOrigin: 'list',
+      },
+      '/chord-sheets/cs-50k/play',
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Hoja 50k Capo 1' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Piano' }))
+    const sidebar50k = document.querySelector(
+      '[data-slot="playback-chords-sidebar"]',
+    ) as HTMLElement
+    expect(
+      within(sidebar50k).getByRole('heading', { level: 3, name: 'F#' }),
+    ).toBeInTheDocument()
+    expect(
+      within(sidebar50k).getByRole('heading', { level: 3, name: 'A#' }),
+    ).toBeInTheDocument()
+    // List entry never populates Detail handoff or mutates Settings store
+    expect(peekPlaybackDetailReturnState('cs-50k')).toBeNull()
+    expect(usePreferencesStore.getState().playbackShowChordDiagrams).toBe(true)
+    first.unmount()
+
+    // 2. Guitar Capo 12 (exact octave) -> Piano has no shift & no false Adaptado badge; returning to Guitar announces Capo 12
+    const CAPO12_SHEET: ChordSheet = {
+      ...SAMPLE_SHEET,
+      id: 'cs-capo12',
+      name: 'Tema Capo 12',
+      instrument: 'guitar',
+      key: 'F',
+      capo: 12,
+      content: '[F]  [G]',
+    }
+    getMock.mockResolvedValueOnce(CAPO12_SHEET)
+    const second = renderPlaybackPage(undefined, '/chord-sheets/cs-capo12/play')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Tema Capo 12' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Piano' }))
+    expect(
+      document.querySelector('[data-slot="playback-adapted-badge"]'),
+    ).toBeNull()
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent('Mostrando acordes para Piano')
+    await user.click(screen.getByRole('button', { name: 'Guitarra' }))
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent(
+      'Mostrando acordes para Guitarra. Posiciones relativas al capo 12',
+    )
+    second.unmount()
+
+    // 3. Piano original -> Guitarra: honors leftHandedChords only on Guitar, preserves voicings per instrument, works when hiddenChordsOnlySheet === true
+    const PIANO_INSTRUMENTAL: ChordSheet = {
+      ...INSTRUMENTAL_SHEET,
+      id: 'cs-piano-inst',
+      name: 'Piano Instrumental',
+      instrument: 'piano',
+      capo: 0,
+      content: '[Am]   [G]',
+    }
+    getMock.mockResolvedValueOnce(PIANO_INSTRUMENTAL)
+    renderPlaybackPage(undefined, '/chord-sheets/cs-piano-inst/play')
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Piano Instrumental',
+      }),
+    ).toBeInTheDocument()
+
+    const sidebarPiano = document.querySelector(
+      '[data-slot="playback-chords-sidebar"]',
+    ) as HTMLElement
+    // Piano diagrams are never mirrored
+    expect(
+      sidebarPiano.querySelector('[data-left-handed="true"]'),
+    ).toBeNull()
+    // Cycle Piano voicing on Am (1/3 -> 2/3)
+    await user.click(
+      within(sidebarPiano).getByRole('button', {
+        name: 'Siguiente posición de Am',
+      }),
+    )
+    expect(within(sidebarPiano).getByText('2/3')).toBeInTheDocument()
+
+    // Hide inline chords -> hiddenChordsOnlySheet notice shown & transport disabled, yet instrument switcher stays enabled
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.playbackChordsToggleAriaLabel,
+      }),
+    )
+    expect(
+      document.querySelector('[data-slot="playback-chords-hidden-notice"]'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.playbackPlayLabel }),
+    ).toBeDisabled()
+
+    const guitarButton = screen.getByRole('button', { name: 'Guitarra' })
+    expect(guitarButton).toBeEnabled()
+    await user.click(guitarButton)
+    expect(
+      sidebarPiano.querySelector('[data-left-handed="true"]'),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="playback-chords-hidden-notice"]'),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent('Mostrando acordes para Guitarra')
+
+    // Returning to Piano restores saved Piano voicing 2/3 independently
+    await user.click(screen.getByRole('button', { name: 'Piano' }))
+    expect(within(sidebarPiano).getByText('2/3')).toBeInTheDocument()
+    expect(
+      document.querySelectorAll('[data-slot="chord-audio-button"]'),
+    ).toHaveLength(0)
+  })
+
+  it('v1.4.2 EC-7 / EC-10 / EC-15 / EC-20: gates 0-chord tampered state across refetches, applies boundary-safe rAF-debounced deltaHeight scrollTop compensation, re-measures topBar on restore, and prunes orphaned handoff on browser navigation', async () => {
+    const user = userEvent.setup()
+
+    // 1. 0-chord sheet with tampered viewInstrument='piano' -> disabled Guitar active, handoff null, and later refetch adding chords does NOT flip to Piano
+    getMock
+      .mockResolvedValueOnce(NO_CHORDS_SHEET)
+      .mockResolvedValueOnce({
+        ...NO_CHORDS_SHEET,
+        content: '[Verso]\n[Am]   [G]\nAhora sí tiene acordes',
+      })
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/chord-sheets/:chordSheetId/play',
+          element: <ChordSheetPlaybackPage />,
+        },
+      ],
+      {
+        initialEntries: [
+          {
+            pathname: '/chord-sheets/cs-lyrics/play',
+            state: {
+              returnTo: '/chord-sheets/cs-lyrics',
+              returnOrigin: 'detail',
+              viewInstrument: 'piano',
+              transposeSemitones: 2,
+            } satisfies ChordSheetPlaybackNavState,
+          },
+        ],
+      },
+    )
+
+    const zeroChordRender = render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Solo Letra' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guitarra' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guitarra' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Piano' })).toBeDisabled()
+    expect(peekPlaybackDetailReturnState('cs-lyrics')).toBeNull()
+
+    // Background refetch adds chords -> stays on Guitarra (tampered override was never stored)
+    await act(async () => {
+      await client.invalidateQueries()
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Guitarra' })).toBeEnabled()
+    })
+    expect(screen.getByRole('button', { name: 'Guitarra' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Piano' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    zeroChordRender.unmount()
+
+    // 2. Boundary-safe rAF-debounced deltaHeight scrollTop compensation + rotation-safe restore + browser-synced handoff pruning
+    const rafQueue: FrameRequestCallback[] = []
+    let nextRafId = 1
+    const rafById = new Map<number, FrameRequestCallback>()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = nextRafId++
+      rafById.set(id, cb)
+      rafQueue.push(cb)
+      return id
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafById.delete(id)
+    })
+    const flushAllRafs = () => {
+      const entries = Array.from(rafById.entries())
+      rafById.clear()
+      for (const [, cb] of entries) {
+        cb(performance.now())
+      }
+    }
+
+    const originalBrowserPath = window.location.pathname
+    window.history.replaceState({}, '', '/chord-sheets/cs-1/play')
+    try {
+      getMock.mockResolvedValueOnce(SAMPLE_SHEET)
+      const second = renderPlaybackPage({
+        returnTo: '/chord-sheets/cs-1',
+        returnOrigin: 'detail',
+        viewInstrument: 'guitar',
+        transposeSemitones: 0,
+      })
+
+      expect(
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Lamento Boliviano',
+        }),
+      ).toBeInTheDocument()
+
+      const canvas = screen.getByRole('region', {
+        name: CHORD_SHEET_COPY.playbackCanvasAriaLabel,
+      })
+      makeCanvasScrollable(canvas)
+
+      let mockedTopBarHeight = 52
+      const topBar = document.querySelector(
+        '[data-slot="playback-top-bar"]',
+      ) as HTMLElement
+      vi.spyOn(topBar, 'getBoundingClientRect').mockImplementation(
+        () =>
+          ({
+            height: mockedTopBarHeight,
+            width: 320,
+            top: 0,
+            left: 0,
+            right: 320,
+            bottom: mockedTopBarHeight,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+          }) as DOMRect,
+      )
+
+      // 2a. At top (scrollTop === 0): switching to Piano (header 52 -> 84) must NOT push scrollTop away from 0
+      canvas.scrollTop = 0
+      mockedTopBarHeight = 52
+      await user.click(screen.getByRole('button', { name: 'Piano' }))
+      mockedTopBarHeight = 84
+      act(() => flushAllRafs())
+      expect(canvas.scrollTop).toBe(0)
+
+      // 2b. Mid-song (scrollTop === 200): switching Piano (84) -> Guitarra (52) adjusts scrollTop by -32 (200 -> 168)
+      canvas.scrollTop = 200
+      fireEvent.scroll(canvas)
+      await user.click(screen.getByRole('button', { name: 'Guitarra' }))
+      mockedTopBarHeight = 52
+      act(() => flushAllRafs())
+      expect(canvas.scrollTop).toBe(168)
+
+      // 2c. Rapid toggle Guitarra (52) -> Piano (84) -> Guitarra (52) before rAF cancels first rAF -> net delta 0
+      await user.click(screen.getByRole('button', { name: 'Piano' }))
+      mockedTopBarHeight = 84
+      await user.click(screen.getByRole('button', { name: 'Guitarra' }))
+      mockedTopBarHeight = 52
+      act(() => flushAllRafs())
+      expect(canvas.scrollTop).toBe(168)
+
+      // 2d. At bottom (scrollTop === maxScrollTop = 1000): switching Guitarra (52) -> Piano (84) -> Guitarra (52) does not double-shift away from end
+      canvas.scrollTop = 1000
+      fireEvent.scroll(canvas)
+      await user.click(screen.getByRole('button', { name: 'Piano' }))
+      mockedTopBarHeight = 84
+      act(() => flushAllRafs())
+      expect(canvas.scrollTop).toBe(1000)
+
+      // 2e. Rotation-safe restore: hide controls at 84px, restore when newly mounted header measures 52px
+      canvas.scrollTop = 300
+      fireEvent.scroll(canvas)
+      await user.click(
+        screen.getByRole('button', {
+          name: CHORD_SHEET_COPY.playbackHideControlsLabel,
+        }),
+      )
+      expect(canvas.scrollTop).toBe(216) // 300 - 84
+
+      // Mock HTMLElement.prototype.getBoundingClientRect for the newly mounted PlaybackTopBar at 52px
+      const protoRectSpy = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          if (this.dataset?.slot === 'playback-top-bar') {
+            return {
+              height: 52,
+              width: 720,
+              top: 0,
+              left: 0,
+              right: 720,
+              bottom: 52,
+              x: 0,
+              y: 0,
+              toJSON: () => ({}),
+            } as DOMRect
+          }
+          return {
+            height: 0,
+            width: 0,
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+          } as DOMRect
+        })
+      await user.click(
+        screen.getByRole('button', {
+          name: CHORD_SHEET_COPY.playbackShowControlsLabel,
+        }),
+      )
+      expect(canvas.scrollTop).toBe(268) // 216 + 52 (newly measured height, NOT stale 84!)
+      protoRectSpy.mockRestore()
+
+      // 2f. Browser-synced unmount pruning: leaving /play for /settings clears playbackDetailHandoff
+      expect(peekPlaybackDetailReturnState('cs-1')).toEqual({
+        sheetId: 'cs-1',
+        transposeSemitones: 0,
+        viewInstrument: 'piano',
+      })
+      window.history.replaceState({}, '', '/settings')
+      second.unmount()
+      expect(peekPlaybackDetailReturnState('cs-1')).toBeNull()
+    } finally {
+      window.history.replaceState({}, '', originalBrowserPath)
+    }
   })
 })

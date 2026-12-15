@@ -383,6 +383,10 @@ export const CHORD_SHEET_COPY = {
   viewInstrumentOriginalTag: 'Original',
   viewInstrumentStatus: (instrumentLabel: string) =>
     `Mostrando acordes para ${instrumentLabel}`,
+  viewInstrumentCapoAdaptedStatus: (instrumentLabel: string, capo: number) =>
+    `Mostrando acordes para ${instrumentLabel}. Acordes adaptados al tono real (capo ${capo})`,
+  viewInstrumentCapoRelativeStatus: (instrumentLabel: string, capo: number) =>
+    `Mostrando acordes para ${instrumentLabel}. Posiciones relativas al capo ${capo}`,
   detailOriginalInstrumentBadge: (instrumentLabel: string) =>
     `Instrumento original: ${instrumentLabel}`,
   detailViewingInstrumentLabel: 'Viendo en',
