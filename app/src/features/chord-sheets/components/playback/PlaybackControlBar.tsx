@@ -24,13 +24,17 @@ import {
   PLAYBACK_SCROLL_SPEED_STEP,
 } from '@/shared/constants/preferences'
 import { cn } from '@/shared/utils/cn'
-import type { ChordSheetReaderFontScale } from '../../types/chordSheet.type'
+import type {
+  ChordSheetReaderFontScale,
+  InstrumentId,
+} from '../../types/chordSheet.type'
 import {
   CHORD_SHEET_COPY,
   CHORD_SHEET_LIMITS,
 } from '../../utils/chordSheetConstants'
 import { formatSemitoneOffset } from '../../utils/chordSheetContent'
 import { ReaderFontScaleControls } from '../chords/ReaderFontScaleControls'
+import { ReadingInstrumentSwitcher } from '../chords/ReadingInstrumentSwitcher'
 
 export interface PlaybackControlBarProps {
   isPlaying: boolean
@@ -43,11 +47,14 @@ export interface PlaybackControlBarProps {
   isDiagramsOpen: boolean
   isDesktop: boolean
   chordsPanelId: string
+  originalInstrument: InstrumentId
+  viewInstrument: InstrumentId
   transposeSemitones: number
   fontScale: ChordSheetReaderFontScale
   onTogglePlay: () => void
   onScrollToTop: () => void
   onSpeedChange: (speed: number) => void
+  onViewInstrumentChange: (nextInstrument: InstrumentId) => void
   onTransposeChange: (nextSemitones: number) => void
   onToggleChords: () => void
   onToggleDiagrams: () => void
@@ -77,11 +84,14 @@ export function PlaybackControlBar({
   isDiagramsOpen,
   isDesktop,
   chordsPanelId,
+  originalInstrument,
+  viewInstrument,
   transposeSemitones,
   fontScale,
   onTogglePlay,
   onScrollToTop,
   onSpeedChange,
+  onViewInstrumentChange,
   onTransposeChange,
   onToggleChords,
   onToggleDiagrams,
@@ -211,8 +221,36 @@ export function PlaybackControlBar({
             </div>
           </div>
 
-          {/* Row 2 on <xl / Right on xl+: Live Transposition + Chords + Diagrams + Font Scale */}
+          {/* Row 2 on <xl / Right on xl+: Viewing Instrument + Live Transposition + Chords + Diagrams + Font Scale */}
           <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-2">
+            {/* Session-only viewing-instrument switcher (Spec 010 v1.4.2 FR-2):
+                group tooltip only when disabled so enabled per-button tooltips are never nested. */}
+            {hasChords ? (
+              <ReadingInstrumentSwitcher
+                size="stage"
+                originalInstrument={originalInstrument}
+                value={viewInstrument}
+                onChange={onViewInstrumentChange}
+              />
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <ReadingInstrumentSwitcher
+                      size="stage"
+                      originalInstrument={originalInstrument}
+                      value={viewInstrument}
+                      disabled
+                      onChange={onViewInstrumentChange}
+                    />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {CHORD_SHEET_COPY.playbackNoChordsHint}
+                </TooltipContent>
+              </Tooltip>
+            )}
+
             {/* Session-only live transposition stepper (Spec 010 v1.3.0 FR-2) */}
             <Tooltip>
               <TooltipTrigger asChild>

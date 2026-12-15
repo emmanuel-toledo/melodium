@@ -362,4 +362,162 @@ test.describe('010 Chord Sheet Playback Viewer (E2E + Firebase Emulators)', () =
       page.getByRole('switch', { name: 'Resaltar línea actual' }),
     ).toHaveAttribute('data-state', 'checked')
   })
+
+  test('Spec 010 v1.4.2: live viewing-instrument switcher adapts Guitar Capo 2 ([F] -> [G]) to Piano in canvas & silent diagrams, preserves manual transposition, shows mobile 320px adaptation sub-row, restores on Detail exit, resets on F5, and prunes handoff when leaving to Settings', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.goto('/login')
+    const uniqueEmail = `playback.instrument.${Date.now()}@example.com`
+    await signInWithEmulator(page, uniqueEmail, 'Sofía Luna')
+    await expect(page).toHaveURL(/\/$/)
+
+    // Create a Guitar chord sheet with Capo 2, key F, and chord [F]
+    await page
+      .getByRole('link', { name: 'Hojas de acordes', exact: true })
+      .click()
+    await page.getByRole('link', { name: /Nueva hoja de acordes/ }).click()
+    await page.getByLabel(/Nombre/).fill('Acorde F Capo 2')
+    await page
+      .getByRole('textbox', { name: /Contenido/ })
+      .fill('[Verso]\n[F]       [C]\nTocando un F con capotraste en el segundo traste\n[Dm]      [Bb]\nPara probar el cambio a piano en vivo')
+    await page.getByRole('button', { name: 'Aplicar F' }).click()
+    await page.getByLabel('Capotraste').click()
+    await page.getByRole('option', { name: 'Traste 2' }).click()
+    await page.getByRole('button', { name: 'Guardar hoja de acordes' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/(?!new$)[^/]+$/)
+    const detailUrl = page.url()
+
+    // Launch Playback Viewer from Detail (starts in Guitarra, Capo 2)
+    await page.getByRole('link', { name: 'Reproducir' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/play$/)
+
+    // Open desktop diagrams panel (silent, zero audio)
+    await page
+      .getByRole('button', { name: 'Mostrar diagramas de acordes' })
+      .click()
+    const diagramsSidebar = page.locator('[data-slot="playback-chords-sidebar"]')
+    const canvas = page.locator('[data-slot="playback-canvas"]')
+
+    await expect(
+      canvas.locator('[data-slot="playback-chord-badge"]').first(),
+    ).toHaveText('F')
+    await expect(
+      page.locator('[data-slot="playback-capo-badge"]'),
+    ).toHaveText('Capo 2')
+    await expect(diagramsSidebar.getByText('F', { exact: true })).toBeVisible()
+    await expect(
+      page.locator('[data-slot="chord-audio-button"]'),
+    ).toHaveCount(0)
+
+    // Switch live to Piano -> [F] adapts to [G], key badge shows F -> G, Piano diagram G renders with zero audio
+    const switcher = page.getByRole('group', {
+      name: 'Instrumento de visualización',
+    })
+    await switcher.getByRole('button', { name: 'Piano' }).click()
+
+    await expect(
+      switcher.getByRole('button', { name: 'Piano' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(
+      canvas.locator('[data-slot="playback-chord-badge"]').first(),
+    ).toHaveText('G')
+    await expect(
+      page.locator('[data-slot="playback-key-badge"]'),
+    ).toContainText('G')
+    await expect(
+      page.locator('[data-slot="playback-adapted-badge"]'),
+    ).toHaveText('Adaptado (capo 2)')
+    await expect(
+      diagramsSidebar.locator('[data-slot="piano-chord-diagram"]').first(),
+    ).toBeVisible()
+    await expect(
+      diagramsSidebar.getByRole('heading', { level: 3, name: 'G', exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.locator('[data-slot="chord-audio-button"]'),
+    ).toHaveCount(0)
+
+    // Combine with manual +1 st transpose -> [F] + 2 capo + 1 st = [G#]
+    await page.getByRole('button', { name: 'Subir un semitono' }).click()
+    await expect(
+      canvas.locator('[data-slot="playback-chord-badge"]').first(),
+    ).toHaveText('G#')
+    await expect(
+      diagramsSidebar.getByRole('heading', {
+        level: 3,
+        name: 'G#',
+        exact: true,
+      }),
+    ).toBeVisible()
+    await expect(
+      diagramsSidebar.getByText('Adaptado al tono real (capo 2) · +1 st'),
+    ).toBeVisible()
+
+    // Mobile 320x640: adaptation badge is visibly rendered in top bar with zero page overflow & silent Piano mobile drawer
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(
+      page.locator('[data-slot="playback-adapted-badge"]'),
+    ).toBeVisible()
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    )
+    expect(mobileOverflow).toBe(false)
+
+    await page
+      .getByRole('button', { name: 'Mostrar diagramas de acordes' })
+      .click()
+    const mobileDrawer = page.locator('[data-slot="playback-chords-drawer"]')
+    await expect(mobileDrawer).toBeVisible()
+    await expect(
+      mobileDrawer.locator('[data-slot="piano-chord-diagram"]').first(),
+    ).toBeVisible()
+    await expect(
+      mobileDrawer.locator('[data-slot="chord-audio-button"]'),
+    ).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(mobileDrawer).toHaveCount(0)
+
+    // Exit back to Detail -> restores Piano + +1 st once, then F5 reload resets cleanly to Guitarra + 0 st
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page
+      .getByRole('link', { name: 'Salir del visor de reproducción' })
+      .click()
+    await expect(page).toHaveURL(detailUrl)
+    await expect(
+      page
+        .getByRole('group', { name: 'Instrumento de visualización' })
+        .getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(
+      page.locator('[data-slot="detail-transpose-offset"]'),
+    ).toHaveText('+1 st')
+
+    await page.reload()
+    await expect(
+      page
+        .getByRole('group', { name: 'Instrumento de visualización' })
+        .getByRole('button', { name: /Guitarra/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(
+      page.locator('[data-slot="detail-transpose-offset"]'),
+    ).toHaveText('0 st')
+
+    // Orphaned-handoff pruning: launch /play from Detail, switch to Piano, jump to /chord-sheets, then open song -> resets cleanly
+    await page.getByRole('link', { name: 'Reproducir' }).click()
+    await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/play$/)
+    await page
+      .getByRole('group', { name: 'Instrumento de visualización' })
+      .getByRole('button', { name: 'Piano' })
+      .click()
+    await page.goto('/chord-sheets')
+    await page.getByText('Acorde F Capo 2').click()
+    await expect(page).toHaveURL(detailUrl)
+    await expect(
+      page
+        .getByRole('group', { name: 'Instrumento de visualización' })
+        .getByRole('button', { name: /Guitarra/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
 })

@@ -27,6 +27,7 @@ vi.mock('sonner', () => ({
 }))
 
 import type { ChordSheet } from '@/features/chord-sheets/interfaces/chordSheet.interface'
+import { ChordSheetsLayout } from '@/features/chord-sheets/layouts/ChordSheetsLayout'
 import { ChordSheetDetailPage } from '@/features/chord-sheets/pages/ChordSheetDetailPage'
 import {
   DEFAULT_PREFERENCES,
@@ -969,5 +970,84 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       document.querySelector('[data-slot="detail-transpose-offset"]'),
     ).toHaveTextContent('+2 st')
+  })
+
+  it('Spec 010 v1.4.2 EC-10 / EC-20: keeps Detail diagrams in sync on near-50,000-char sheets and prunes orphaned handoff via ChordSheetsLayout when visiting List before Detail', async () => {
+    const user = userEvent.setup()
+    mockViewport('xl')
+
+    // Near-50,000-char Guitar Capo 1 sheet where natural [F] -> [F#] grows beyond 50,000 chars
+    const repeatedChords = '[F] '.repeat(12_495)
+    const longSheet: ChordSheet = {
+      ...SHEET_WITH_CHORDS,
+      id: 'cs-long',
+      name: 'Hoja Larga 50k',
+      instrument: 'guitar',
+      key: 'F',
+      capo: 1,
+      content: repeatedChords.trimEnd(),
+    }
+    expect(longSheet.content.length).toBeLessThanOrEqual(50_000)
+
+    // First verify ChordSheetsLayout prunes an orphaned handoff when landing on /chord-sheets (List)
+    setPlaybackDetailReturnState({
+      sheetId: 'cs-long',
+      transposeSemitones: 3,
+      viewInstrument: 'piano',
+    })
+    getMock.mockResolvedValue(longSheet)
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/chord-sheets',
+          element: <ChordSheetsLayout />,
+          children: [
+            { index: true, element: <div data-testid="list-route">Lista</div> },
+            { path: ':chordSheetId', element: <ChordSheetDetailPage /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/chord-sheets'] },
+    )
+
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByTestId('list-route')).toBeInTheDocument()
+    expect(peekPlaybackDetailReturnState('cs-long')).toBeNull()
+
+    // Navigate to Detail directly from List -> opens clean at Guitarra & 0 st
+    await act(async () => {
+      await router.navigate('/chord-sheets/cs-long')
+    })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Hoja Larga 50k' }),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="detail-transpose-offset"]'),
+    ).toHaveTextContent('0 st')
+
+    // Switch to Piano -> unbounded in-memory transposition shifts [F] -> [F#] in BOTH reader & diagrams
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcher).getByRole('button', { name: /Piano/ }))
+
+    const aside = screen.getByRole('complementary', {
+      name: 'Acordes en esta hoja',
+    })
+    expect(
+      within(aside).getByRole('heading', { level: 3, name: 'F#' }),
+    ).toBeInTheDocument()
+    expect(
+      within(aside).queryByRole('heading', { level: 3, name: 'F' }),
+    ).not.toBeInTheDocument()
   })
 })

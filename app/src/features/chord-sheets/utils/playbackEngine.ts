@@ -23,9 +23,15 @@ export interface CreatePlaybackEngineOptions {
   readonly onFullscreenChange?: (isFullscreen: boolean) => void
 }
 
+export interface PlaybackScrollMetrics {
+  readonly scrollTop: number
+  readonly maxScrollTop: number
+}
+
 export interface PlaybackEngine {
   subscribe: (listener: () => void) => () => void
   getSnapshot: () => PlaybackEngineSnapshot
+  getScrollMetrics: () => PlaybackScrollMetrics
   attachRoot: (element: HTMLElement | null) => () => void
   attachScrollContainer: (element: HTMLElement | null) => () => void
   attachLinesContainer: (element: HTMLElement | null) => () => void
@@ -219,6 +225,11 @@ export function createPlaybackEngine(
     if (!scrollEl) return 0
     return Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight)
   }
+
+  const getScrollMetrics = (): PlaybackScrollMetrics => ({
+    scrollTop: scrollEl ? scrollEl.scrollTop : 0,
+    maxScrollTop: getMaxScrollTop(),
+  })
 
   const measureBlockRects = (): {
     rects: PlaybackBlockRect[]
@@ -824,6 +835,7 @@ export function createPlaybackEngine(
       }
     },
     getSnapshot: () => snapshot,
+    getScrollMetrics,
     attachRoot,
     attachScrollContainer,
     attachLinesContainer,

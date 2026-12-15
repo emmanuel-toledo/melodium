@@ -213,13 +213,25 @@ describe('playbackEngine (Spec 010 FR-5..FR-7)', () => {
     // Dual-axis scrollToTop resets BOTH scrollTop and scrollLeft (EC-4)
     stage.scrollEl.scrollTop = 250
     stage.scrollEl.scrollLeft = 90
+    expect(engine.getScrollMetrics()).toEqual({
+      scrollTop: 250,
+      maxScrollTop: 1000,
+    })
     engine.scrollToTop()
     expect(stage.scrollEl.scrollTop).toBe(0)
     expect(stage.scrollEl.scrollLeft).toBe(0)
+    expect(engine.getScrollMetrics()).toEqual({
+      scrollTop: 0,
+      maxScrollTop: 1000,
+    })
 
     detachLines()
     detachScroll()
     detachRoot()
+    expect(engine.getScrollMetrics()).toEqual({
+      scrollTop: 0,
+      maxScrollTop: 0,
+    })
     engine.destroy()
   })
 
