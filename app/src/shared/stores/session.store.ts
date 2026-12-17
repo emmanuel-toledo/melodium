@@ -32,11 +32,14 @@ export const useSessionStore = create<SessionState>((set) => ({
   signingOut: false,
   logoutRequestId: 0,
   setSession: (isAuthenticated, profile) =>
-    set({
+    set((state) => ({
       isAuthenticated,
+      loading: false,
       profile: isAuthenticated ? profile : null,
-      ...(isAuthenticated ? {} : { signingOut: false }),
-    }),
+      ...(!isAuthenticated || profile?.id !== state.profile?.id
+        ? { signingOut: false }
+        : {}),
+    })),
   setLoading: (loading) => set({ loading }),
   setSigningOut: (signingOut) => set({ signingOut }),
   requestLogout: () =>

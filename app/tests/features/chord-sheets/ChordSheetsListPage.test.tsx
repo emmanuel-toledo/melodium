@@ -317,6 +317,32 @@ describe('ChordSheetsListPage (Spec 005)', () => {
     )
   })
 
+  it('closes delete dialog and shows already-deleted toast on 403/404 concurrent delete and omits whitespace-only q from links', async () => {
+    const user = userEvent.setup()
+    listMock.mockResolvedValue([SAMPLE_SHEETS[0]])
+    deleteMock.mockRejectedValueOnce({ status: 404, message: 'Missing' })
+
+    renderListPage('/chord-sheets?q=%20%20%20')
+
+    expect(await screen.findByText('Canción de Otoño')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Editar Canción de Otoño' }),
+    ).toHaveAttribute('href', '/chord-sheets/cs-1/edit')
+
+    await user.click(
+      screen.getByRole('button', { name: 'Eliminar Canción de Otoño' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+    await waitFor(() => {
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        'Esta hoja de acordes ya no existe.',
+        { id: 'chord-sheet-delete-error' },
+      )
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+  })
+
   it('supports changing sort order via mobile sort controls below 768px', async () => {
     mockDesktopMatchMedia(false)
     const user = userEvent.setup()

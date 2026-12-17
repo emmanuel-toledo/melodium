@@ -162,10 +162,13 @@ function ChordSheetDetailContent({
 
   const baseChordSymbols = extractUsedChordSymbols(sheet.content)
   const hasChords = baseChordSymbols.length > 0
+  const effectiveViewInstrument: InstrumentId = hasChords
+    ? viewInstrument
+    : sheet.instrument
   const readingState = computeReadingInstrumentState({
     originalInstrument: sheet.instrument,
     originalCapo: sheet.capo,
-    viewInstrument,
+    viewInstrument: effectiveViewInstrument,
     transposeSemitones,
     hasChords,
   })
@@ -179,7 +182,7 @@ function ChordSheetDetailContent({
           readingState.totalDisplaySemitones,
           Number.POSITIVE_INFINITY,
         ).nextContent
-  const usedChords = extractUsedChords(displayContent, viewInstrument)
+  const usedChords = extractUsedChords(displayContent, effectiveViewInstrument)
 
   const transposedKey =
     sheet.key !== null && readingState.effectivePitchShiftMod12 !== 0
@@ -220,6 +223,7 @@ function ChordSheetDetailContent({
   }
 
   const handleVoicingChange = (voicingKey: string, nextIndex: number) => {
+    stopChordAudio()
     setVoicingBySymbol((prev) => ({
       ...prev,
       [voicingKey]: nextIndex,
@@ -254,7 +258,7 @@ function ChordSheetDetailContent({
       >
         <ChordSheetDetailHeader
           sheet={sheet}
-          viewInstrument={viewInstrument}
+          viewInstrument={effectiveViewInstrument}
           transposeSemitones={effectiveTransposeSemitones}
           backToListUrl={backToListUrl}
           navState={navState}
@@ -278,7 +282,7 @@ function ChordSheetDetailContent({
               isDesktop={isDesktop}
               isOpen={isChordsOpen}
               onOpenChange={setMobileChordsOpen}
-              instrument={viewInstrument}
+              instrument={effectiveViewInstrument}
               capo={readingState.effectiveDiagramCapo}
               capoAdaptedFrom={readingState.adaptedFromCapo}
               transposeSemitones={effectiveTransposeSemitones}
@@ -297,7 +301,7 @@ function ChordSheetDetailContent({
               <ChordSheetDetailToolbar
                 hasChords={hasChords}
                 originalInstrument={sheet.instrument}
-                viewInstrument={viewInstrument}
+                viewInstrument={effectiveViewInstrument}
                 onViewInstrumentChange={handleViewInstrumentChange}
                 capoAdaptationSemitones={readingState.capoAdaptationSemitones}
                 adaptedFromCapo={readingState.adaptedFromCapo}
@@ -327,15 +331,16 @@ function ChordSheetDetailContent({
       {/* Parent-owned chord diagram overlays synced with the left chords panel */}
       <ChordPreviewHoverCard
         hoveredChord={modalChord === null ? hoveredChord : null}
-        instrument={viewInstrument}
+        instrument={effectiveViewInstrument}
         capo={readingState.effectiveDiagramCapo}
         capoAdaptedFrom={readingState.adaptedFromCapo}
         voicingBySymbol={voicingBySymbol}
+        onDismiss={handleChordHoverEnd}
       />
 
       <ChordDiagramModal
         chord={modalChord}
-        instrument={viewInstrument}
+        instrument={effectiveViewInstrument}
         capo={readingState.effectiveDiagramCapo}
         capoAdaptedFrom={readingState.adaptedFromCapo}
         transposeSemitones={effectiveTransposeSemitones}
@@ -391,6 +396,14 @@ export function ChordSheetDetailPage() {
     }
   }
 
+  if (!hasDeleted && isNotFoundOrDenied) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:py-10">
+        <ChordSheetNotFound backTo={backToListUrl} />
+      </div>
+    )
+  }
+
   if (activeSheet) {
     return (
       <>
@@ -420,9 +433,7 @@ export function ChordSheetDetailPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:py-10">
-      {isNotFoundOrDenied ? (
-        <ChordSheetNotFound backTo={backToListUrl} />
-      ) : isError ? (
+      {isError ? (
         <div className="flex flex-col gap-4">
           <Link
             to={backToListUrl}
@@ -436,7 +447,7 @@ export function ChordSheetDetailPage() {
             <AlertCircle aria-hidden="true" />
             <AlertTitle>{CHORD_SHEET_COPY.detailLoadError}</AlertTitle>
             <AlertDescription className="mt-2 flex flex-col items-start gap-3">
-              <span>Revisa tu conexión e intenta de nuevo.</span>
+              <span>{error?.message || 'Revisa tu conexión e intenta de nuevo.'}</span>
               <Button
                 type="button"
                 variant="outline"

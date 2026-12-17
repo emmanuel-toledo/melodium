@@ -280,7 +280,7 @@ describe('chordSheet.service', () => {
     })
   })
 
-  it('Spec 008 FR-1/EC-10: hydrates piano sheets cleanly, sanitizes unknown instruments to "guitar", and coerces piano capo to 0', async () => {
+  it('hydrates piano sheets cleanly, sanitizes unknown instruments to "guitar", coerces piano capo to 0, and sanitizes corrupt key/capo/tempo values', async () => {
     const ts = new Date(2026, 10, 5)
     getDocsMock.mockResolvedValueOnce({
       docs: [
@@ -306,8 +306,8 @@ describe('chordSheet.service', () => {
             authorId: 'user-1',
             name: 'Piano corrupto',
             instrument: 'piano',
-            key: null,
-            tempo: null,
+            key: 'H#m',
+            tempo: 19,
             capo: 3,
             content: '[Am]',
             createdAt: ts,
@@ -322,9 +322,39 @@ describe('chordSheet.service', () => {
             name: 'Ukulele legacy',
             instrument: 'ukulele',
             key: null,
-            tempo: null,
-            capo: 2,
+            tempo: 301,
+            capo: 99,
             content: '[C]',
+            createdAt: ts,
+            updatedAt: ts,
+          }),
+        },
+        {
+          id: 'cs-float-corrupt',
+          data: () => ({
+            type: 'chord-sheet',
+            authorId: 'user-1',
+            name: 'Float corrupt',
+            instrument: 'guitar',
+            key: 'Am',
+            tempo: 120.5,
+            capo: 2.5,
+            content: '[Am]',
+            createdAt: ts,
+            updatedAt: ts,
+          }),
+        },
+        {
+          id: 'cs-neg-capo',
+          data: () => ({
+            type: 'chord-sheet',
+            authorId: 'user-1',
+            name: 'Negative capo',
+            instrument: 'guitar',
+            key: 'G',
+            tempo: 120,
+            capo: -1,
+            content: '[G]',
             createdAt: ts,
             updatedAt: ts,
           }),
@@ -333,10 +363,20 @@ describe('chordSheet.service', () => {
     })
 
     const sheets = await listChordSheetsByAuthor('user-1')
-    expect(sheets.map((s) => ({ id: s.id, instrument: s.instrument, capo: s.capo }))).toEqual([
-      { id: 'cs-piano', instrument: 'piano', capo: 0 },
-      { id: 'cs-piano-corrupt', instrument: 'piano', capo: 0 },
-      { id: 'cs-unknown', instrument: 'guitar', capo: 2 },
+    expect(
+      sheets.map((s) => ({
+        id: s.id,
+        instrument: s.instrument,
+        key: s.key,
+        tempo: s.tempo,
+        capo: s.capo,
+      })),
+    ).toEqual([
+      { id: 'cs-piano', instrument: 'piano', key: 'C', tempo: 88, capo: 0 },
+      { id: 'cs-piano-corrupt', instrument: 'piano', key: null, tempo: null, capo: 0 },
+      { id: 'cs-unknown', instrument: 'guitar', key: null, tempo: null, capo: 0 },
+      { id: 'cs-float-corrupt', instrument: 'guitar', key: 'Am', tempo: null, capo: 0 },
+      { id: 'cs-neg-capo', instrument: 'guitar', key: 'G', tempo: 120, capo: 0 },
     ])
   })
 })

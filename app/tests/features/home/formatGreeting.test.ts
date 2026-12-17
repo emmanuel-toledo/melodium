@@ -23,16 +23,21 @@ describe('formatGreeting', () => {
   })
 
   describe('extractFirstName (FR-3, EC-1, EC-7)', () => {
-    it('extracts trimmed first token from multi-word and padded names', () => {
+    it('extracts trimmed first alphabetic token, skips leading emoji/symbols, strips outer punctuation, and normalizes NFD accents', () => {
       expect(extractFirstName('Emmanuel Toledo')).toBe('Emmanuel')
       expect(extractFirstName('  Emmanuel   Toledo  ')).toBe('Emmanuel')
       expect(extractFirstName('María-José')).toBe('María-José')
+      expect(extractFirstName('🎸 Ana')).toBe('Ana')
+      expect(extractFirstName('(Ana),')).toBe('Ana')
+      expect(extractFirstName('[123]  ¡María-José!')).toBe('María-José')
+      expect(extractFirstName('A\u0301ngel Torres')).toBe('Ángel')
     })
 
-    it('returns null when displayName is null, empty, or whitespace-only', () => {
+    it('returns null when displayName is null, empty, whitespace-only, or purely non-alphabetic', () => {
       expect(extractFirstName(null)).toBeNull()
       expect(extractFirstName('')).toBeNull()
       expect(extractFirstName('   \t  ')).toBeNull()
+      expect(extractFirstName('🎸 123 !@#')).toBeNull()
     })
   })
 

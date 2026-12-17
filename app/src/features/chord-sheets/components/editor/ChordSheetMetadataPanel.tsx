@@ -149,7 +149,11 @@ export function ChordSheetMetadataPanel({
               >
                 <SelectTrigger
                   id="chord-sheet-instrument"
+                  ref={field.ref}
                   aria-invalid={Boolean(errors.instrument)}
+                  aria-describedby={
+                    errors.instrument ? 'chord-sheet-instrument-error' : undefined
+                  }
                   className="w-full scroll-mt-20 text-base md:text-sm"
                 >
                   <SelectValue />
@@ -201,7 +205,11 @@ export function ChordSheetMetadataPanel({
               >
                 <SelectTrigger
                   id="chord-sheet-key"
+                  ref={field.ref}
                   aria-invalid={Boolean(errors.key)}
+                  aria-describedby={
+                    errors.key ? 'chord-sheet-key-error' : undefined
+                  }
                   className="w-full scroll-mt-20 text-base md:text-sm"
                 >
                   <SelectValue />
@@ -234,6 +242,15 @@ export function ChordSheetMetadataPanel({
               </Select>
             )}
           />
+          {errors.key && (
+            <p
+              id="chord-sheet-key-error"
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {errors.key.message}
+            </p>
+          )}
           {showInlineKeySuggestion && liveDetectedKey !== null && (
             <KeyDetectionBanner
               detectedKey={liveDetectedKey}
@@ -313,7 +330,11 @@ export function ChordSheetMetadataPanel({
                 >
                   <SelectTrigger
                     id="chord-sheet-capo"
+                    ref={field.ref}
                     aria-invalid={Boolean(errors.capo)}
+                    aria-describedby={
+                      errors.capo ? 'chord-sheet-capo-error' : undefined
+                    }
                     className="w-full scroll-mt-20 text-base md:text-sm"
                   >
                     <SelectValue />

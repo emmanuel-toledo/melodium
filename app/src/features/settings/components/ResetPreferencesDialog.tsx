@@ -21,10 +21,10 @@ export interface ResetPreferencesDialogProps {
 }
 
 /**
- * Confirmation dialog for resetting all 7 synced preferences to defaults
- * (Spec 007 FR-10 / EC-18). Routes focus deterministically on close: to the
- * section heading (`tabIndex={-1}`) when confirmed (because the trigger becomes
- * natively `disabled`), and back to the trigger button when canceled.
+ * Confirmation dialog for resetting all 11 synced preferences to defaults.
+ * Routes focus deterministically on close: to the section heading
+ * (`tabIndex={-1}`) when confirmed (or when the trigger became disabled by a
+ * remote reset), and back to the trigger button when canceled.
  */
 export function ResetPreferencesDialog({
   open,
@@ -41,12 +41,17 @@ export function ResetPreferencesDialog({
     onConfirm()
   }
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (disabled && !nextOpen) return
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (didConfirmRef.current) {
+          if (didConfirmRef.current || triggerRef.current?.disabled) {
             didConfirmRef.current = false
             focusAfterResetRef.current?.focus()
             return

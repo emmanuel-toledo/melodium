@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
@@ -9,6 +9,7 @@ import {
   DEFAULT_PREFERENCES,
   usePreferencesStore,
 } from '@/shared/stores/preferences.store'
+import { useSessionStore } from '@/shared/stores/session.store'
 import * as chordAudio from '@/shared/utils/chordAudio'
 
 function renderChordLibraryPage(initialUrl = '/chord-library') {
@@ -33,11 +34,21 @@ function renderChordLibraryPage(initialUrl = '/chord-library') {
   return { ...utils, router }
 }
 
-describe('ChordLibraryPage (Spec 009 FR-1..FR-10)', () => {
+describe('ChordLibraryPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     chordAudio.resetChordAudioForTests()
-    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      pendingFields: [],
+    })
+    useSessionStore.setState({
+      isAuthenticated: false,
+      loading: false,
+      profile: null,
+      signingOut: false,
+      logoutRequestId: 0,
+    })
   })
 
   afterEach(() => {
@@ -266,5 +277,205 @@ describe('ChordLibraryPage (Spec 009 FR-1..FR-10)', () => {
     stopSpy.mockClear()
     unmount()
     expect(stopSpy).toHaveBeenCalled()
+  })
+
+  it('covers in-session focus restore, Back->Forward history, isolated Guitar 3/3 vs Piano 1/3 voicings, blank/invalid ?chord= cleanup, CM7 vs Cm7 UI search, authenticated offline left-handed sync, and Guitar/Piano portal axe', async () => {
+    const user = userEvent.setup()
+    const stopSpy = vi.spyOn(chordAudio, 'stopChordAudio')
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: {
+        id: 'u1',
+        displayName: 'Ana',
+        email: 'ana@test.com',
+        photoURL: null,
+      },
+      signingOut: false,
+      logoutRequestId: 0,
+    })
+
+    // 1. Blank ?chord=%20 stays closed cleanly (EC-1)
+    const first = renderChordLibraryPage('/chord-library?chord=%20')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    first.unmount()
+
+    // 2. Invalid ?chord=C13b9 -> clicking a valid card replaces history cleanly & cycling Guitar Am to 3/3 stays isolated from Piano 1/3 (EC-3)
+    const { router } = renderChordLibraryPage(
+      '/chord-library?q=Am&chord=C13b9',
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // Toggle Modo zurdo while authenticated -> queues pendingFields: ['leftHandedChords'] (EC-4)
+    await user.click(screen.getByRole('switch', { name: /Modo zurdo/ }))
+    expect(usePreferencesStore.getState().leftHandedChords).toBe(true)
+    expect(usePreferencesStore.getState().pendingFields).toContain(
+      'leftHandedChords',
+    )
+
+    const amCard = screen
+      .getByRole('heading', { level: 3, name: 'Am' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    const nextBtn = within(amCard).getByRole('button', {
+      name: 'Siguiente posición de Am',
+    })
+    stopSpy.mockClear()
+    await user.click(nextBtn)
+    await user.click(nextBtn)
+    expect(within(amCard).getByText('3/3')).toBeInTheDocument()
+    expect(stopSpy).toHaveBeenCalled()
+
+    // Open Am modal from card -> replaces invalid ?chord=C13b9, shows 3/3 active on Guitar and 1/3 on Piano
+    const inspectBtn = within(amCard).getByRole('button', {
+      name: /Ver detalles y todas las posiciones de Am/,
+    })
+    await user.click(inspectBtn)
+    const dialog = await screen.findByRole('dialog')
+    expect(router.state.location.search).toContain('chord=Am')
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Piano' }))
+    const pianoTiles = dialog.querySelectorAll(
+      '[data-slot="chord-detail-voicing-tile"]',
+    )
+    expect(
+      within(pianoTiles[0] as HTMLElement).getByRole('button', {
+        name: /activa/i,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // Close modal (from replaced invalid ?chord=) -> does NOT restore ?chord=C13b9 AND restores focus to clicked card button!
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(router.state.location.search).not.toContain('C13b9')
+    expect(inspectBtn).toHaveFocus()
+
+    // Now open Am in-session from clean URL -> closing restores focus directly to the card inspect button!
+    await user.click(inspectBtn)
+    const inSessionDialog = await screen.findByRole('dialog')
+    await user.click(
+      within(inSessionDialog).getByRole('button', { name: 'Cerrar' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(inspectBtn).toHaveFocus()
+    })
+
+    // Back -> Forward re-entry (EC-2): push Am, go Back, go Forward, then close via Cerrar
+    await user.click(inspectBtn)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await act(async () => {
+      await router.navigate(1)
+    })
+    const reEntered = await screen.findByRole('dialog')
+    await user.click(within(reEntered).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    // Switch to Piano, test CM7 vs Cm7 UI search & portal axe on Piano catalog
+    await user.click(screen.getByRole('button', { name: 'Piano' }))
+    const searchInput = screen.getByRole('searchbox', { name: 'Buscar acorde' })
+    await user.clear(searchInput)
+    await user.type(searchInput, 'CM7')
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Cmaj7' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Cm7' }),
+    ).not.toBeInTheDocument()
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'Cm7')
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Cm7' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Cmaj7' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+  })
+
+  it('scopes modal Modo zurdo announcements without stale re-announcements, handles open-to-open ?chord=Am -> ?chord=G transitions, and falls back focus to #main-content when trigger card detaches', async () => {
+    const user = userEvent.setup()
+    const { router } = renderChordLibraryPage('/chord-library?q=Am')
+
+    const pageLiveStatus = document.querySelector(
+      '[data-slot="left-handed-live-status"]',
+    ) as HTMLElement
+    expect(pageLiveStatus).toHaveAttribute('aria-atomic', 'true')
+
+    // 1. Open Am modal and toggle Modo zurdo inside modal -> announces ONLY inside modal live region
+    const amCard = screen
+      .getByRole('heading', { level: 3, name: 'Am' })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    const amInspectBtn = within(amCard).getByRole('button', {
+      name: /Ver detalles y todas las posiciones de Am/,
+    })
+    await user.click(amInspectBtn)
+    const amDialog = await screen.findByRole('dialog')
+
+    const modalLiveStatus = amDialog.querySelector(
+      '[data-slot="modal-left-handed-live-status"]',
+    ) as HTMLElement
+    expect(modalLiveStatus).toHaveAttribute('aria-atomic', 'true')
+    expect(modalLiveStatus).toHaveTextContent('')
+
+    await user.click(
+      within(amDialog).getByRole('switch', { name: 'Modo zurdo' }),
+    )
+    expect(modalLiveStatus).toHaveTextContent('Modo zurdo activado para guitarra')
+    expect(pageLiveStatus).toHaveTextContent('')
+
+    // 2. Direct open-to-open URL switch (?chord=Am -> ?chord=G): mounts fresh modal with empty live region (no stale announcement)
+    await act(async () => {
+      await router.navigate('/chord-library?q=Am&chord=G')
+    })
+    const gDialog = await screen.findByRole('dialog')
+    expect(
+      within(gDialog).getByRole('heading', { level: 2, name: 'G' }),
+    ).toBeInTheDocument()
+    expect(
+      gDialog.querySelector('[data-slot="modal-left-handed-live-status"]'),
+    ).toHaveTextContent('')
+
+    // Close G modal (whose trigger card is NOT rendered under ?q=Am, i.e. detached / non-matching) -> focus falls back to #main-content
+    await user.click(within(gDialog).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(
+        document.getElementById('main-content'),
+      )
+    })
+
+    // 3. Re-opening Am after closing starts with a clean empty modal live region (no stale announcement)
+    await user.click(amInspectBtn)
+    const reopenedDialog = await screen.findByRole('dialog')
+    expect(
+      reopenedDialog.querySelector('[data-slot="modal-left-handed-live-status"]'),
+    ).toHaveTextContent('')
+
+    // Simulate trigger card being detached before close (e.g. DOM removal) -> falls back to #main-content cleanly
+    amInspectBtn.remove()
+    await user.click(
+      within(reopenedDialog).getByRole('button', { name: 'Cerrar' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(document.activeElement).toBe(
+        document.getElementById('main-content'),
+      )
+    })
   })
 })

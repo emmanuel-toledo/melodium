@@ -23,8 +23,8 @@ async function signInWithEmulator(
   await popup.waitForEvent('close')
 }
 
-test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () => {
-  test('AC-1..AC-6/AC-8/AC-9: omits sidebar on /login, navigates across portal, persists desktop collapse, auto-collapses in studio, and signs out from sidebar', async ({
+test.describe('Portal Shell & Navigation (E2E + Firebase Auth Emulator)', () => {
+  test('omits sidebar on /login, navigates across portal, persists desktop collapse, auto-collapses in studio, verifies fullscreen playback & 404 shells, and signs out from sidebar', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -54,10 +54,10 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
       'page',
     )
 
-    // AC-4: Setlists shows Spanish toast without navigation; Configuración navigates to /settings (Spec 007 FR-2)
-    await sidebar.getByRole('button', { name: 'Setlists' }).click()
+    // Upcoming item shows Spanish toast without navigation; Configuración navigates to /settings
+    await sidebar.getByRole('button', { name: 'Repertorios' }).click()
     await expect(
-      page.getByText('Setlists estará disponible próximamente.'),
+      page.getByText('Repertorios estarán disponibles próximamente.'),
     ).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
 
@@ -70,7 +70,7 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
       page.getByRole('heading', { level: 1, name: 'Configuración' }),
     ).toBeVisible()
 
-    // AC-3 & AC-9: Navigate to Hojas de acordes & Biblioteca de acordes (Spec 009 FR-1)
+    // Navigate to Biblioteca de acordes & Hojas de acordes
     await sidebar.getByRole('link', { name: 'Biblioteca de acordes' }).click()
     await expect(page).toHaveURL(/\/chord-library$/)
     await expect(
@@ -108,7 +108,26 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
     await expect(page).toHaveURL(/\/$/)
     await expect(sidebar).toHaveAttribute('data-state', 'expanded')
 
-    // AC-8: Sign out from sidebar footer redirects to /login with no sidebar
+    // Fullscreen playback route omits sidebar, global header, and footer
+    await page.goto('/chord-sheets/non-existent/play')
+    await expect(
+      page.locator('[data-layout-mode="playback"][data-shell="fullscreen"]'),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('complementary', { name: 'Menú lateral' }),
+    ).toHaveCount(0)
+    await expect(page.locator('[data-slot="app-header"]')).toHaveCount(0)
+    await expect(page.locator('footer')).toHaveCount(0)
+
+    // Unknown route inside authenticated session renders 404 linking back to /
+    await page.goto('/unknown-portal-route')
+    await expect(
+      page.getByRole('heading', { name: 'Página no encontrada' }),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'Volver al inicio' }).click()
+    await expect(page).toHaveURL(/\/$/)
+
+    // Sign out from sidebar footer redirects to /login with no sidebar
     await sidebar.getByRole('button', { name: 'Cerrar sesión' }).click()
     await expect(page).toHaveURL(/\/login$/)
     await expect(
@@ -116,7 +135,7 @@ test.describe('004 Portal Sidebar & Shell (E2E + Firebase Auth Emulator)', () =>
     ).toHaveCount(0)
   })
 
-  test('AC-7: mobile (< lg) opens slide-over navigation drawer and auto-closes on navigation', async ({
+  test('mobile (< lg) opens slide-over navigation drawer and auto-closes on navigation', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })

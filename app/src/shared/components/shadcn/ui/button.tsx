@@ -55,7 +55,7 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }), 'cursor-pointer', 'px-8', 'py-4')}
+      className={cn(buttonVariants({ variant, size }), 'cursor-pointer', className)}
       {...props}
     />
   )

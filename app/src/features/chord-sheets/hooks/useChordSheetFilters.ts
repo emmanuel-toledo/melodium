@@ -116,7 +116,7 @@ export function useChordSheetFilters() {
     filters.key !== ALL_KEYS_FILTER_VALUE
 
   const searchParams = new URLSearchParams()
-  if (filters.q) searchParams.set('q', filters.q)
+  if (filters.q.trim().length > 0) searchParams.set('q', filters.q)
   if (filters.instrument !== ALL_INSTRUMENTS_FILTER_VALUE) {
     searchParams.set('instrument', filters.instrument)
   }

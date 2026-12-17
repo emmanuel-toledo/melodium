@@ -144,6 +144,27 @@ describe('PianoChordDiagram & Piano ChordDiagramCard (Spec 008 / Spec 009)', () 
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('fits extreme slash-chord bass intervals (C/B and A#maj7/B) cleanly within the 24-semitone 2-octave keyboard', async () => {
+    const cb = getPianoVoicing('C/B', 0)
+    const aSharpMaj7B = getPianoVoicing('A#maj7/B', 0)
+
+    const { container } = render(
+      <div>
+        <PianoChordDiagram displaySymbol="C/B" voicing={cb.voicing} />
+        <PianoChordDiagram
+          displaySymbol="A#maj7/B"
+          voicing={aSharpMaj7B.voicing}
+        />
+      </div>,
+    )
+
+    expect(cb.voicing.bassKey).toBe(11)
+    expect(Math.max(...cb.voicing.keys)).toBeLessThanOrEqual(23)
+    expect(aSharpMaj7B.voicing.bassKey).toBe(11)
+    expect(Math.max(...aSharpMaj7B.voicing.keys)).toBeLessThanOrEqual(23)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
   it('ChordDiagramCard dispatches PianoChordDiagram, ignores leftHandedChords, suppresses capo hints, supports Play/Inspect/Insertar, and cycles inversions', async () => {
     const user = userEvent.setup()
     const onInsert = vi.fn()

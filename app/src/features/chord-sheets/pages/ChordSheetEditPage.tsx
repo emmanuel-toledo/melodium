@@ -112,27 +112,34 @@ export function ChordSheetEditPage() {
     if (!chordSheetId) return
     try {
       await updateMutation.mutateAsync({ chordSheetId, input })
-      helpers.resetForm(values)
+      helpers.resetForm({
+        ...values,
+        name: input.name,
+        tempo: input.tempo === null ? '' : String(input.tempo),
+        capo: input.instrument === 'piano' ? '0' : values.capo,
+        content: input.content,
+      })
       toast.success(CHORD_SHEET_COPY.toastUpdated, {
         id: 'chord-sheet-updated',
       })
     } catch (submitError) {
       const message =
-        isApiError(submitError) && submitError.status === 404
+        isApiError(submitError) &&
+        (submitError.status === 404 || submitError.status === 403)
           ? CHORD_SHEET_COPY.toastNotFoundOnSave
           : CHORD_SHEET_COPY.toastSaveError
       toast.error(message, { id: 'chord-sheet-save-error' })
     }
   }
 
-  if (isLoading) {
+  if (isLoading || (!authorId && Boolean(chordSheetId))) {
     return <EditSkeleton />
   }
 
   if (isNotFoundOrDenied) {
     return (
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:py-10">
-        <ChordSheetNotFound />
+        <ChordSheetNotFound backTo={backToListUrl} />
       </div>
     )
   }
@@ -182,7 +189,6 @@ export function ChordSheetEditPage() {
         defaultValues={toChordSheetFormValues(sheet)}
         backTo={backToListUrl}
         backLabel={CHORD_SHEET_COPY.backToList}
-        pageTitle={sheet.name}
         cancelTo={detailUrl}
         cancelState={navState}
         isSubmitting={updateMutation.isPending}

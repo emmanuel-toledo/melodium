@@ -57,7 +57,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     vi.clearAllMocks()
   })
 
-  it('renders Melodium brand lockup at top, primary links, Setlists, Configuración pinned at bottom, and compact account footer', async () => {
+  it('renders Melodium brand lockup at top, primary links, Repertorios, Configuración pinned at bottom, and compact account footer', async () => {
     const { container } = renderSidebar({}, '/')
 
     const aside = screen.getByRole('complementary', { name: 'Menú lateral' })
@@ -89,7 +89,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
       name: 'Biblioteca de acordes',
     })
     const setlistsBtn = within(primaryList).getByRole('button', {
-      name: 'Setlists',
+      name: 'Repertorios',
     })
     const settingsLink = within(bottomList).getByRole('link', {
       name: 'Configuración',
@@ -163,14 +163,14 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('fires Spanish Sonner toast with stable ID for Setlists without navigating', async () => {
+  it('fires Spanish Sonner toast with stable ID for Repertorios without navigating', async () => {
     const user = userEvent.setup()
     renderSidebar({}, '/')
 
-    await user.click(screen.getByRole('button', { name: 'Setlists' }))
+    await user.click(screen.getByRole('button', { name: 'Repertorios' }))
     expect(toastInfoMock).toHaveBeenCalledWith(
-      'Setlists estará disponible próximamente.',
-      { id: 'portal-nav-setlists' },
+      'Repertorios estarán disponibles próximamente.',
+      { id: 'upcoming-module-setlists' },
     )
   })
 
@@ -181,9 +181,11 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     const aside = screen.getByRole('complementary', { name: 'Menú lateral' })
     expect(aside).toHaveAttribute('data-state', 'collapsed')
 
-    await user.hover(screen.getByRole('button', { name: 'Setlists' }))
+    await user.hover(screen.getByRole('button', { name: 'Repertorios' }))
     expect(
-      await screen.findByRole('tooltip', { name: 'Setlists · Próximamente' }),
+      await screen.findByRole('tooltip', {
+        name: 'Repertorios · Próximamente',
+      }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
@@ -215,7 +217,7 @@ describe('PortalSidebar (Spec 004 FR-2..FR-8)', () => {
     fireEvent(homeLink, navClick)
     expect(navClick.defaultPrevented).toBe(true)
 
-    expect(screen.getByRole('button', { name: 'Setlists' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Repertorios' })).toBeDisabled()
     const settingsLink = screen.getByRole('link', { name: 'Configuración' })
     expect(settingsLink).toHaveAttribute('aria-disabled', 'true')
     expect(settingsLink).toHaveAttribute('tabindex', '-1')

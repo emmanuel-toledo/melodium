@@ -626,13 +626,13 @@ const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
       baseRootSemitone: 4,
       frets: [0, 2, 2, -1, -1, -1],
       fingers: [1, 3, 4, 0, 0, 0],
-      label: 'Power chord (6ª cuerda)',
+      label: 'Quinta (6ª cuerda)',
     },
     {
       baseRootSemitone: 9,
       frets: [-1, 0, 2, 2, -1, -1],
       fingers: [0, 1, 3, 4, 0, 0],
-      label: 'Power chord (5ª cuerda)',
+      label: 'Quinta (5ª cuerda)',
     },
   ],
 }
@@ -693,7 +693,7 @@ export function getGuitarVoicingMidiNotes(
   voicing: GuitarChordVoicing,
   capo = 0,
 ): readonly number[] {
-  const safeCapo = Math.max(0, Math.trunc(capo))
+  const safeCapo = Number.isFinite(capo) ? Math.max(0, Math.trunc(capo)) : 0
   const midiNotes: number[] = []
   for (let stringIndex = 0; stringIndex < voicing.frets.length; stringIndex += 1) {
     const fret = voicing.frets[stringIndex]

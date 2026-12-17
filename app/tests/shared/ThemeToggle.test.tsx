@@ -1,16 +1,27 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { axe } from 'jest-axe'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import {
   DEFAULT_PREFERENCES,
   usePreferencesStore,
 } from '@/shared/stores/preferences.store'
+import { useSessionStore } from '@/shared/stores/session.store'
 
 describe('ThemeToggle (Spec 001 FR-8 / Spec 007 FR-3)', () => {
   beforeEach(() => {
+    useSessionStore.setState({
+      isAuthenticated: false,
+      loading: false,
+      profile: null,
+      signingOut: false,
+      logoutRequestId: 0,
+    })
     usePreferencesStore.setState({
       ...DEFAULT_PREFERENCES,
+      ownerUid: null,
+      explicitUnauthTheme: false,
       systemTheme: 'light',
       resolvedTheme: 'light',
       lastAnnouncement: null,
@@ -54,7 +65,7 @@ describe('ThemeToggle (Spec 001 FR-8 / Spec 007 FR-3)', () => {
     )
   })
 
-  it('is keyboard operable with Enter', async () => {
+  it('is keyboard operable with Enter, sets explicitUnauthTheme when signed out, and passes jest-axe', async () => {
     const user = userEvent.setup()
     render(<ThemeToggle />)
 
@@ -62,5 +73,9 @@ describe('ThemeToggle (Spec 001 FR-8 / Spec 007 FR-3)', () => {
     await user.keyboard('{Enter}')
 
     expect(usePreferencesStore.getState().theme).toBe('light')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(true)
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
   })
 })

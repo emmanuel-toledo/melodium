@@ -16,7 +16,11 @@ import type {
   ChordSheetKeySelectValue,
   InstrumentId,
 } from '../../types/chordSheet.type'
-import { CHORD_SHEET_COPY, NO_KEY_VALUE } from '../../utils/chordSheetConstants'
+import {
+  CHORD_SHEET_COPY,
+  CHORD_SHEET_LIMITS,
+  NO_KEY_VALUE,
+} from '../../utils/chordSheetConstants'
 import { formatCapo, formatInstrument } from '../../utils/formatChordSheet'
 import { InstrumentIcon } from '@/shared/components/ui/InstrumentIcon'
 
@@ -83,9 +87,15 @@ export function ChordSheetEditorHeader({
   const displayHeading = trimmedName || fallbackTitle
 
   const trimmedTempo = watchedTempo.trim()
-  const parsedTempo = /^\d+$/.test(trimmedTempo)
+  const rawParsedTempo = /^\d+$/.test(trimmedTempo)
     ? Number.parseInt(trimmedTempo, 10)
     : null
+  const parsedTempo =
+    rawParsedTempo !== null &&
+    rawParsedTempo >= CHORD_SHEET_LIMITS.tempoMin &&
+    rawParsedTempo <= CHORD_SHEET_LIMITS.tempoMax
+      ? rawParsedTempo
+      : null
   const submitLabel =
     mode === 'create'
       ? CHORD_SHEET_COPY.createSubmit
@@ -243,7 +253,7 @@ export function ChordSheetEditorHeader({
                 disabled={isSubmitDisabled}
                 className="inline-flex min-h-9 shrink-0 cursor-pointer scroll-mt-20 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:px-4 sm:text-sm motion-reduce:transition-none"
               >
-                {isSubmitting && <Spinner />}
+                {isSubmitting && <Spinner aria-hidden="true" />}
                 <span>
                   {isSubmitting ? CHORD_SHEET_COPY.saving : submitLabel}
                 </span>

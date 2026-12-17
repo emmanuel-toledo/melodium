@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CHORD_DIAGRAM_COPY,
   DEFAULT_INSTRUMENT,
   INSTRUMENT_IDS,
   INSTRUMENT_LIST,
@@ -36,6 +37,12 @@ describe('INSTRUMENT_REGISTRY & instrument utilities (Spec 009 FR-2)', () => {
 
     expect(INSTRUMENT_REGISTRY.guitar.modalDescription('Am')).toContain('Am')
     expect(INSTRUMENT_REGISTRY.piano.modalDescription('G/B')).toContain('G/B')
+    expect(CHORD_DIAGRAM_COPY.playChordAriaLabel('Am')).toBe(
+      'Escuchar acorde Am',
+    )
+    expect(CHORD_DIAGRAM_COPY.playChordAriaLabel('Am', 'Abierta')).toBe(
+      'Escuchar acorde Am (Abierta)',
+    )
   })
 
   it('resolves metadata and formats instrument labels via shared utilities', () => {

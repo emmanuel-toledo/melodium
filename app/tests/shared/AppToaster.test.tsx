@@ -75,6 +75,14 @@ describe('AppToaster', () => {
     expect(toaster).toHaveAttribute('data-close-button', 'true')
     expect(toaster).toHaveAttribute('data-theme', 'light')
     expect(toaster).toHaveAttribute('data-position', 'bottom-right')
+    expect(toasterSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        containerAriaLabel: 'Notificaciones',
+        toastOptions: expect.objectContaining({
+          closeButtonAriaLabel: 'Cerrar notificación',
+        }),
+      }),
+    )
   })
 
   it('FR-8/AC-8: uses top-center on mobile and reacts to viewport & theme changes', () => {

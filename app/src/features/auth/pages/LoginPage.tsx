@@ -21,8 +21,9 @@ const BENEFITS = [
 export function LoginPage() {
   const { loading, error, signInWithGoogle } = useAuth()
   const isAuthenticated = useSessionStore((state) => state.isAuthenticated)
+  const sessionLoading = useSessionStore((state) => state.loading)
 
-  // FR-3: sesión activa → redirect declarativo (sin useEffect, plan D15).
+  // Active session -> declarative redirect (zero useEffect).
   if (isAuthenticated) {
     return <Navigate to="/" replace />
   }
@@ -30,17 +31,21 @@ export function LoginPage() {
   const handleSignIn = async (event: MouseEvent<HTMLButtonElement>) => {
     const trigger = event.currentTarget
     await signInWithGoogle()
-    // EC-5: el foco vuelve al disparador tras cerrar el popup.
-    trigger.focus()
+    // Restore keyboard focus to the trigger button after popup dismissal/failure.
+    queueMicrotask(() => {
+      if (!useSessionStore.getState().isAuthenticated && trigger.isConnected) {
+        trigger.focus()
+      }
+    })
   }
 
   return (
-    <div className="flex min-h-[calc(100svh-9rem)] items-center justify-center px-10 py-12">
+    <div className="flex min-h-[calc(100svh-9rem)] items-center justify-center px-4 py-8 sm:px-10 sm:py-12">
       <section
         aria-labelledby="login-title"
         className="relative grid w-full max-w-4xl overflow-hidden rounded-3xl border border-border shadow-[0_24px_70px_-24px_oklch(0.541_0.245_276.9/0.45)] lg:min-h-[30rem] lg:grid-cols-[1.05fr_1fr]"
       >
-        {/* Panel de marca: gradiente violeta (dual theme, constante). */}
+        {/* Brand panel: constant Melodium violet gradient in both themes. */}
         <div
           className="relative flex flex-col justify-between gap-8 overflow-hidden p-7 text-white sm:p-9 lg:p-10"
           style={{
@@ -65,7 +70,7 @@ export function LoginPage() {
             Fmaj7
           </span>
 
-          {/* Lockup de marca */}
+          {/* Brand lockup */}
           <div className="relative flex items-center gap-3">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 shadow-lg shadow-black/10 ring-1 ring-white/25">
               <Music2 aria-hidden="true" className="size-5 text-white" />
@@ -83,7 +88,7 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* Titular + subcopy */}
+          {/* Headline + subcopy */}
           <div className="relative flex flex-col gap-4">
             <h2 className="max-w-[14ch] text-3xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-4xl">
               Tu música, en un solo lugar.
@@ -94,7 +99,7 @@ export function LoginPage() {
             </p>
           </div>
 
-          {/* Beneficios */}
+          {/* Benefits list */}
           <ul className="relative flex flex-col gap-3">
             {BENEFITS.map((benefit) => (
               <li
@@ -109,14 +114,14 @@ export function LoginPage() {
             ))}
           </ul>
 
-          {/* FR-4: tagline */}
+          {/* Official tagline */}
           <p className="relative text-sm text-white/70">
             Tu espacio de composición musical, siempre contigo.
           </p>
         </div>
 
-        {/* Panel de acceso */}
-        <div className="relative flex flex-col justify-center gap-6 bg-background p-7 sm:p-9 lg:p-10">
+        {/* Access panel */}
+        <div className="relative flex flex-col justify-center gap-6 bg-background p-5 sm:p-9 lg:p-10">
           <div className="flex flex-col gap-2.5">
             <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
@@ -142,15 +147,13 @@ export function LoginPage() {
             type="button"
             size="lg"
             variant="outline"
-            className="h-12 w-full cursor-pointer"
-            disabled={loading}
+            className="h-12 w-full cursor-pointer px-4 sm:px-8"
+            disabled={loading || sessionLoading}
+            aria-busy={loading || sessionLoading}
             onClick={handleSignIn}
           >
             {loading ? (
-              <Spinner
-                data-icon="inline-start"
-                aria-label="Iniciando sesión…"
-              />
+              <Spinner data-icon="inline-start" aria-hidden="true" />
             ) : (
               <GoogleIcon data-icon="inline-start" />
             )}

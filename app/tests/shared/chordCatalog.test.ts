@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_CHORD_LIBRARY_FILTERS,
   getVoicingMidiNotes,
+  getVoicingStorageKey,
   resolveChordDiagram,
   searchChordLibrary,
 } from '@/shared/utils/chordCatalog'
 
-describe('chordCatalog — searchChordLibrary & getVoicingMidiNotes (Spec 009 FR-4 / FR-8)', () => {
+describe('chordCatalog — searchChordLibrary, getVoicingStorageKey & getVoicingMidiNotes', () => {
   it('returns all 132 canonical chords when filters are empty for both guitar and piano', () => {
     const guitar = searchChordLibrary('guitar', DEFAULT_CHORD_LIBRARY_FILTERS)
     const piano = searchChordLibrary('piano', DEFAULT_CHORD_LIBRARY_FILTERS)
@@ -70,6 +71,90 @@ describe('chordCatalog — searchChordLibrary & getVoicingMidiNotes (Spec 009 FR
       query: 'Cm7',
     })
     expect(cm7.items.map((item) => item.canonicalSymbol)).toEqual(['Cm7'])
+
+    // Prefix-matching precision for note-letter queries: no substring pollution ("G" != Caug, "A" != Cmaj7, "D" != Cdim, "Am" != Amaj7)
+    const gResult = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'G',
+    })
+    expect(gResult.items.every((item) => item.canonicalSymbol.startsWith('G'))).toBe(true)
+    expect(gResult.items.some((item) => item.canonicalSymbol === 'Caug')).toBe(false)
+
+    const aResult = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'A',
+    })
+    expect(aResult.items.every((item) => item.canonicalSymbol.startsWith('A'))).toBe(true)
+    expect(aResult.items.some((item) => item.canonicalSymbol === 'Cmaj7')).toBe(false)
+
+    const dResult = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'D',
+    })
+    expect(dResult.items.every((item) => item.canonicalSymbol.startsWith('D'))).toBe(true)
+    expect(dResult.items.some((item) => item.canonicalSymbol === 'Cdim')).toBe(false)
+
+    const amResult = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'Am',
+    })
+    expect(amResult.items.some((item) => item.canonicalSymbol === 'Am')).toBe(true)
+    expect(amResult.items.some((item) => item.canonicalSymbol === 'Am7')).toBe(true)
+    expect(amResult.items.some((item) => item.canonicalSymbol === 'Amaj7')).toBe(false)
+
+    // Quality-only queries starting with note letters (dim, aug, add9, °, +) return all 12 chords of that quality
+    for (const qualityQuery of ['dim', 'aug', 'add9', '°', '+']) {
+      const qualityResult = searchChordLibrary('guitar', {
+        ...DEFAULT_CHORD_LIBRARY_FILTERS,
+        query: qualityQuery,
+      })
+      expect(qualityResult.items, `query="${qualityQuery}"`).toHaveLength(12)
+    }
+
+    // Lowercase root+maj prefix ("Cmaj", "Bbmaj") matches maj7 without collapsing to root major triad
+    const cmajPrefix = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'Cmaj',
+    })
+    expect(cmajPrefix.items.map((item) => item.canonicalSymbol)).toEqual([
+      'Cmaj7',
+    ])
+
+    const bbmajPrefix = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'Bbmaj',
+    })
+    expect(bbmajPrefix.items.map((item) => item.displaySymbol)).toEqual([
+      'Bbmaj7',
+    ])
+    expect(bbmajPrefix.items.map((item) => item.canonicalSymbol)).toEqual([
+      'A#maj7',
+    ])
+
+    // Non-note quality searches retain substring matching
+    const sus4Result = searchChordLibrary('guitar', {
+      ...DEFAULT_CHORD_LIBRARY_FILTERS,
+      query: 'sus4',
+    })
+    expect(sus4Result.items).toHaveLength(12)
+  })
+
+  it('canonicalizes voicing storage keys across enharmonic/alias spellings while keeping slash chords distinct', () => {
+    expect(getVoicingStorageKey('guitar', 'Bb')).toBe(
+      getVoicingStorageKey('guitar', 'A#'),
+    )
+    expect(getVoicingStorageKey('guitar', 'Dsus')).toBe(
+      getVoicingStorageKey('guitar', 'Dsus4'),
+    )
+    expect(getVoicingStorageKey('piano', 'Bb/D')).toBe(
+      getVoicingStorageKey('piano', 'A#/D'),
+    )
+    expect(getVoicingStorageKey('guitar', 'G/B')).not.toBe(
+      getVoicingStorageKey('guitar', 'G'),
+    )
+    expect(getVoicingStorageKey('piano', 'G/B')).not.toBe(
+      getVoicingStorageKey('piano', 'G'),
+    )
   })
 
   it('resolves lowercase/flat/Unicode dynamic slash chords and surfaces hiddenSlashMatch when excluded by root or quality (EC-2 / EC-3)', () => {

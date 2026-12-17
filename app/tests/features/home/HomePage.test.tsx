@@ -63,7 +63,7 @@ describe('HomePage', () => {
     ).toBeInTheDocument()
   })
 
-  it('Spec 009 FR-1: renders Hojas de acordes and Biblioteca de acordes as active Links with "Disponible" badges plus 4 upcoming buttons', () => {
+  it('renders Hojas de acordes and Biblioteca de acordes as active Links with "Disponible" badges, reduced-motion guards, plus 4 upcoming buttons', () => {
     renderHomePage()
 
     expect(
@@ -75,12 +75,26 @@ describe('HomePage', () => {
 
     const heroLink = screen.getByRole('link', { name: /Hojas de acordes/ })
     expect(heroLink).toHaveAttribute('href', '/chord-sheets')
+    expect(heroLink).toHaveClass(
+      'motion-reduce:translate-none',
+      'motion-reduce:transform-none',
+    )
     expect(heroLink.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
+    const arrowWrapper = Array.from(heroLink.querySelectorAll('span')).find(
+      (el) =>
+        el.classList.contains('motion-reduce:translate-none') &&
+        el.classList.contains('motion-reduce:transform-none'),
+    )
+    expect(arrowWrapper).toBeInTheDocument()
 
     const chordLibraryLink = screen.getByRole('link', {
       name: /Biblioteca de acordes/,
     })
     expect(chordLibraryLink).toHaveAttribute('href', '/chord-library')
+    expect(chordLibraryLink).toHaveClass(
+      'motion-reduce:translate-none',
+      'motion-reduce:transform-none',
+    )
     expect(chordLibraryLink.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
 
     const upcomingButtons = [
@@ -103,10 +117,10 @@ describe('HomePage', () => {
     const chordPreview = screen.getByText('Am · G · C · F')
     expect(chordPreview).toHaveAttribute('aria-hidden', 'true')
     const instrumentsPreview = screen.getByText('Guitarra · Piano')
-    expect(instrumentsPreview).toHaveAttribute('aria-hidden', 'true')
+    expect(instrumentsPreview).not.toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('Spec 002 FR-7 / Spec 003 FR-2: fires per-module Spanish toasts for upcoming cards without navigation and keeps focus', async () => {
+  it('fires per-module Spanish toasts for upcoming cards without navigation and keeps focus', async () => {
     const user = userEvent.setup()
     const initialPath = window.location.pathname
     renderHomePage()
@@ -120,7 +134,7 @@ describe('HomePage', () => {
       [
         /Repertorios/,
         'Repertorios estarán disponibles próximamente.',
-        'home-module-setlists',
+        'upcoming-module-setlists',
       ],
       [
         /Tablaturas/,
@@ -147,7 +161,7 @@ describe('HomePage', () => {
     expect(window.location.pathname).toBe(initialPath)
   })
 
-  it('FR-10/EC-9 & Spec 003 FR-2: requests logout and disables Hero link, upcoming cards, and logout while signingOut', async () => {
+  it('FR-10/EC-9: requests logout and disables Hero link, upcoming cards, and logout while signingOut', async () => {
     const user = userEvent.setup()
     const { rerender } = renderHomePage()
 
@@ -197,21 +211,40 @@ describe('HomePage', () => {
     expect(screen.getByRole('button', { name: /Partituras/ })).toBeDisabled()
   })
 
-  it('EC-1: renders cleanly when session profile is null', () => {
+  it('EC-1 & EC-4: renders cleanly for null profile, non-alphabetic first tokens, and unbreakable long names/emails with a single <h1>', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 10, 28, 9, 0))
     useSessionStore.setState({ profile: null })
 
-    renderHomePage()
+    const { unmount } = renderHomePage()
 
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(
       screen.getByRole('heading', { level: 1, name: 'Buenos días' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Músico')).toBeInTheDocument()
+    unmount()
+
+    useSessionStore.setState({
+      profile: {
+        id: 'u-emoji',
+        displayName: '🎸 123',
+        email: 'superlongunbreakablemusicianaddress@subdomain.melodium.example.com',
+        photoURL: null,
+      },
+    })
+    renderHomePage()
+    // Non-alphabetic display name falls back gracefully in greeting without awkward punctuation
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Buenos días' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
-  it('AC-9: has zero axe accessibility violations', async () => {
-    const { container } = renderHomePage()
-    expect(await axe(container)).toHaveNoViolations()
+  it('AC-9: has zero axe accessibility violations across document.body', async () => {
+    renderHomePage()
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
   })
 })

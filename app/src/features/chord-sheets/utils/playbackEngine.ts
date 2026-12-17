@@ -41,7 +41,10 @@ export interface PlaybackEngine {
   scrollToTop: () => void
   adjustScrollTopBy: (deltaPx: number) => void
   setSessionSpeed: (speed: number) => void
-  setSessionFontScale: (fontScale: ReaderFontScale) => void
+  setSessionFontScale: (
+    fontScale: ReaderFontScale,
+    options?: { recalculate?: boolean },
+  ) => void
   recalculateLayout: () => void
   toggleFullscreen: () => void
   destroy: () => void
@@ -129,6 +132,7 @@ export function createPlaybackEngine(
   let isPointerDown = false
   let isTouchActive = false
   let isUserScrollCoasting = false
+  let isScrollingToTop = false
   let settleTimerId: ReturnType<typeof setTimeout> | null = null
 
   let wakeLockSentinel: WakeLockSentinel | null = null
@@ -148,6 +152,7 @@ export function createPlaybackEngine(
   }
 
   const emitSnapshot = () => {
+    if (isDisposed) return
     const next: PlaybackEngineSnapshot = {
       isPlaying,
       isAtEnd,
@@ -329,6 +334,7 @@ export function createPlaybackEngine(
     stopLoop()
     isPlaying = false
     isUserScrollCoasting = false
+    isScrollingToTop = false
     clearSettleTimer()
     releaseWakeLock()
     emitSnapshot()
@@ -336,6 +342,7 @@ export function createPlaybackEngine(
   }
 
   const recalculateLayout = () => {
+    if (isDisposed) return
     if (!scrollEl) {
       if (!highlightEnabled) {
         activeHighlightIndex = -1
@@ -434,7 +441,7 @@ export function createPlaybackEngine(
     lastFrameTime = now
 
     const maxScrollTop = getMaxScrollTop()
-    if (maxScrollTop <= 0.5) {
+    if (maxScrollTop <= 1) {
       pauseInternal()
       return
     }
@@ -468,11 +475,22 @@ export function createPlaybackEngine(
 
     recalculateLayout()
     const maxScrollTop = getMaxScrollTop()
-    if (maxScrollTop <= 0.5) {
+    if (maxScrollTop <= 1) {
       isPlaying = false
       isAtEnd = false
       emitSnapshot()
       return false
+    }
+
+    isScrollingToTop = false
+
+    // Cancel any active browser smooth scroll before starting rAF auto-scroll.
+    if (typeof scrollEl.scrollTo === 'function') {
+      scrollEl.scrollTo({
+        top: scrollEl.scrollTop,
+        left: scrollEl.scrollLeft,
+        behavior: 'instant',
+      })
     }
 
     if (isAtEnd || scrollEl.scrollTop >= maxScrollTop - 0.5) {
@@ -517,6 +535,7 @@ export function createPlaybackEngine(
     const behavior: ScrollBehavior =
       isPlaying || reducedMotion ? 'instant' : 'smooth'
 
+    isScrollingToTop = behavior === 'smooth' && scrollEl.scrollTop > 2
     virtualScrollTop = 0
     if (typeof scrollEl.scrollTo === 'function') {
       scrollEl.scrollTo({ top: 0, left: 0, behavior })
@@ -564,10 +583,15 @@ export function createPlaybackEngine(
     effectiveSpeed = speed
   }
 
-  const setSessionFontScale = (fontScale: ReaderFontScale) => {
+  const setSessionFontScale = (
+    fontScale: ReaderFontScale,
+    scaleOptions?: { recalculate?: boolean },
+  ) => {
     sessionFontScaleOverride = fontScale
     effectiveFontScale = fontScale
-    recalculateLayout()
+    if (scaleOptions?.recalculate !== false) {
+      recalculateLayout()
+    }
   }
 
   const toggleFullscreen = () => {
@@ -655,6 +679,7 @@ export function createPlaybackEngine(
         }
       }
       rootEl = null
+      isDisposed = true
       pauseInternal()
     }
   }
@@ -686,7 +711,14 @@ export function createPlaybackEngine(
       } else {
         virtualScrollTop = currentTop
         lastAppliedScrollTop = currentTop
-        if (isAtEnd && maxScrollTop > 1 && currentTop < maxScrollTop - 2) {
+        if (isScrollingToTop) {
+          if (currentTop <= 2) {
+            isScrollingToTop = false
+          }
+          isAtEnd = false
+        } else if (maxScrollTop > 1 && currentTop >= maxScrollTop - 0.5) {
+          isAtEnd = true
+        } else if (isAtEnd && maxScrollTop > 1 && currentTop < maxScrollTop - 2) {
           isAtEnd = false
         }
       }
@@ -696,11 +728,15 @@ export function createPlaybackEngine(
     }
 
     const handleScrollEnd = () => {
+      isScrollingToTop = false
       if (!isPlaying) return
       settleManualScroll()
     }
 
     const handleWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) > 0) {
+        isScrollingToTop = false
+      }
       if (!isPlaying) return
       // Allow horizontal-only wheel scrolling concurrently without pausing vertical auto-scroll (`EC-4`).
       if (Math.abs(event.deltaY) > 0) {
@@ -709,6 +745,7 @@ export function createPlaybackEngine(
     }
 
     const handleTouchStart = () => {
+      isScrollingToTop = false
       isTouchActive = true
       clearSettleTimer()
     }
@@ -723,6 +760,7 @@ export function createPlaybackEngine(
 
     const handlePointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return
+      isScrollingToTop = false
       isPointerDown = true
     }
 
@@ -739,6 +777,9 @@ export function createPlaybackEngine(
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (VERTICAL_SCROLL_KEYS.has(event.key)) {
+        isScrollingToTop = false
+      }
       if (!isPlaying) return
       if (VERTICAL_SCROLL_KEYS.has(event.key)) {
         markManualScrollActivity()
@@ -792,6 +833,7 @@ export function createPlaybackEngine(
       isPointerDown = false
       isTouchActive = false
       isUserScrollCoasting = false
+      isScrollingToTop = false
       clearSettleTimer()
       stopLoop()
     }

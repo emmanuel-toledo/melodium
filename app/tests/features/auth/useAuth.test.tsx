@@ -19,7 +19,7 @@ describe('useAuth', () => {
     useAuthStore.setState({ user: null, loading: false, error: null })
   })
 
-  it('FR-6: en éxito no queda error y termina el loading', async () => {
+  it('FR-6: clears error and finishes loading on success', async () => {
     signInWithGoogleMock.mockResolvedValue(undefined)
     const { result } = renderHook(() => useAuth())
 
@@ -32,8 +32,8 @@ describe('useAuth', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  it('FR-7: error sin código muestra el mensaje genérico en español', async () => {
-    signInWithGoogleMock.mockRejectedValue(new Error('fallo desconocido'))
+  it('FR-7: error without Firebase code shows the generic Spanish message', async () => {
+    signInWithGoogleMock.mockRejectedValue(new Error('unknown failure'))
     const { result } = renderHook(() => useAuth())
 
     await act(async () => {
@@ -44,7 +44,7 @@ describe('useAuth', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  it('FR-7: error de red muestra mensaje en español', async () => {
+  it('FR-7: network error shows mapped Spanish connection message', async () => {
     signInWithGoogleMock.mockRejectedValue({
       code: 'auth/network-request-failed',
     })
@@ -57,7 +57,7 @@ describe('useAuth', () => {
     expect(result.current.error).toContain('conexión')
   })
 
-  it('EC-4: cancelar el popup no muestra error', async () => {
+  it('EC-4: cancelling the popup clears error silently', async () => {
     signInWithGoogleMock.mockRejectedValue({
       code: 'auth/popup-closed-by-user',
     })
@@ -70,7 +70,7 @@ describe('useAuth', () => {
     expect(result.current.error).toBeNull()
   })
 
-  it('limpia el error anterior en un nuevo intento', async () => {
+  it('clears previous error on a new sign-in attempt', async () => {
     useAuthStore.setState({ error: DEFAULT_AUTH_ERROR })
     signInWithGoogleMock.mockResolvedValue(undefined)
     const { result } = renderHook(() => useAuth())
@@ -82,7 +82,7 @@ describe('useAuth', () => {
     expect(result.current.error).toBeNull()
   })
 
-  it('mientras el sign-in está en curso, loading es true', async () => {
+  it('sets loading to true while sign-in is pending and ignores duplicate synchronous invocations', async () => {
     let resolve!: () => void
     signInWithGoogleMock.mockReturnValue(
       new Promise<void>((r) => {
@@ -93,9 +93,11 @@ describe('useAuth', () => {
 
     act(() => {
       void result.current.signInWithGoogle()
+      void result.current.signInWithGoogle()
     })
 
     await waitFor(() => expect(result.current.loading).toBe(true))
+    expect(signInWithGoogleMock).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       resolve()

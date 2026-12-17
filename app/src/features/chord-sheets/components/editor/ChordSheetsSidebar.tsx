@@ -26,6 +26,7 @@ interface ChordPanelTabListProps {
   usedChordsCount: number
   usedTabId: string
   libraryTabId: string
+  tabPanelId: string
   onSelectTab: (tab: ChordSidebarTab) => void
 }
 
@@ -39,6 +40,7 @@ function ChordPanelTabList({
   usedChordsCount,
   usedTabId,
   libraryTabId,
+  tabPanelId,
   onSelectTab,
 }: ChordPanelTabListProps) {
   const usedRef = useRef<HTMLButtonElement | null>(null)
@@ -79,6 +81,7 @@ function ChordPanelTabList({
         type="button"
         role="tab"
         aria-selected={activeTab === 'used'}
+        aria-controls={tabPanelId}
         tabIndex={activeTab === 'used' ? 0 : -1}
         onClick={() => onSelectTab('used')}
         className={cn(
@@ -105,6 +108,7 @@ function ChordPanelTabList({
         type="button"
         role="tab"
         aria-selected={activeTab === 'library'}
+        aria-controls={tabPanelId}
         tabIndex={activeTab === 'library' ? 0 : -1}
         onClick={() => onSelectTab('library')}
         className={cn(
@@ -213,7 +217,10 @@ export function ChordSheetsSidebar({
     }))
   }
 
-  const insertDisabled = disabled || isReadMode
+  const isTransposedWritePreview = !isReadMode && transposeSemitones !== 0
+  const libraryInsertDisabled = disabled || isReadMode
+  const usedInsertDisabled =
+    disabled || isReadMode || isTransposedWritePreview
 
   const handleDesktopInsert = (symbol: string) => {
     onInsertChord(symbol, { fromMobileSheet: false })
@@ -256,6 +263,7 @@ export function ChordSheetsSidebar({
               usedChordsCount={usedChords.length}
               usedTabId={usedTabId}
               libraryTabId={libraryTabId}
+              tabPanelId={tabPanelId}
               onSelectTab={setActiveTab}
             />
           </div>
@@ -275,6 +283,15 @@ export function ChordSheetsSidebar({
               </p>
             )}
 
+            {activeTab === 'used' && isTransposedWritePreview && (
+              <p
+                data-slot="sidebar-transpose-insert-hint"
+                className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
+              >
+                {CHORD_SHEET_COPY.transposeInsertDisabledHint}
+              </p>
+            )}
+
             {activeTab === 'used' ? (
               <UsedChordsPanel
                 usedChords={usedChords}
@@ -285,7 +302,7 @@ export function ChordSheetsSidebar({
                 voicingBySymbol={voicingBySymbol}
                 onVoicingChange={handleVoicingChange}
                 onInsertChord={handleDesktopInsert}
-                disabled={insertDisabled}
+                disabled={usedInsertDisabled}
                 variant="studio"
               />
             ) : (
@@ -295,7 +312,7 @@ export function ChordSheetsSidebar({
                 voicingBySymbol={voicingBySymbol}
                 onVoicingChange={handleVoicingChange}
                 onInsertChord={handleDesktopInsert}
-                disabled={insertDisabled}
+                disabled={libraryInsertDisabled}
                 variant="studio"
                 filters={libraryFilters}
                 onFiltersChange={setLibraryFilters}
@@ -329,6 +346,7 @@ export function ChordSheetsSidebar({
             usedChordsCount={usedChords.length}
             usedTabId={usedTabId}
             libraryTabId={libraryTabId}
+            tabPanelId={tabPanelId}
             onSelectTab={setActiveTab}
           />
         </div>
@@ -340,13 +358,21 @@ export function ChordSheetsSidebar({
           className="flex min-h-0 flex-1 flex-col gap-2.5 px-4 pb-4"
         >
           {isReadMode && (
-            // <p
-            //   data-slot="sidebar-read-mode-hint"
-            //   className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
-            // >
-            //   {CHORD_SHEET_COPY.readModeInsertDisabledHint}
-            // </p>
-            <></>
+            <p
+              data-slot="sidebar-read-mode-hint"
+              className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
+            >
+              {CHORD_SHEET_COPY.readModeInsertDisabledHint}
+            </p>
+          )}
+
+          {activeTab === 'used' && isTransposedWritePreview && (
+            <p
+              data-slot="sidebar-transpose-insert-hint"
+              className="shrink-0 rounded-xl border border-border/70 bg-muted/45 px-3 py-2 text-xs text-muted-foreground"
+            >
+              {CHORD_SHEET_COPY.transposeInsertDisabledHint}
+            </p>
           )}
 
           {activeTab === 'used' ? (
@@ -359,7 +385,7 @@ export function ChordSheetsSidebar({
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={handleVoicingChange}
               onInsertChord={handleMobileInsert}
-              disabled={insertDisabled}
+              disabled={usedInsertDisabled}
               variant="drawer"
             />
           ) : (
@@ -369,7 +395,7 @@ export function ChordSheetsSidebar({
               voicingBySymbol={voicingBySymbol}
               onVoicingChange={handleVoicingChange}
               onInsertChord={handleMobileInsert}
-              disabled={insertDisabled}
+              disabled={libraryInsertDisabled}
               variant="drawer"
               filters={libraryFilters}
               onFiltersChange={setLibraryFilters}

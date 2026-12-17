@@ -14,7 +14,7 @@ export function NotFound() {
       </p>
       <Link
         to={isAuthenticated ? '/' : '/login'}
-        className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         Volver al inicio
       </Link>

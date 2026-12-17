@@ -24,29 +24,34 @@
         var ownerUid = null
         try {
           var rawPrefs = localStorage.getItem('melodium:preferences')
+          var parsedPrefs = null
           if (rawPrefs) {
-            var parsed = JSON.parse(rawPrefs)
-            var state = parsed && parsed.state
-            if (state) {
-              if (
-                state.theme === 'light' ||
-                state.theme === 'dark' ||
-                state.theme === 'system'
-              ) {
-                pref = state.theme
-              }
-              if (
-                state.accentColor === 'violet' ||
-                state.accentColor === 'indigo' ||
-                state.accentColor === 'emerald' ||
-                state.accentColor === 'amber' ||
-                state.accentColor === 'coral'
-              ) {
-                accent = state.accentColor
-              }
-              if (typeof state.ownerUid === 'string' && state.ownerUid.length > 0) {
-                ownerUid = state.ownerUid
-              }
+            try {
+              parsedPrefs = JSON.parse(rawPrefs)
+            } catch (parseErr) {
+              parsedPrefs = null
+            }
+          }
+          var state = parsedPrefs && parsedPrefs.state
+          if (state) {
+            if (
+              state.theme === 'light' ||
+              state.theme === 'dark' ||
+              state.theme === 'system'
+            ) {
+              pref = state.theme
+            }
+            if (
+              state.accentColor === 'violet' ||
+              state.accentColor === 'indigo' ||
+              state.accentColor === 'emerald' ||
+              state.accentColor === 'amber' ||
+              state.accentColor === 'coral'
+            ) {
+              accent = state.accentColor
+            }
+            if (typeof state.ownerUid === 'string' && state.ownerUid.length > 0) {
+              ownerUid = state.ownerUid
             }
           } else {
             var legacyRaw = localStorage.getItem('theme')
@@ -75,7 +80,7 @@
         root.classList.toggle('dark', dark)
         root.style.colorScheme = resolved
         root.dataset.accent =
-          window.location.pathname !== '/login' && ownerUid !== null
+          !/^\/login\/?$/.test(window.location.pathname) && ownerUid !== null
             ? accent
             : 'violet'
 

@@ -9,10 +9,13 @@ import { firebaseApp } from './client'
  */
 export const db = getFirestore(firebaseApp)
 
-if (env.useFirebaseEmulator) {
+let firestoreEmulatorConnected = false
+
+if (env.useFirebaseEmulator && !firestoreEmulatorConnected) {
   connectFirestoreEmulator(
     db,
     env.firebaseFirestoreEmulatorHost,
     env.firebaseFirestoreEmulatorPort,
   )
+  firestoreEmulatorConnected = true
 }

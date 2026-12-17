@@ -3,7 +3,7 @@ import { axe } from 'jest-axe'
 import { describe, expect, it } from 'vitest'
 import { AccountAvatar } from '@/shared/components/ui/AccountAvatar'
 
-describe('AccountAvatar (Spec 004 Promotion Gate)', () => {
+describe('AccountAvatar', () => {
   it('renders sm (32×32) and md (48×48) images with no-referrer and empty alt', async () => {
     const { container, rerender } = render(
       <AccountAvatar
@@ -57,6 +57,18 @@ describe('AccountAvatar (Spec 004 Promotion Gate)', () => {
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
       'https://example.com/valid.jpg',
+    )
+
+    // Returning to a previously failed URL after switching away retries cleanly instead of remaining permanently locked
+    rerender(
+      <AccountAvatar
+        displayName="Emmanuel Toledo"
+        photoURL="https://example.com/broken.jpg"
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://example.com/broken.jpg',
     )
   })
 

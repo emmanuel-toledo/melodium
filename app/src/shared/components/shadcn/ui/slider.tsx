@@ -46,7 +46,7 @@ function Slider({
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative grow overflow-hidden rounded-full border border-muted-foreground/45 bg-muted-foreground/25 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5 dark:border-muted-foreground/40 dark:bg-muted-foreground/30"
+        className="relative grow overflow-hidden rounded-full border border-muted-foreground/80 bg-muted-foreground/35 data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5 dark:border-muted-foreground/70 dark:bg-muted-foreground/35"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"

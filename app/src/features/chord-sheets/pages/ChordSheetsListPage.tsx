@@ -8,6 +8,7 @@ import {
 } from '@/shared/components/shadcn/ui/alert'
 import { Button } from '@/shared/components/shadcn/ui/button'
 import { Skeleton } from '@/shared/components/shadcn/ui/skeleton'
+import { isApiError } from '@/shared/interfaces/apiError.interface'
 import { useSessionStore } from '@/shared/stores/session.store'
 import { useDeleteChordSheet } from '../apis/mutations/chordSheet.mutations'
 import { useChordSheets } from '../apis/queries/chordSheet.queries'
@@ -51,8 +52,9 @@ function ListTableSkeleton() {
             <Skeleton className="hidden h-5 w-16 rounded-full md:block" />
             <Skeleton className="hidden h-4 w-24 md:block" />
             <div className="flex shrink-0 items-center gap-1.5">
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="size-9 rounded-full" />
+              <Skeleton className="size-9 rounded-full" />
+              <Skeleton className="size-9 rounded-full" />
             </div>
           </div>
         ))}
@@ -94,7 +96,18 @@ export function ChordSheetsListPage() {
       toast.success(CHORD_SHEET_COPY.toastDeleted, {
         id: 'chord-sheet-deleted',
       })
-    } catch {
+    } catch (deleteError) {
+      if (
+        isApiError(deleteError) &&
+        (deleteError.status === 403 || deleteError.status === 404)
+      ) {
+        setSheetToDelete(null)
+        void refetch()
+        toast.error(CHORD_SHEET_COPY.toastNotFoundOnSave, {
+          id: 'chord-sheet-delete-error',
+        })
+        return
+      }
       toast.error(CHORD_SHEET_COPY.toastDeleteError, {
         id: 'chord-sheet-delete-error',
       })

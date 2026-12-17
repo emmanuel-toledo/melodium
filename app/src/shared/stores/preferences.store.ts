@@ -63,6 +63,8 @@ export interface PersistedPreferencesSlice extends SyncedUserPreferences {
   ownerUid: string | null
   pendingFields: SyncedPreferenceKey[]
   needsSeed: boolean
+  /** True only when the user explicitly toggled ThemeToggle while signed out. */
+  explicitUnauthTheme: boolean
 }
 
 export interface PreferencesState extends PersistedPreferencesSlice {
@@ -100,6 +102,7 @@ export interface PreferencesState extends PersistedPreferencesSlice {
   setPlaybackHighlightEnabled: (playbackHighlightEnabled: boolean) => void
   resetPreferences: () => void
   announce: (message: string) => void
+  clearAnnouncement: () => void
 
   setSystemAndResolvedTheme: (
     systemTheme: ResolvedTheme,
@@ -113,6 +116,7 @@ export interface PreferencesState extends PersistedPreferencesSlice {
   setOwnerUid: (uid: string | null) => void
   markFieldsSynced: (keys: readonly SyncedPreferenceKey[]) => void
   setNeedsSeed: (needsSeed: boolean) => void
+  setExplicitUnauthTheme: (explicitUnauthTheme: boolean) => void
   setSyncState: (
     syncStatus: PreferencesSyncStatus,
     syncError?: ApiError | null,
@@ -223,6 +227,7 @@ function migrateLegacyStorageIfPresent(): string | null {
       ownerUid: null,
       pendingFields: [],
       needsSeed: false,
+      explicitUnauthTheme: false,
     } satisfies PersistedPreferencesSlice,
     version: 0,
   })
@@ -245,7 +250,14 @@ export function createMigratingPreferencesStorage(): StateStorage {
   return {
     getItem: (name) => {
       const existing = safeGetItem(name)
-      if (existing !== null) return existing
+      if (existing !== null) {
+        try {
+          JSON.parse(existing)
+          return existing
+        } catch {
+          safeRemoveItem(name)
+        }
+      }
       if (name === PREFERENCES_STORAGE_KEY) {
         return migrateLegacyStorageIfPresent()
       }
@@ -307,6 +319,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       ownerUid: null,
       pendingFields: [],
       needsSeed: false,
+      explicitUnauthTheme: false,
       systemTheme: 'light',
       resolvedTheme: 'light',
       syncStatus: 'idle',
@@ -318,10 +331,19 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setTheme: (theme) =>
         set((state) => {
+          const session = useSessionStore.getState()
+          const isLoginPath =
+            typeof window !== 'undefined' &&
+            /^\/login\/?$/.test(window.location.pathname)
           const isAuth =
-            useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+            session.isAuthenticated ||
+            (state.ownerUid !== null && !(session.loading && isLoginPath))
+          if (state.theme === theme && (isAuth || state.explicitUnauthTheme)) {
+            return state
+          }
           return {
             theme,
+            explicitUnauthTheme: isAuth ? state.explicitUnauthTheme : true,
             pendingFields: mergePendingFields(
               state.pendingFields,
               ['theme'],
@@ -333,6 +355,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setAccentColor: (accentColor) =>
         set((state) => {
+          if (state.accentColor === accentColor) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -348,6 +371,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setReaderFontScale: (readerFontScale) =>
         set((state) => {
+          if (state.readerFontScale === readerFontScale) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -427,6 +451,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setLeftHandedChords: (leftHandedChords) =>
         set((state) => {
+          if (state.leftHandedChords === leftHandedChords) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -442,6 +467,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setDetailChordsPanelMode: (detailChordsPanelMode) =>
         set((state) => {
+          if (state.detailChordsPanelMode === detailChordsPanelMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -457,10 +483,12 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       toggleDetailChordsPanel: (currentOpen) =>
         set((state) => {
+          const nextMode: StudioPanelMode = currentOpen ? 'closed' : 'open'
+          if (state.detailChordsPanelMode === nextMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
-            detailChordsPanelMode: currentOpen ? 'closed' : 'open',
+            detailChordsPanelMode: nextMode,
             pendingFields: mergePendingFields(
               state.pendingFields,
               ['detailChordsPanelMode'],
@@ -472,6 +500,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setEditorLeftPanelMode: (editorLeftPanelMode) =>
         set((state) => {
+          if (state.editorLeftPanelMode === editorLeftPanelMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -487,6 +516,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setEditorRightPanelMode: (editorRightPanelMode) =>
         set((state) => {
+          if (state.editorRightPanelMode === editorRightPanelMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -502,10 +532,12 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       toggleEditorLeftPanel: (currentLeftOpen) =>
         set((state) => {
+          const nextMode: StudioPanelMode = currentLeftOpen ? 'closed' : 'open'
+          if (state.editorLeftPanelMode === nextMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
-            editorLeftPanelMode: currentLeftOpen ? 'closed' : 'open',
+            editorLeftPanelMode: nextMode,
             pendingFields: mergePendingFields(
               state.pendingFields,
               ['editorLeftPanelMode'],
@@ -517,10 +549,12 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       toggleEditorRightPanel: (currentRightOpen) =>
         set((state) => {
+          const nextMode: StudioPanelMode = currentRightOpen ? 'closed' : 'open'
+          if (state.editorRightPanelMode === nextMode) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
-            editorRightPanelMode: currentRightOpen ? 'closed' : 'open',
+            editorRightPanelMode: nextMode,
             pendingFields: mergePendingFields(
               state.pendingFields,
               ['editorRightPanelMode'],
@@ -532,6 +566,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       openEditorRightPanel: () =>
         set((state) => {
+          if (state.editorRightPanelMode === 'open') return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -547,6 +582,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setPlaybackShowChords: (playbackShowChords) =>
         set((state) => {
+          if (state.playbackShowChords === playbackShowChords) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -562,6 +598,9 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setPlaybackShowChordDiagrams: (playbackShowChordDiagrams) =>
         set((state) => {
+          if (state.playbackShowChordDiagrams === playbackShowChordDiagrams) {
+            return state
+          }
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -578,6 +617,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       setPlaybackScrollSpeed: (playbackScrollSpeed) =>
         set((state) => {
           const nextSpeed = sanitizePlaybackScrollSpeed(playbackScrollSpeed)
+          if (state.playbackScrollSpeed === nextSpeed) return state
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -593,6 +633,9 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setPlaybackHighlightEnabled: (playbackHighlightEnabled) =>
         set((state) => {
+          if (state.playbackHighlightEnabled === playbackHighlightEnabled) {
+            return state
+          }
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
           return {
@@ -610,8 +653,16 @@ export const usePreferencesStore = create<PreferencesState>()(
         set((state) => {
           const isAuth =
             useSessionStore.getState().isAuthenticated || state.ownerUid !== null
+          if (
+            isDefaultPreferences(state) &&
+            !state.explicitUnauthTheme &&
+            (!isAuth || state.pendingFields.length === 0)
+          ) {
+            return state
+          }
           return {
             ...DEFAULT_PREFERENCES,
+            explicitUnauthTheme: false,
             pendingFields: isAuth ? [...SYNCED_PREFERENCE_KEYS] : [],
             localChangeId: state.localChangeId + 1,
           }
@@ -622,6 +673,11 @@ export const usePreferencesStore = create<PreferencesState>()(
           announcementCounter += 1
           return { lastAnnouncement: { id: announcementCounter, message } }
         }),
+
+      clearAnnouncement: () =>
+        set((state) =>
+          state.lastAnnouncement === null ? state : { lastAnnouncement: null },
+        ),
 
       setSystemAndResolvedTheme: (systemTheme, resolvedTheme) =>
         set((state) =>
@@ -637,7 +693,7 @@ export const usePreferencesStore = create<PreferencesState>()(
           const dirtySet = new Set<SyncedPreferenceKey>(
             sameOwner ? state.pendingFields : [],
           )
-          if (protectedKeys) {
+          if (sameOwner && protectedKeys) {
             for (const key of protectedKeys) dirtySet.add(key)
           }
 
@@ -692,6 +748,9 @@ export const usePreferencesStore = create<PreferencesState>()(
 
       setNeedsSeed: (needsSeed) => set({ needsSeed }),
 
+      setExplicitUnauthTheme: (explicitUnauthTheme) =>
+        set({ explicitUnauthTheme }),
+
       setSyncState: (syncStatus, syncError = null, failedPhase = null) =>
         set({ syncStatus, syncError, failedPhase }),
 
@@ -705,9 +764,11 @@ export const usePreferencesStore = create<PreferencesState>()(
           ownerUid: null,
           pendingFields: [],
           needsSeed: false,
+          explicitUnauthTheme: false,
           syncStatus: 'idle',
           syncError: null,
           failedPhase: null,
+          lastAnnouncement: null,
         })),
     }),
     {
@@ -728,6 +789,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         ownerUid: state.ownerUid,
         pendingFields: state.pendingFields,
         needsSeed: state.needsSeed,
+        explicitUnauthTheme: state.explicitUnauthTheme,
       }),
       merge: (persisted, current) => {
         const raw =
@@ -744,6 +806,10 @@ export const usePreferencesStore = create<PreferencesState>()(
               : null,
           pendingFields: sanitizePendingFields(raw.pendingFields),
           needsSeed: typeof raw.needsSeed === 'boolean' ? raw.needsSeed : false,
+          explicitUnauthTheme:
+            typeof raw.explicitUnauthTheme === 'boolean'
+              ? raw.explicitUnauthTheme
+              : false,
         }
       },
     },
@@ -785,35 +851,69 @@ export function applyAccentColor(accentColor: AccentColor): void {
 }
 
 let disposePreferencesDom: (() => void) | null = null
+let activeColorSchemeMedia: MediaQueryList | null = null
+
+function getPrefersDark(): boolean {
+  if (activeColorSchemeMedia) {
+    return activeColorSchemeMedia.matches
+  }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+  ) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  }
+  return false
+}
+
+/**
+ * Synchronizes `<html class="dark">`, `colorScheme`, `<meta name="color-scheme">`,
+ * `<meta name="theme-color">`, auth-gated `data-accent`, `systemTheme`, and
+ * `resolvedTheme` for the current (or provided) route pathname.
+ */
+export function syncPreferencesDom(pathnameOverride?: string): void {
+  if (typeof document === 'undefined') return
+
+  const state = usePreferencesStore.getState()
+  const session = useSessionStore.getState()
+  const pathname =
+    pathnameOverride ??
+    (typeof window !== 'undefined' ? window.location.pathname : '/')
+  const isLoginPath = /^\/login\/?$/.test(pathname)
+  const shouldApplyUserAccent =
+    !isLoginPath &&
+    (session.isAuthenticated || (session.loading && state.ownerUid !== null))
+  const prefersDark = getPrefersDark()
+  const systemTheme: ResolvedTheme = prefersDark ? 'dark' : 'light'
+  const resolved = resolveTheme(state.theme, prefersDark)
+
+  applyTheme(resolved, state.theme)
+  applyAccentColor(shouldApplyUserAccent ? state.accentColor : 'violet')
+
+  if (state.systemTheme !== systemTheme || state.resolvedTheme !== resolved) {
+    usePreferencesStore
+      .getState()
+      .setSystemAndResolvedTheme(systemTheme, resolved)
+  }
+}
 
 /**
  * Synchronizes `<html class="dark">`, `colorScheme`, `<meta name="color-scheme">`,
  * `<meta name="theme-color">`, auth-gated `data-accent`, `systemTheme`,
  * `resolvedTheme`, `prefers-color-scheme`, and cross-tab `window.storage`
- * updates outside React (zero `useEffect`, Spec 007 FR-3/FR-4/FR-12).
+ * updates outside React (zero `useEffect`).
  */
 export function initPreferencesDom(): () => void {
   if (disposePreferencesDom) return disposePreferencesDom
 
-  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  const media =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null
+  activeColorSchemeMedia = media
 
   const sync = () => {
-    const state = usePreferencesStore.getState()
-    const isAuthenticated = useSessionStore.getState().isAuthenticated
-    const systemTheme: ResolvedTheme = media.matches ? 'dark' : 'light'
-    const resolved = resolveTheme(state.theme, media.matches)
-
-    applyTheme(resolved, state.theme)
-    applyAccentColor(isAuthenticated ? state.accentColor : 'violet')
-
-    if (
-      state.systemTheme !== systemTheme ||
-      state.resolvedTheme !== resolved
-    ) {
-      usePreferencesStore
-        .getState()
-        .setSystemAndResolvedTheme(systemTheme, resolved)
-    }
+    syncPreferencesDom()
   }
 
   sync()
@@ -821,19 +921,20 @@ export function initPreferencesDom(): () => void {
   const unsubscribeSession = useSessionStore.subscribe(sync)
   const onMediaChange = () => sync()
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== PREFERENCES_STORAGE_KEY) return
+    if (event.key !== null && event.key !== PREFERENCES_STORAGE_KEY) return
     void usePreferencesStore.persist.rehydrate()
     sync()
   }
 
-  media.addEventListener('change', onMediaChange)
+  media?.addEventListener('change', onMediaChange)
   window.addEventListener('storage', onStorage)
 
   disposePreferencesDom = () => {
     unsubscribePrefs()
     unsubscribeSession()
-    media.removeEventListener('change', onMediaChange)
+    media?.removeEventListener('change', onMediaChange)
     window.removeEventListener('storage', onStorage)
+    activeColorSchemeMedia = null
     disposePreferencesDom = null
   }
   return disposePreferencesDom

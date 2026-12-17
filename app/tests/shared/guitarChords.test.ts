@@ -49,8 +49,8 @@ const REQUIRED_INTERVALS: Record<ChordQualityId, readonly number[]> = {
   '5': [0, 7],
 }
 
-describe('guitarChords catalog, MIDI pitches & music-theory invariants (Spec 003 / Spec 009)', () => {
-  it('provides all 132 canonical guitar chords (12 roots × 11 qualities) with ≥ 2 playable voicings each', () => {
+describe('guitarChords catalog, MIDI pitches & music-theory invariants', () => {
+  it('provides all 132 canonical guitar chords (12 roots × 11 qualities) with ≥ 2 playable voicings each and strictly Spanish voicing labels', () => {
     expect(CHORD_CATALOG_BY_INSTRUMENT.guitar).toBe(GUITAR_CHORD_CATALOG)
     expect(GUITAR_CHORD_CATALOG).toHaveLength(
       MAJOR_MUSICAL_KEYS.length * CHORD_QUALITIES.length,
@@ -60,7 +60,15 @@ describe('guitarChords catalog, MIDI pitches & music-theory invariants (Spec 003
     for (const chord of GUITAR_CHORD_CATALOG) {
       expect(chord.voicings.length).toBeGreaterThanOrEqual(2)
       expect(chord.voicings.length).toBeLessThanOrEqual(3)
+      for (const voicing of chord.voicings) {
+        expect(voicing.label).not.toMatch(/power chord/i)
+      }
     }
+
+    const c5Labels = resolveChordDiagram('C5', 'guitar').definition!.voicings.map(
+      (v) => v.label,
+    )
+    expect(c5Labels).toEqual(['Quinta (5ª cuerda)', 'Quinta (6ª cuerda)'])
   })
 
   it('mathematically verifies EVERY voicing of all 132 chords produces exact required pitch classes & MIDI notes on standard EADGBE tuning', () => {

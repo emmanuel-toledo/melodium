@@ -1,16 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { subscribeAuthMock, signOutUserMock, unsubscribeMock, toastErrorMock } =
-  vi.hoisted(() => ({
-    subscribeAuthMock: vi.fn(),
-    signOutUserMock: vi.fn(),
-    unsubscribeMock: vi.fn(),
-    toastErrorMock: vi.fn(),
-  }))
+const {
+  subscribeAuthMock,
+  signOutUserMock,
+  hasCurrentAuthUserMock,
+  unsubscribeMock,
+  toastErrorMock,
+} = vi.hoisted(() => ({
+  subscribeAuthMock: vi.fn(),
+  signOutUserMock: vi.fn(),
+  hasCurrentAuthUserMock: vi.fn(),
+  unsubscribeMock: vi.fn(),
+  toastErrorMock: vi.fn(),
+}))
 
 vi.mock('@/features/auth/apis/services/auth.service', () => ({
   subscribeAuth: subscribeAuthMock,
   signOutUser: signOutUserMock,
+  hasCurrentAuthUser: hasCurrentAuthUserMock,
 }))
 
 vi.mock('sonner', () => ({
@@ -42,6 +49,7 @@ describe('initAuthSession', () => {
     vi.clearAllMocks()
     subscribeAuthMock.mockReturnValue(unsubscribeMock)
     signOutUserMock.mockResolvedValue(undefined)
+    hasCurrentAuthUserMock.mockReturnValue(true)
     useAuthStore.setState({ user: null, loading: false, error: null })
     useSessionStore.setState({
       isAuthenticated: false,
@@ -81,8 +89,13 @@ describe('initAuthSession', () => {
     expect(useSessionStore.getState().loading).toBe(false)
   })
 
-  it('FR-10/EC-12: clears profile, resets signingOut, and invokes onSignOut when session ends', () => {
-    const onSignOut = vi.fn()
+  it('FR-10/EC-12: invokes onSignOut BEFORE setSession(false, null), clears profile, and resets signingOut when session ends', () => {
+    const events: string[] = []
+    const onSignOut = vi.fn(() => {
+      events.push(
+        `onSignOut(auth=${String(useSessionStore.getState().isAuthenticated)})`,
+      )
+    })
     start({ onSignOut })
 
     authListener()({
@@ -93,13 +106,21 @@ describe('initAuthSession', () => {
     })
     useSessionStore.getState().setSigningOut(true)
 
+    const unsubSession = useSessionStore.subscribe((state, prev) => {
+      if (prev.isAuthenticated && !state.isAuthenticated) {
+        events.push('sessionCleared')
+      }
+    })
+
     authListener()(null)
+    unsubSession()
 
     expect(useAuthStore.getState().user).toBeNull()
     expect(useSessionStore.getState().isAuthenticated).toBe(false)
     expect(useSessionStore.getState().profile).toBeNull()
     expect(useSessionStore.getState().signingOut).toBe(false)
     expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(events).toEqual(['onSignOut(auth=true)', 'sessionCleared'])
   })
 
   it('does not invoke onSignOut if there was never an active session', () => {
@@ -113,7 +134,7 @@ describe('initAuthSession', () => {
     expect(useSessionStore.getState().profile).toBeNull()
   })
 
-  it('FR-10/EC-9: requestLogout sets signingOut and guards against duplicate in-flight calls', async () => {
+  it('FR-10/EC-9: ignores unauthenticated requestLogout, sets signingOut when authenticated, and guards duplicate in-flight calls', async () => {
     let resolveSignOut!: () => void
     signOutUserMock.mockImplementation(
       () =>
@@ -122,6 +143,19 @@ describe('initAuthSession', () => {
         }),
     )
     start()
+
+    // Unauthenticated requestLogout is a strict no-op
+    useSessionStore.getState().requestLogout()
+    expect(useSessionStore.getState().signingOut).toBe(false)
+    expect(signOutUserMock).not.toHaveBeenCalled()
+
+    // Sign in first, then verify duplicate in-flight calls collapse to one
+    authListener()({
+      uid: 'u1',
+      displayName: 'Ana',
+      email: 'ana@example.com',
+      photoURL: null,
+    })
 
     useSessionStore.getState().requestLogout()
     useSessionStore.getState().requestLogout()
@@ -133,9 +167,16 @@ describe('initAuthSession', () => {
     await Promise.resolve()
   })
 
-  it('FR-10/EC-10: signOut failure resets signingOut and shows Spanish error toast', async () => {
-    signOutUserMock.mockRejectedValue(new Error('offline'))
+  it('FR-10/EC-10: signOut failure resets signingOut and shows Spanish error toast only while still authenticated', async () => {
+    signOutUserMock.mockRejectedValueOnce(new Error('offline'))
     start()
+
+    authListener()({
+      uid: 'u1',
+      displayName: 'Ana',
+      email: 'ana@example.com',
+      photoURL: null,
+    })
 
     useSessionStore.getState().requestLogout()
 
@@ -147,6 +188,26 @@ describe('initAuthSession', () => {
         { id: 'auth-logout-error' },
       )
     })
+
+    // If session already ended in another tab before signOut rejects, skip error toast
+    toastErrorMock.mockClear()
+    let rejectLate!: (err: Error) => void
+    signOutUserMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectLate = reject
+        }),
+    )
+    useSessionStore.getState().requestLogout()
+    expect(useSessionStore.getState().signingOut).toBe(true)
+
+    authListener()(null)
+    rejectLate(new Error('late network error'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(toastErrorMock).not.toHaveBeenCalled()
+    expect(useSessionStore.getState().signingOut).toBe(false)
   })
 
   it('dispose unsubscribes auth and store listeners', () => {
@@ -154,5 +215,78 @@ describe('initAuthSession', () => {
     dispose()
 
     expect(unsubscribeMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('EC-6: direct uid-A -> uid-B transition invokes onSignOut BEFORE setSession and resets stale auth errors/loading/signingOut', () => {
+    const events: string[] = []
+    const onSignOut = vi.fn(() => {
+      events.push(`onSignOut(profile=${useSessionStore.getState().profile?.id ?? 'null'})`)
+    })
+    start({ onSignOut })
+
+    useAuthStore.setState({ error: 'Stale error', loading: true })
+    authListener()({
+      uid: 'u1',
+      displayName: 'User A',
+      email: 'a@example.com',
+      photoURL: null,
+    })
+    expect(useAuthStore.getState().error).toBeNull()
+    expect(useAuthStore.getState().loading).toBe(false)
+    expect(onSignOut).not.toHaveBeenCalled()
+
+    // Direct account switch without intermediate null clears prior user cache and resets signingOut
+    useSessionStore.getState().setSigningOut(true)
+    authListener()({
+      uid: 'u2',
+      displayName: 'User B',
+      email: 'b@example.com',
+      photoURL: null,
+    })
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(events).toEqual(['onSignOut(profile=u1)'])
+    expect(useSessionStore.getState().profile?.id).toBe('u2')
+    expect(useSessionStore.getState().signingOut).toBe(false)
+  })
+
+  it('clears auth errors & invokes onSignOut on listener error (even from an active session) and releases signingOut on cross-tab sign-out race', async () => {
+    const onSignOut = vi.fn()
+    start({ onSignOut })
+
+    authListener()({
+      uid: 'u1',
+      displayName: 'Ana',
+      email: 'ana@example.com',
+      photoURL: null,
+    })
+    useAuthStore.setState({ error: 'Stale auth error', loading: true })
+
+    const errorCb = subscribeAuthMock.mock.calls[0][1] as
+      | ((err: Error) => void)
+      | undefined
+    expect(typeof errorCb).toBe('function')
+    errorCb?.(new Error('Auth init failed'))
+
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+    expect(useAuthStore.getState().error).toBeNull()
+    expect(useAuthStore.getState().loading).toBe(false)
+    expect(useSessionStore.getState().loading).toBe(false)
+    expect(useSessionStore.getState().isAuthenticated).toBe(false)
+
+    // Multi-tab sign-out race: store still believes user is authenticated while Firebase auth.currentUser is already null
+    authListener()({
+      uid: 'u2',
+      displayName: 'Luis',
+      email: 'luis@example.com',
+      photoURL: null,
+    })
+    hasCurrentAuthUserMock.mockReturnValueOnce(false)
+    signOutUserMock.mockResolvedValueOnce(undefined)
+    useSessionStore.getState().requestLogout()
+    expect(useSessionStore.getState().signingOut).toBe(true)
+
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().signingOut).toBe(false)
+    })
   })
 })

@@ -148,15 +148,14 @@ export function UsedChordsPanel({
         >
           {usedChords.map((item) => {
             const definition = item.resolved.definition
-            const canonicalSymbol = definition?.symbol
-            const voicingKey = canonicalSymbol
-              ? getVoicingStorageKey(instrument, canonicalSymbol)
+            const voicingKey = definition
+              ? getVoicingStorageKey(instrument, item.symbol)
               : undefined
             const voicingIndex = voicingKey
               ? (voicingBySymbol[voicingKey] ?? 0)
               : 0
-            const playId = voicingKey
-              ? `used:${voicingKey}:${voicingIndex}:${effectiveCapo}`
+            const playId = definition
+              ? `used:${instrument}:${item.symbol}:${voicingIndex}:${effectiveCapo}`
               : undefined
 
             return (

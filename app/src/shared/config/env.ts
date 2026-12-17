@@ -13,10 +13,11 @@ interface FirebaseConfig {
 }
 
 function required(name: string, value: string | undefined): string {
-  if (!value) {
+  const trimmed = value?.trim()
+  if (!trimmed) {
     throw new Error(`[env] Missing required environment variable: ${name}`)
   }
-  return value
+  return trimmed
 }
 
 const raw = import.meta.env
@@ -36,9 +37,18 @@ const firebaseConfig: FirebaseConfig = {
   appId: required('VITE_FIREBASE_APP_ID', raw.VITE_FIREBASE_APP_ID),
 }
 
+function optionalNonEmpty(
+  value: string | undefined,
+  fallback: string,
+): string {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : fallback
+}
+
 function parsePort(value: string | undefined, fallback: number): number {
-  if (!value) return fallback
-  const parsed = Number.parseInt(value, 10)
+  const trimmed = value?.trim()
+  if (!trimmed || !/^\d+$/.test(trimmed)) return fallback
+  const parsed = Number(trimmed)
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535
     ? parsed
     : fallback
@@ -50,10 +60,15 @@ export const env = {
   /** Never true in production: gates all emulator connections (react-data). */
   useFirebaseEmulator: raw.VITE_USE_FIREBASE_EMULATOR === 'true',
   /** Auth emulator URL; overridable for Docker (host.docker.internal:9099). */
-  firebaseEmulatorUrl: raw.VITE_FIREBASE_EMULATOR_URL ?? 'http://localhost:9099',
+  firebaseEmulatorUrl: optionalNonEmpty(
+    raw.VITE_FIREBASE_EMULATOR_URL,
+    'http://localhost:9099',
+  ),
   /** Firestore emulator host; overridable for Docker. */
-  firebaseFirestoreEmulatorHost:
-    raw.VITE_FIREBASE_FIRESTORE_EMULATOR_HOST ?? '127.0.0.1',
+  firebaseFirestoreEmulatorHost: optionalNonEmpty(
+    raw.VITE_FIREBASE_FIRESTORE_EMULATOR_HOST,
+    '127.0.0.1',
+  ),
   /** Firestore emulator port; overridable for Docker. */
   firebaseFirestoreEmulatorPort: parsePort(
     raw.VITE_FIREBASE_FIRESTORE_EMULATOR_PORT,

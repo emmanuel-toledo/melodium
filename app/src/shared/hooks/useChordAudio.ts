@@ -10,6 +10,7 @@ import {
   subscribeChordAudio,
   type PlayChordOptions,
 } from '@/shared/utils/chordAudio'
+import { getVoicingMidiNotes } from '@/shared/utils/chordCatalog'
 
 export const CHORD_AUDIO_UNSUPPORTED_TOAST_ID =
   'chord-audio-unsupported' as const
@@ -36,15 +37,29 @@ export function useChordAudio() {
       return
     }
 
-    void playChordVoicing(playId, definition, voicingIndex, options).then(
-      (started) => {
+    const midiNotes = getVoicingMidiNotes(
+      definition,
+      voicingIndex,
+      options?.capo ?? 0,
+    )
+    if (midiNotes.length === 0) {
+      stopChordAudio()
+      return
+    }
+
+    void playChordVoicing(playId, definition, voicingIndex, options)
+      .then((started) => {
         if (!started) {
           toast.info(CHORD_DIAGRAM_COPY.audioUnsupportedToast, {
             id: CHORD_AUDIO_UNSUPPORTED_TOAST_ID,
           })
         }
-      },
-    )
+      })
+      .catch(() => {
+        toast.info(CHORD_DIAGRAM_COPY.audioUnsupportedToast, {
+          id: CHORD_AUDIO_UNSUPPORTED_TOAST_ID,
+        })
+      })
   }
 
   return {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   SIDEBAR_STORAGE_KEY,
   useSidebarStore,
@@ -41,5 +41,17 @@ describe('useSidebarStore (Spec 004 FR-4, EC-1)', () => {
 
     await useSidebarStore.persist.rehydrate()
     expect(useSidebarStore.getState().desktopExpanded).toBe(false)
+  })
+
+  it('tolerates corrupt JSON and localStorage SecurityError / QuotaExceededError without throwing', async () => {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, '{corrupt-json')
+    await expect(useSidebarStore.persist.rehydrate()).resolves.toBeUndefined()
+    expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull()
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    })
+    expect(() => useSidebarStore.getState().toggleDesktop()).not.toThrow()
+    vi.restoreAllMocks()
   })
 })

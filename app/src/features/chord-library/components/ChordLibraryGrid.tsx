@@ -21,7 +21,7 @@ export interface ChordLibraryGridProps {
     canonicalSymbol: string,
     nextIndex: number,
   ) => void
-  onInspectChord: (displaySymbol: string) => void
+  onInspectChord: (displaySymbol: string, triggerElement?: HTMLElement) => void
   onPlayChord: (
     playId: string,
     item: ChordLibraryCardItem,
@@ -160,7 +160,9 @@ export function ChordLibraryGrid({
               onVoicingChange={(nextIndex) =>
                 onVoicingChange(instrument, item.canonicalSymbol, nextIndex)
               }
-              onInspect={() => onInspectChord(item.displaySymbol)}
+              onInspect={(triggerElement) =>
+                onInspectChord(item.displaySymbol, triggerElement)
+              }
               onPlayAudio={() => onPlayChord(playId, item, voicingIndex)}
               isPlaying={playingId === playId}
               className="bg-card/85 shadow-2xs"

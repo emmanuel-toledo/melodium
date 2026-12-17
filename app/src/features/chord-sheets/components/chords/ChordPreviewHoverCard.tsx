@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { Badge } from '@/shared/components/shadcn/ui/badge'
 import { ChordDiagramCard } from '@/shared/components/ui/ChordDiagramCard'
 import {
@@ -13,9 +14,11 @@ export interface ChordPreviewHoverCardProps {
   hoveredChord: ChordInteractionEvent | null
   instrument: InstrumentId
   capo: number
-  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch (Spec 008 FR-3/FR-7). */
+  /** Non-null when viewing a Guitar capo sheet adapted to Piano real pitch. */
   capoAdaptedFrom?: number | null
   voicingBySymbol: Readonly<Record<string, number>>
+  /** Invoked on global `Escape` or window scroll so hovercards dismiss cleanly even when focus sits on `<main>`. */
+  onDismiss?: () => void
 }
 
 const GUITAR_HOVER_CARD_WIDTH = 192
@@ -26,8 +29,9 @@ const ANCHOR_GAP = 10
 
 /**
  * Single parent-owned, non-blocking floating chord preview card shown on desktop
- * mouse hover (`pointer-events-none`, never steals focus — WCAG 3.2.1 & 1.4.13,
- * Spec 003 v1.5.0 FR-24 / Spec 008 FR-3).
+ * mouse hover (`pointer-events-none`, never steals focus — WCAG 3.2.1 & 1.4.13).
+ * Uses a React 19 ref callback cleanup (zero `useEffect`) to listen for window
+ * `Escape` and scroll events while mounted.
  */
 export function ChordPreviewHoverCard({
   hoveredChord,
@@ -35,16 +39,47 @@ export function ChordPreviewHoverCard({
   capo,
   capoAdaptedFrom = null,
   voicingBySymbol,
+  onDismiss,
 }: ChordPreviewHoverCardProps) {
+  const dismissLifecycleRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node || typeof window === 'undefined' || !onDismiss) {
+        return undefined
+      }
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          onDismiss()
+        }
+      }
+      const handleScroll = () => {
+        onDismiss()
+      }
+
+      window.addEventListener('keydown', handleKeyDown)
+      window.addEventListener('scroll', handleScroll, { passive: true })
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown)
+        window.removeEventListener('scroll', handleScroll)
+      }
+    },
+    [onDismiss],
+  )
+
   if (hoveredChord === null) return null
 
   const { symbol, originalSymbol, anchorRect } = hoveredChord
   const resolved = resolveChordDiagram(symbol, instrument)
-  const canonicalSymbol = resolved.definition?.symbol
-  const voicingKey = canonicalSymbol
-    ? getVoicingStorageKey(instrument, canonicalSymbol)
+  const voicingKey = resolved.definition
+    ? getVoicingStorageKey(instrument, symbol)
     : undefined
-  const voicingIndex = voicingKey ? (voicingBySymbol[voicingKey] ?? 0) : 0
+  const fallbackVoicingKey = resolved.definition?.symbol
+    ? getVoicingStorageKey(instrument, resolved.definition.symbol)
+    : undefined
+  const voicingIndex =
+    (voicingKey ? voicingBySymbol[voicingKey] : undefined) ??
+    (fallbackVoicingKey ? voicingBySymbol[fallbackVoicingKey] : undefined) ??
+    0
   const isTransposed = symbol !== originalSymbol
   const effectiveCapo = instrument === 'piano' ? 0 : capo
   const cardWidth =
@@ -85,6 +120,7 @@ export function ChordPreviewHoverCard({
 
   return (
     <div
+      ref={dismissLifecycleRef}
       role="tooltip"
       data-slot="chord-preview-hover-card"
       data-chord={symbol}

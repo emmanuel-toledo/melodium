@@ -7,7 +7,7 @@ import {
   wrapUnbracketedChords,
 } from '@/features/chord-sheets/utils/detectUnbracketedChords'
 
-describe('detectUnbracketedChords & wrapUnbracketedChords (Spec 011 v1.2.3)', () => {
+describe('detectUnbracketedChords & wrapUnbracketedChords', () => {
   it('returns empty detection for empty, blank, section-only, and already-bracketed content', () => {
     for (const input of [
       '',
@@ -185,13 +185,26 @@ describe('detectUnbracketedChords & wrapUnbracketedChords (Spec 011 v1.2.3)', ()
     expect(wrapUnbracketedChords('(Bm7(b5))   (Am-G)').nextContent).toBe(
       '([Bm7(b5)])   ([Am]-[G])',
     )
+    // Hyphenated chord alterations (Bm7-5, Bm7(-5), C7-9) are preserved intact while hyphen separators split cleanly
+    expect(wrapUnbracketedChords('(Bm7-5)').nextContent).toBe('([Bm7-5])')
+    expect(wrapUnbracketedChords('|Bm7-5|').nextContent).toBe('|[Bm7-5]|')
+    expect(wrapUnbracketedChords('Bm7-5,').nextContent).toBe('[Bm7-5],')
+    expect(wrapUnbracketedChords('Bm7-5*').nextContent).toBe('[Bm7-5]*')
+    expect(wrapUnbracketedChords('(Bm7(-5))   (C7-9)').nextContent).toBe(
+      '([Bm7(-5)])   ([C7-9])',
+    )
+    expect(wrapUnbracketedChords('Am-Bm7-5').nextContent).toBe(
+      '[Am]-[Bm7-5]',
+    )
     expect(wrapUnbracketedChords('C+, B°, Bø, G5, Dsus4; Aadd9').nextContent).toBe(
       '[C+], [B°], [Bø], [G5], [Dsus4]; [Aadd9]',
     )
   })
 
-  it('EC-7 & EC-9: rejects bare :, unspaced non-bass /, prose punctuation, Am(x2), empty parens, unbalanced parens, lowercase, and Latin', () => {
+  it('EC-7 & EC-9: rejects bare :, unspaced non-bass /, prose punctuation, Am(x2), A-5, empty parens, unbalanced parens, lowercase, and Latin', () => {
     for (const rejected of [
+      'A-5',
+      'B-9',
       'A:',
       'G: D',
       'C/Am   F',

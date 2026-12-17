@@ -23,13 +23,19 @@ const ARPEGGIO_STAGGER_S = 0.145
 const GUITAR_DECAY_S = 1.6
 const PIANO_DECAY_S = 1.8
 const STOP_FADE_S = 0.015
+const STOP_DISCONNECT_DELAY_MS = 25
 const MAX_MASTER_GAIN = 0.35
+const HARMONIC_HEADROOM_FACTOR = 1.35
 
 type AudioContextConstructor = new () => AudioContext
 
 let sharedAudioContext: AudioContext | null = null
 let activeVoice: ActiveVoiceHandle | null = null
 let activeTimer: ReturnType<typeof setTimeout> | null = null
+const pendingDisconnectTimers = new Map<
+  ReturnType<typeof setTimeout>,
+  ActiveVoiceHandle
+>()
 let playbackToken = 0
 let visibilityListenerAttached = false
 let snapshot: ChordAudioSnapshot = { playingId: null }
@@ -136,6 +142,11 @@ export function stopChordAudio(): void {
           /* Already stopped. */
         }
       }
+      const disconnectTimer = setTimeout(() => {
+        pendingDisconnectTimers.delete(disconnectTimer)
+        disconnectVoice(voice)
+      }, STOP_DISCONNECT_DELAY_MS)
+      pendingDisconnectTimers.set(disconnectTimer, voice)
     } catch {
       disconnectVoice(voice)
     }
@@ -151,20 +162,16 @@ function scheduleGuitarVoices(
   masterGain: GainNode,
   midiNotes: readonly number[],
   playbackMode: ChordPlaybackMode,
-): {
-  oscillators: OscillatorNode[]
-  nodes: AudioNode[]
-  totalDurationS: number
-} {
+  oscillators: OscillatorNode[],
+  nodes: AudioNode[],
+): number {
   const staggerS =
     playbackMode === 'arpeggio' ? ARPEGGIO_STAGGER_S : GUITAR_STRUM_STAGGER_S
   const perNoteGain = Math.min(
     MAX_MASTER_GAIN,
-    MAX_MASTER_GAIN / Math.sqrt(Math.max(1, midiNotes.length)),
+    1 / (Math.sqrt(Math.max(1, midiNotes.length)) * HARMONIC_HEADROOM_FACTOR),
   )
   const startBase = ctx.currentTime + 0.01
-  const oscillators: OscillatorNode[] = []
-  const nodes: AudioNode[] = [masterGain]
 
   midiNotes.forEach((midi, index) => {
     const freq = midiToFrequency(midi)
@@ -172,25 +179,32 @@ function scheduleGuitarVoices(
     const noteEnd = noteStart + GUITAR_DECAY_S
 
     const filter = ctx.createBiquadFilter()
+    nodes.push(filter)
     filter.type = 'lowpass'
     filter.Q.setValueAtTime(1.2, noteStart)
     filter.frequency.setValueAtTime(2800, noteStart)
     filter.frequency.exponentialRampToValueAtTime(750, noteStart + 0.35)
 
     const env = ctx.createGain()
+    nodes.push(env)
     env.gain.setValueAtTime(0.0001, noteStart)
     env.gain.linearRampToValueAtTime(perNoteGain, noteStart + 0.008)
     env.gain.exponentialRampToValueAtTime(0.0001, noteEnd)
 
     const fundamental = ctx.createOscillator()
+    oscillators.push(fundamental)
+    nodes.push(fundamental)
     fundamental.type = 'triangle'
     fundamental.frequency.setValueAtTime(freq, noteStart)
 
     const bodyHarmonic = ctx.createOscillator()
+    oscillators.push(bodyHarmonic)
+    nodes.push(bodyHarmonic)
     bodyHarmonic.type = 'sawtooth'
     bodyHarmonic.frequency.setValueAtTime(freq, noteStart)
 
     const bodyGain = ctx.createGain()
+    nodes.push(bodyGain)
     bodyGain.gain.setValueAtTime(0.28, noteStart)
 
     fundamental.connect(filter)
@@ -203,14 +217,9 @@ function scheduleGuitarVoices(
     bodyHarmonic.start(noteStart)
     fundamental.stop(noteEnd + 0.02)
     bodyHarmonic.stop(noteEnd + 0.02)
-
-    oscillators.push(fundamental, bodyHarmonic)
-    nodes.push(fundamental, bodyHarmonic, bodyGain, filter, env)
   })
 
-  const totalDurationS =
-    (midiNotes.length - 1) * staggerS + GUITAR_DECAY_S + 0.05
-  return { oscillators, nodes, totalDurationS }
+  return (midiNotes.length - 1) * staggerS + GUITAR_DECAY_S + 0.05
 }
 
 function schedulePianoVoices(
@@ -219,20 +228,19 @@ function schedulePianoVoices(
   midiNotes: readonly number[],
   hasSlashBass: boolean,
   playbackMode: ChordPlaybackMode,
-): {
-  oscillators: OscillatorNode[]
-  nodes: AudioNode[]
-  totalDurationS: number
-} {
+  oscillators: OscillatorNode[],
+  nodes: AudioNode[],
+): number {
   const staggerS =
     playbackMode === 'arpeggio' ? ARPEGGIO_STAGGER_S : PIANO_STRUM_STAGGER_S
+  // Reserve 15% headroom beneath `MAX_MASTER_GAIN` when a left-hand slash bass
+  // is present so the +15% bass warmth emphasis is never clamped to zero.
+  const baseGainCeiling = hasSlashBass ? MAX_MASTER_GAIN / 1.15 : MAX_MASTER_GAIN
   const perNoteGain = Math.min(
-    MAX_MASTER_GAIN,
-    MAX_MASTER_GAIN / Math.sqrt(Math.max(1, midiNotes.length)),
+    baseGainCeiling,
+    1 / (Math.sqrt(Math.max(1, midiNotes.length)) * HARMONIC_HEADROOM_FACTOR),
   )
   const startBase = ctx.currentTime + 0.01
-  const oscillators: OscillatorNode[] = []
-  const nodes: AudioNode[] = [masterGain]
 
   midiNotes.forEach((midi, index) => {
     const freq = midiToFrequency(midi)
@@ -244,6 +252,7 @@ function schedulePianoVoices(
       : perNoteGain
 
     const filter = ctx.createBiquadFilter()
+    nodes.push(filter)
     filter.type = 'lowpass'
     filter.frequency.setValueAtTime(isLeftHandBass ? 2200 : 3200, noteStart)
     filter.frequency.exponentialRampToValueAtTime(
@@ -252,25 +261,34 @@ function schedulePianoVoices(
     )
 
     const env = ctx.createGain()
+    nodes.push(env)
     env.gain.setValueAtTime(0.0001, noteStart)
     env.gain.linearRampToValueAtTime(voicePeak, noteStart + 0.008)
     env.gain.exponentialRampToValueAtTime(0.0001, noteEnd)
 
     const fundamental = ctx.createOscillator()
+    oscillators.push(fundamental)
+    nodes.push(fundamental)
     fundamental.type = 'triangle'
     fundamental.frequency.setValueAtTime(freq, noteStart)
 
     const secondHarmonic = ctx.createOscillator()
+    oscillators.push(secondHarmonic)
+    nodes.push(secondHarmonic)
     secondHarmonic.type = 'sine'
     secondHarmonic.frequency.setValueAtTime(freq * 2, noteStart)
     const secondGain = ctx.createGain()
+    nodes.push(secondGain)
     secondGain.gain.setValueAtTime(0.24, noteStart)
     secondGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.75)
 
     const thirdHarmonic = ctx.createOscillator()
+    oscillators.push(thirdHarmonic)
+    nodes.push(thirdHarmonic)
     thirdHarmonic.type = 'sine'
     thirdHarmonic.frequency.setValueAtTime(freq * 3, noteStart)
     const thirdGain = ctx.createGain()
+    nodes.push(thirdGain)
     thirdGain.gain.setValueAtTime(0.09, noteStart)
     thirdGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.35)
 
@@ -288,22 +306,9 @@ function schedulePianoVoices(
     fundamental.stop(noteEnd + 0.02)
     secondHarmonic.stop(noteEnd + 0.02)
     thirdHarmonic.stop(noteEnd + 0.02)
-
-    oscillators.push(fundamental, secondHarmonic, thirdHarmonic)
-    nodes.push(
-      fundamental,
-      secondHarmonic,
-      thirdHarmonic,
-      secondGain,
-      thirdGain,
-      filter,
-      env,
-    )
   })
 
-  const totalDurationS =
-    (midiNotes.length - 1) * staggerS + PIANO_DECAY_S + 0.05
-  return { oscillators, nodes, totalDurationS }
+  return (midiNotes.length - 1) * staggerS + PIANO_DECAY_S + 0.05
 }
 
 /**
@@ -337,7 +342,7 @@ export async function playChordVoicing(
   ensureVisibilityListener()
 
   try {
-    if (!sharedAudioContext) {
+    if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
       sharedAudioContext = new AudioCtx()
     }
 
@@ -345,9 +350,10 @@ export async function playChordVoicing(
       await sharedAudioContext.resume()
     }
   } catch {
-    if (playbackToken === currentToken) {
-      emitSnapshot(null)
+    if (playbackToken !== currentToken) {
+      return true
     }
+    emitSnapshot(null)
     return false
   }
 
@@ -356,30 +362,54 @@ export async function playChordVoicing(
   }
 
   const ctx = sharedAudioContext
-  const masterGain = ctx.createGain()
-  masterGain.gain.setValueAtTime(1, ctx.currentTime)
-  masterGain.connect(ctx.destination)
+  let masterGain: GainNode | null = null
+  const oscillators: OscillatorNode[] = []
+  const nodes: AudioNode[] = []
+  let totalDurationS: number
+  try {
+    masterGain = ctx.createGain()
+    nodes.push(masterGain)
+    masterGain.gain.setValueAtTime(MAX_MASTER_GAIN, ctx.currentTime)
+    masterGain.connect(ctx.destination)
 
-  const safeVoicingIdx =
-    ((voicingIndex % definition.voicings.length) +
-      definition.voicings.length) %
-    definition.voicings.length
+    const safeVoicingIdx =
+      ((voicingIndex % definition.voicings.length) +
+        definition.voicings.length) %
+      definition.voicings.length
 
-  const scheduled =
-    definition.instrument === 'piano'
-      ? schedulePianoVoices(
-          ctx,
-          masterGain,
-          midiNotes,
-          definition.voicings[safeVoicingIdx]?.bassKey !== undefined,
-          playbackMode,
-        )
-      : scheduleGuitarVoices(ctx, masterGain, midiNotes, playbackMode)
+    totalDurationS =
+      definition.instrument === 'piano'
+        ? schedulePianoVoices(
+            ctx,
+            masterGain,
+            midiNotes,
+            definition.voicings[safeVoicingIdx]?.bassKey !== undefined,
+            playbackMode,
+            oscillators,
+            nodes,
+          )
+        : scheduleGuitarVoices(
+            ctx,
+            masterGain,
+            midiNotes,
+            playbackMode,
+            oscillators,
+            nodes,
+          )
+  } catch {
+    if (masterGain !== null) {
+      disconnectVoice({ masterGain, oscillators, nodes })
+    }
+    if (playbackToken === currentToken) {
+      emitSnapshot(null)
+    }
+    return false
+  }
 
   activeVoice = {
     masterGain,
-    oscillators: scheduled.oscillators,
-    nodes: scheduled.nodes,
+    oscillators,
+    nodes,
   }
   emitSnapshot(playId)
 
@@ -391,7 +421,7 @@ export async function playChordVoicing(
     }
     activeTimer = null
     emitSnapshot(null)
-  }, Math.ceil(scheduled.totalDurationS * 1000))
+  }, Math.ceil(totalDurationS * 1000))
 
   return true
 }
@@ -399,6 +429,11 @@ export async function playChordVoicing(
 /** Resets module-level Web Audio state between unit tests. */
 export function resetChordAudioForTests(): void {
   stopChordAudio()
+  for (const [timer, voice] of pendingDisconnectTimers) {
+    clearTimeout(timer)
+    disconnectVoice(voice)
+  }
+  pendingDisconnectTimers.clear()
   if (sharedAudioContext) {
     try {
       void sharedAudioContext.close()

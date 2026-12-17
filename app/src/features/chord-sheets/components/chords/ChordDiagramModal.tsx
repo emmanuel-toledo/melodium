@@ -64,9 +64,8 @@ export function ChordDiagramModal({
       ? resolveChordDiagram(symbol, instrument)
       : { definition: null, isBaseFallback: false }
 
-  const canonicalSymbol = resolved.definition?.symbol
-  const voicingKey = canonicalSymbol
-    ? getVoicingStorageKey(instrument, canonicalSymbol)
+  const voicingKey = resolved.definition
+    ? getVoicingStorageKey(instrument, symbol)
     : undefined
   const voicingIndex = voicingKey ? (voicingBySymbol[voicingKey] ?? 0) : 0
   const playId = voicingKey

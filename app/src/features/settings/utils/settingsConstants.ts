@@ -46,14 +46,14 @@ export const ACCENT_COLOR_OPTIONS: readonly AccentColorOption[] = [
   {
     id: 'violet',
     label: 'Violeta Estudio',
-    lightSwatch: 'oklch(0.541 0.245 276.9)',
-    darkSwatch: 'oklch(0.7 0.18 285)',
+    lightSwatch: 'oklch(0.505 0.245 276.9)',
+    darkSwatch: 'oklch(0.74 0.175 285)',
   },
   {
     id: 'indigo',
     label: 'Índigo Eléctrico',
-    lightSwatch: 'oklch(0.49 0.21 258)',
-    darkSwatch: 'oklch(0.73 0.155 255)',
+    lightSwatch: 'oklch(0.48 0.21 258)',
+    darkSwatch: 'oklch(0.74 0.155 255)',
   },
   {
     id: 'emerald',
@@ -71,7 +71,7 @@ export const ACCENT_COLOR_OPTIONS: readonly AccentColorOption[] = [
     id: 'coral',
     label: 'Coral Escenario',
     lightSwatch: 'oklch(0.49 0.195 16)',
-    darkSwatch: 'oklch(0.73 0.165 16)',
+    darkSwatch: 'oklch(0.74 0.165 16)',
   },
 ] as const
 

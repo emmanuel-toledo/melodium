@@ -6,9 +6,10 @@ import {
   getChordTheoryInfo,
   parseCanonicalChordParts,
   toCanonicalRoot,
+  transposeChordSymbol,
 } from '@/shared/utils/chordTheory'
 
-describe('chordTheory — music theory, Spanish flat names, intervals & parsing (Spec 009 FR-6)', () => {
+describe('chordTheory — music theory, Spanish flat names, intervals & parsing', () => {
   it('computes accurate notes and harmonic intervals for every single one of the 11 canonical qualities across all 12 roots', () => {
     for (const root of MAJOR_MUSICAL_KEYS) {
       for (const quality of CHORD_QUALITIES) {
@@ -136,5 +137,37 @@ describe('chordTheory — music theory, Spanish flat names, intervals & parsing 
     expect(parseCanonicalChordParts('G/1')).toBeNull()
     expect(parseCanonicalChordParts('C13b9')).toBeNull()
     expect(getChordTheoryInfo('C13b9')).toBeNull()
+  })
+
+  it('safely handles Object.prototype keys like Cconstructor and CtoString without throwing', () => {
+    expect(parseCanonicalChordParts('Cconstructor')).toBeNull()
+    expect(parseCanonicalChordParts('CtoString')).toBeNull()
+    expect(parseCanonicalChordParts('GvalueOf')).toBeNull()
+    expect(getChordTheoryInfo('Cconstructor')).toBeNull()
+    expect(getChordTheoryInfo('ChasOwnProperty')).toBeNull()
+  })
+
+  it('hardens transposeChordSymbol against non-finite semitones, lowercase inputs, malformed slashes, and zero-shift canonicalization', () => {
+    expect(transposeChordSymbol('Am', Number.NaN)).toBe('Am')
+    expect(transposeChordSymbol('Am', Number.POSITIVE_INFINITY)).toBe('Am')
+    expect(transposeChordSymbol('am', 2)).toBe('Bm')
+    expect(transposeChordSymbol('g/b', 2)).toBe('A/C#')
+    // Canonicalizes flats to sharp notation even when shift mod 12 === 0
+    expect(transposeChordSymbol('Bb', 0)).toBe('A#')
+    expect(transposeChordSymbol('Bb', 12)).toBe('A#')
+    expect(transposeChordSymbol('Bb/F', 0)).toBe('A#/F')
+    // Supports 6/9 (and slash 6/9) plus extended qualities cleanly
+    expect(transposeChordSymbol('C6/9', 2)).toBe('D6/9')
+    expect(transposeChordSymbol('C6/9/G', 2)).toBe('D6/9/A')
+    expect(transposeChordSymbol('Am7b5', 2)).toBe('Bm7b5')
+    // Rejects non-chord English/Spanish words starting with A–G
+    expect(transposeChordSymbol('bad', 2)).toBe('bad')
+    expect(transposeChordSymbol('apple', 2)).toBe('apple')
+    expect(transposeChordSymbol('error', 2)).toBe('error')
+    expect(transposeChordSymbol('cafe', 2)).toBe('cafe')
+    // Rejects malformed slash chains cleanly by returning original symbol
+    expect(transposeChordSymbol('C/G/B', 2)).toBe('C/G/B')
+    expect(transposeChordSymbol('G/1', 2)).toBe('G/1')
+    expect(transposeChordSymbol('G/', 2)).toBe('G/')
   })
 })

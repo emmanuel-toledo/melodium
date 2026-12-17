@@ -34,8 +34,8 @@ async function signInWithEmulator(
   await popup.waitForEvent('close')
 }
 
-test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
-  test('AC-1..AC-6 & Spec 003 AC-1: renders Home Bento Grid, navigates from Hojas de acordes, and keeps upcoming toasts', async ({
+test.describe('Home Dashboard (E2E + Firebase Auth Emulator)', () => {
+  test('renders Home Bento Grid with Spanish date, /chord-library href, accent harmonization, active navigation, upcoming toasts, and zero 320px overflow', async ({
     page,
   }) => {
     await page.goto('/login')
@@ -45,8 +45,14 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
     })
 
     await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet')
 
-    // AC-1 / AC-2 / AC-3: date, personalized greeting, description
+    const main = page.getByRole('main')
+
+    // Date, personalized greeting, description
+    await expect(
+      main.getByText(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ \d{1,2} de [a-záéíóú]+$/),
+    ).toBeVisible()
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -59,17 +65,17 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       ),
     ).toBeVisible()
 
-    // AC-4 & Spec 003 / Spec 009 AC-1: Active Hojas de acordes + Biblioteca de acordes links ("Disponible") + 4 upcoming buttons + Mi cuenta
-    const chordSheetsLink = page
-      .getByRole('main')
-      .getByRole('link', { name: /Hojas de acordes/ })
-    const chordLibraryLink = page
-      .getByRole('main')
-      .getByRole('link', { name: /Biblioteca de acordes/ })
+    // Active Hojas de acordes + Biblioteca de acordes links ("Disponible") + 4 upcoming buttons + Mi cuenta
+    const chordSheetsLink = main.getByRole('link', { name: /Hojas de acordes/ })
+    const chordLibraryLink = main.getByRole('link', {
+      name: /Biblioteca de acordes/,
+    })
     const tabs = page.getByRole('button', { name: /Tablaturas/ })
     await expect(chordSheetsLink).toBeVisible()
+    await expect(chordSheetsLink).toHaveAttribute('href', '/chord-sheets')
     await expect(chordSheetsLink).toContainText('Disponible')
     await expect(chordLibraryLink).toBeVisible()
+    await expect(chordLibraryLink).toHaveAttribute('href', '/chord-library')
     await expect(chordLibraryLink).toContainText('Disponible')
     await expect(
       page.getByRole('button', { name: /Mis composiciones/ }),
@@ -81,14 +87,22 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
-    const main = page.getByRole('main')
-
-    // AC-6: Account info inside HomeAccountCard
+    // Account info inside HomeAccountCard
     await expect(main.getByText('Emmanuel Toledo')).toBeVisible()
     await expect(main.getByText('emmanuel.home@example.com')).toBeVisible()
     await expect(main.getByText('Cuenta de Google')).toBeVisible()
 
-    // AC-5: Upcoming cards show Spanish toasts without navigation or duplicate stacking
+    // 320px mobile reflow has zero horizontal overflow
+    await page.setViewportSize({ width: 320, height: 640 })
+    const hasOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    )
+    expect(hasOverflow).toBe(false)
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    // Upcoming cards show Spanish toasts without navigation or duplicate stacking
     await tabs.click()
     await tabs.click()
     await expect(page).toHaveURL(/\/$/)
@@ -96,13 +110,13 @@ test.describe('002 Home MVP (E2E + Firebase Auth Emulator)', () => {
       page.getByText('Tablaturas estarán disponibles próximamente.'),
     ).toHaveCount(1)
 
-    // Manual closeButton dismissal (AC-8)
+    // Manual closeButton dismissal
     await page
       .getByRole('button', { name: 'Cerrar notificación' })
       .first()
       .click()
 
-    // Spec 003 AC-1: Hero card navigates to /chord-sheets
+    // Hero card navigates to /chord-sheets
     await chordSheetsLink.click()
     await expect(page).toHaveURL(/\/chord-sheets$/)
     await expect(

@@ -66,7 +66,8 @@ const ATOMIC_PURE_SEPARATOR_REGEX =
 const BALANCED_REPEAT_MARKER_REGEX =
   /^(?:[xX×]\d+|\([xX×]\d+\)|\d+[xX×]|\(\d+[xX×]\))$/
 const NO_CHORD_MARKER_REGEX = /^N\.?C\.?$/
-const HARD_DELIMITER_REGEX = /\|::|::\||\|:|:\||[|\-–—,;*]/g
+const HARD_DELIMITER_REGEX =
+  /\|::|::\||\|:|:\||[|–—,;*]|-(?!(?:5|9|11|13)(?![0-9xX×]))/g
 const UNICODE_LETTER_REGEX = /\p{L}/u
 
 const EMPTY_DETECTION: UnbracketedChordsDetection = {

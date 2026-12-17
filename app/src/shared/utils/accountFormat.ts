@@ -28,7 +28,7 @@ export function resolveAccountName(
  * Returns `null` when no alphabetic character is present.
  */
 export function getAccountInitials(displayName: string | null): string | null {
-  const trimmed = displayName?.trim() ?? ''
+  const trimmed = displayName?.trim().normalize('NFC') ?? ''
   if (!trimmed) return null
 
   const letters = trimmed
@@ -42,8 +42,19 @@ export function getAccountInitials(displayName: string | null): string | null {
   return `${letters[0]}${letters[letters.length - 1]}`.toLocaleUpperCase('es')
 }
 
-/** Normalizes `photoURL` so empty or whitespace-only values become `null`. */
+/**
+ * Normalizes `photoURL` so empty, whitespace-only, relative, or non-HTTP(S)
+ * values become `null` (preventing broken same-origin 404s or unsafe schemes).
+ */
 export function normalizePhotoUrl(photoURL: string | null): string | null {
   const trimmed = photoURL?.trim() ?? ''
-  return trimmed ? trimmed : null
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+      ? trimmed
+      : null
+  } catch {
+    return null
+  }
 }

@@ -11,7 +11,10 @@ import { CHORD_DIAGRAM_COPY } from '@/shared/constants/instruments'
 import type { ChordDefinition } from '@/shared/interfaces/chordDiagram.interface'
 import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import type { InstrumentId } from '@/shared/types/music.type'
-import { transposeChordSymbol } from '@/shared/utils/chordTheory'
+import {
+  parseCanonicalChordParts,
+  transposeChordSymbol,
+} from '@/shared/utils/chordTheory'
 import { cn } from '@/shared/utils/cn'
 import { getVoicingMaxFret } from '@/shared/utils/guitarChords'
 import { getInstrumentMetadata } from '@/shared/utils/instruments'
@@ -31,7 +34,7 @@ export interface ChordDiagramCardProps {
   /** Omitted in read-only views (e.g. Detail page, Chord Library) to hide `Insertar`. */
   onInsert?: (symbol: string) => void
   /** Optional sibling click-to-inspect trigger wrapping the diagram stage (zero nested buttons). */
-  onInspect?: () => void
+  onInspect?: (triggerElement?: HTMLElement) => void
   /** Optional sibling Web Audio trigger in the card header (omitted when `definition === null`). */
   onPlayAudio?: () => void
   /** True while this card's voicing is actively playing via Web Audio. */
@@ -86,7 +89,8 @@ export function ChordDiagramCard({
   const resolvedLeftHanded = instrumentMeta.supportsLeftHanded
     ? (leftHanded ?? storeLeftHanded)
     : false
-  const effectiveCapo = instrumentMeta.supportsCapo ? capo : 0
+  const safeCapo = Number.isFinite(capo) ? Math.max(0, Math.trunc(capo)) : 0
+  const effectiveCapo = instrumentMeta.supportsCapo ? safeCapo : 0
 
   const voicings = definition?.voicings ?? []
   const voicingCount = voicings.length
@@ -106,8 +110,10 @@ export function ChordDiagramCard({
 
   const activeVoicingLabel = guitarVoicing?.label ?? pianoVoicing?.label
 
+  const canComputeTransposedSymbol =
+    definition !== null || parseCanonicalChordParts(displaySymbol) !== null
   const transposedSymbol =
-    effectiveCapo > 0
+    effectiveCapo > 0 && canComputeTransposedSymbol
       ? transposeChordSymbol(displaySymbol, effectiveCapo)
       : undefined
 
@@ -273,7 +279,7 @@ export function ChordDiagramCard({
         <button
           type="button"
           data-slot="chord-inspect-button"
-          onClick={onInspect}
+          onClick={(event) => onInspect(event.currentTarget)}
           aria-label={CHORD_DIAGRAM_COPY.inspectChordAriaLabel(
             displaySymbol,
             instrumentMeta.voicingUnitLabel.plural,

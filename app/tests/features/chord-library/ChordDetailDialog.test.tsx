@@ -11,7 +11,7 @@ import {
 import type { InstrumentId } from '@/shared/types/music.type'
 import * as chordAudio from '@/shared/utils/chordAudio'
 
-describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 009 FR-6..FR-8)', () => {
+describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     chordAudio.resetChordAudioForTests()
@@ -30,7 +30,7 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
     const onToggleLeftHanded = vi.fn()
     const onClose = vi.fn()
 
-    const { container, rerender } = render(
+    const { rerender } = render(
       <main id="main-content" tabIndex={-1}>
         <ChordDetailDialog
           inspectedChordParam="Cadd9"
@@ -47,6 +47,9 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
     )
 
     const dialog = screen.getByRole('dialog')
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
     expect(within(dialog).getByText('Cadd9')).toBeInTheDocument()
     expect(
       within(dialog).getByText('Do con novena añadida'),
@@ -140,7 +143,9 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
       'strum',
     )
 
-    expect(await axe(container)).toHaveNoViolations()
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
 
     // URL-driven unmount (browser Back POP) invokes stopChordAudio via ref-callback cleanup
     const stopSpy = vi.spyOn(chordAudio, 'stopChordAudio')
@@ -202,7 +207,27 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
     expect(
       within(dialog).getByText('Bajo en B (3ª del acorde)'),
     ).toBeInTheDocument()
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
     unmount()
+
+    // Altered slash basses (b3, b5, #5, b7) use localized Spanish interval descriptions
+    const alteredCases: Array<[string, string]> = [
+      ['Am/C', 'Bajo en C (3ª menor del acorde)'],
+      ['Bdim/F', 'Bajo en F (5ª disminuida del acorde)'],
+      ['Caug/G#', 'Bajo en G# (5ª aumentada del acorde)'],
+      ['G7/F', 'Bajo en F (7ª menor del acorde)'],
+    ]
+    for (const [symbol, expectedCue] of alteredCases) {
+      const view = render(
+        <DeepLinkHarness initialChord={symbol} instrument="piano" />,
+      )
+      expect(
+        within(screen.getByRole('dialog')).getByText(expectedCue),
+      ).toBeInTheDocument()
+      view.unmount()
+    }
 
     // External bass Am/G
     render(<DeepLinkHarness initialChord="Am/G" instrument="guitar" />)
@@ -212,6 +237,9 @@ describe('ChordDetailDialog, ChordTheoryStrip & ChordInstrumentComparison (Spec 
       within(dialog).getByText('Bajo en G (bajo externo)'),
     ).toBeInTheDocument()
     expect(within(dialog).getByText('Digitación base')).toBeInTheDocument()
+    expect(
+      dialog.querySelector('[data-slot="modal-left-handed-live-status"]'),
+    ).toBeInTheDocument()
 
     // Closing a deep-link calls onClose and restores focus to <main id="main-content">
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))

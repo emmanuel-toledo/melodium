@@ -98,7 +98,7 @@ function createMockStage(blockCount = 4): MockStageElements {
   }
 }
 
-describe('playbackEngine (Spec 010 FR-5..FR-7)', () => {
+describe('playbackEngine', () => {
   let rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = []
   let nextRafId = 1
   let resizeCallbacks: Array<() => void> = []
@@ -553,6 +553,66 @@ describe('playbackEngine (Spec 010 FR-5..FR-7)', () => {
 
     detachScroll()
     detachRoot()
+    engine.destroy()
+  })
+
+  it('enforces maxScrollTop <= 1 threshold, guards smooth scrollToTop against isAtEnd flicker, and isolates StrictMode/unmount disposal cleanly', () => {
+    const stage = createMockStage(4)
+    let pendingScrollTo: ScrollToOptions | null = null
+    stage.scrollEl.scrollTo = vi.fn((opts?: ScrollToOptions) => {
+      pendingScrollTo = opts ?? null
+    }) as typeof stage.scrollEl.scrollTo
+
+    const engine = createPlaybackEngine()
+    const detachRoot = engine.attachRoot(stage.root)
+    const detachScroll = engine.attachScrollContainer(stage.scrollEl)
+    const detachLines = engine.attachLinesContainer(stage.linesEl)
+
+    // 1. Sub-pixel 1px overflow (maxScrollTop === 1) must be treated as non-scrollable & play() returns false
+    stage.setMetrics({ clientHeight: 500, scrollHeight: 501, linesHeight: 501 })
+    resizeCallbacks.forEach((cb) => cb())
+    expect(engine.getSnapshot().isVerticallyScrollable).toBe(false)
+    expect(engine.play()).toBe(false)
+
+    // Restore scrollable height
+    stage.setMetrics({ clientHeight: 500, scrollHeight: 1500, linesHeight: 1200 })
+    resizeCallbacks.forEach((cb) => cb())
+    expect(engine.getSnapshot().isVerticallyScrollable).toBe(true)
+
+    // 2. Reach bottom while paused -> scrollToTop() starts smooth scroll without flickering isAtEnd back to true mid-flight
+    stage.scrollEl.scrollTop = 1000
+    stage.scrollEl.dispatchEvent(new Event('scroll'))
+    expect(engine.getSnapshot().isAtEnd).toBe(true)
+
+    engine.scrollToTop()
+    expect(pendingScrollTo).toEqual({ top: 0, left: 0, behavior: 'smooth' })
+    expect(engine.getSnapshot().isAtEnd).toBe(false)
+
+    // Intermediate scroll events near bottom during smooth scroll MUST NOT re-assert isAtEnd
+    stage.scrollEl.scrollTop = 999.8
+    stage.scrollEl.dispatchEvent(new Event('scroll'))
+    expect(engine.getSnapshot().isAtEnd).toBe(false)
+
+    // Arriving at top (or scrollend) finishes smooth scroll cleanly
+    stage.scrollEl.scrollTop = 0
+    stage.scrollEl.dispatchEvent(new Event('scroll'))
+    expect(engine.getSnapshot().isAtEnd).toBe(false)
+
+    // 3. Re-attaching root after unmount (StrictMode simulation) resets isDisposed and allows playback again
+    detachLines()
+    detachScroll()
+    detachRoot()
+    expect(engine.play()).toBe(false)
+
+    const detachRoot2 = engine.attachRoot(stage.root)
+    const detachScroll2 = engine.attachScrollContainer(stage.scrollEl)
+    const detachLines2 = engine.attachLinesContainer(stage.linesEl)
+    expect(engine.play()).toBe(true)
+    expect(engine.getSnapshot().isPlaying).toBe(true)
+
+    detachLines2()
+    detachScroll2()
+    detachRoot2()
     engine.destroy()
   })
 })

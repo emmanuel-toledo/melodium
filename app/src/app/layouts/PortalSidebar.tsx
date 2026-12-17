@@ -139,11 +139,13 @@ function SidebarUpcomingRow({
   isExpanded,
   showTooltip,
   signingOut,
+  onNavigate,
 }: {
   item: PortalNavUpcomingItem;
   isExpanded: boolean;
   showTooltip: boolean;
   signingOut: boolean;
+  onNavigate?: () => void;
 }) {
   const Icon = item.icon;
 
@@ -152,7 +154,10 @@ function SidebarUpcomingRow({
       type="button"
       disabled={signingOut}
       aria-description={PORTAL_SHELL_COPY.upcomingSrSuffix}
-      onClick={() => toast.info(item.toastMessage, { id: item.toastId })}
+      onClick={() => {
+        onNavigate?.();
+        toast.info(item.toastMessage, { id: item.toastId });
+      }}
       className={cn(
         "group relative flex h-14 min-w-14 w-full cursor-pointer items-center overflow-hidden rounded-lg text-left text-sm font-medium whitespace-nowrap select-none",
         "text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out",
@@ -213,6 +218,7 @@ function SidebarNavContent({
   const brandLink = (
     <Link
       to="/"
+      aria-label={!isExpanded ? PORTAL_SHELL_COPY.brandName : undefined}
       aria-disabled={signingOut || undefined}
       tabIndex={signingOut ? -1 : undefined}
       onClick={(event) => {
@@ -294,6 +300,7 @@ function SidebarNavContent({
               isExpanded={isExpanded}
               showTooltip={showCollapsedTooltips}
               signingOut={signingOut}
+              onNavigate={onNavigate}
             />
           ))}
         </ul>
@@ -350,7 +357,7 @@ function SidebarNavContent({
               disabled={signingOut}
               onClick={onLogout}
               className={cn(
-                "inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-sidebar-border bg-background/70 px-3 text-sm font-medium text-sidebar-foreground select-none",
+                "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-sidebar-border bg-background/70 px-3 text-sm font-medium text-sidebar-foreground select-none",
                 "transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-[0.98]",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring",
                 "disabled:pointer-events-none disabled:opacity-60",
@@ -389,7 +396,7 @@ function SidebarNavContent({
                 aria-label={logoutText}
                 onClick={onLogout}
                 className={cn(
-                  "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground select-none",
+                  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground select-none",
                   "transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:scale-95",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring",
                   "disabled:pointer-events-none disabled:opacity-60",

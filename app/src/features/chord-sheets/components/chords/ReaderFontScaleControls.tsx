@@ -82,7 +82,7 @@ export function ReaderFontScaleControls({
         className={cn(
           'inline-flex cursor-pointer items-center justify-center rounded-full font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none',
           isStage
-            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9'
+            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9 pointer-coarse:min-h-10 pointer-coarse:min-w-10'
             : 'min-h-7 min-w-8 px-2 text-xs',
         )}
       >
@@ -98,7 +98,7 @@ export function ReaderFontScaleControls({
         className={cn(
           'inline-flex items-center justify-center rounded-full font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none motion-reduce:transition-none',
           isStage
-            ? 'min-h-10 min-w-12 px-2 sm:min-h-9 sm:min-w-11'
+            ? 'min-h-10 min-w-12 px-2 sm:min-h-9 sm:min-w-11 pointer-coarse:min-h-10'
             : 'min-h-7 min-w-11 px-1.5',
           isDefault || disabled
             ? 'text-muted-foreground'
@@ -116,7 +116,7 @@ export function ReaderFontScaleControls({
         className={cn(
           'inline-flex cursor-pointer items-center justify-center rounded-full font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none',
           isStage
-            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9'
+            ? 'min-h-10 min-w-10 px-2.5 text-xs sm:min-h-9 sm:min-w-9 pointer-coarse:min-h-10 pointer-coarse:min-w-10'
             : 'min-h-7 min-w-8 px-2 text-xs',
         )}
       >

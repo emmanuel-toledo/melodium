@@ -251,64 +251,66 @@ export function PlaybackControlBar({
               </Tooltip>
             )}
 
-            {/* Session-only live transposition stepper (Spec 010 v1.3.0 FR-2) */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div
-                  role="group"
-                  aria-label={CHORD_SHEET_COPY.playbackTransposeGroupAriaLabel}
-                  data-slot="playback-transpose-group"
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-background/90 p-0.5"
-                >
-                  <button
-                    type="button"
-                    data-slot="playback-transpose-down"
-                    disabled={!canStepDown}
-                    aria-label={CHORD_SHEET_COPY.transposeDownLabel}
-                    onClick={() => onTransposeChange(transposeSemitones - 1)}
-                    className="inline-flex min-h-10 min-w-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:min-h-9 sm:min-w-9 motion-reduce:transition-none"
-                  >
-                    <Minus aria-hidden="true" className="size-3.5 shrink-0" />
-                  </button>
+            {/* Session-only live transposition stepper */}
+            <div
+              role="group"
+              aria-label={CHORD_SHEET_COPY.playbackTransposeGroupAriaLabel}
+              data-slot="playback-transpose-group"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-background/90 p-0.5"
+            >
+              <button
+                type="button"
+                data-slot="playback-transpose-down"
+                disabled={!canStepDown}
+                aria-label={CHORD_SHEET_COPY.transposeDownLabel}
+                onClick={() => onTransposeChange(transposeSemitones - 1)}
+                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:min-h-9 sm:min-w-9 pointer-coarse:min-h-10 pointer-coarse:min-w-10 motion-reduce:transition-none"
+              >
+                <Minus aria-hidden="true" className="size-3.5 shrink-0" />
+              </button>
 
-                  <button
-                    type="button"
-                    data-slot="playback-transpose-offset"
-                    disabled={!isTransposed}
-                    aria-label={CHORD_SHEET_COPY.playbackTransposeResetAriaLabel}
-                    onClick={() => onTransposeChange(0)}
-                    className={cn(
-                      'inline-flex min-h-10 min-w-11 items-center justify-center rounded-full px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:min-h-9 motion-reduce:transition-none',
-                      isTransposed
-                        ? 'cursor-pointer font-semibold text-primary hover:bg-muted'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {formattedOffset}
-                  </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <button
+                      type="button"
+                      data-slot="playback-transpose-offset"
+                      disabled={!isTransposed}
+                      aria-label={CHORD_SHEET_COPY.playbackTransposeResetAriaLabel}
+                      onClick={() => onTransposeChange(0)}
+                      className={cn(
+                        'inline-flex min-h-10 min-w-11 items-center justify-center rounded-full px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none sm:min-h-9 pointer-coarse:min-h-10 motion-reduce:transition-none',
+                        isTransposed
+                          ? 'cursor-pointer font-semibold text-primary hover:bg-muted'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {formattedOffset}
+                    </button>
+                  </span>
+                </TooltipTrigger>
+                {!hasChords ? (
+                  <TooltipContent side="top">
+                    {CHORD_SHEET_COPY.transposeNoChordsHint}
+                  </TooltipContent>
+                ) : isTransposed ? (
+                  <TooltipContent side="top">
+                    {CHORD_SHEET_COPY.playbackTransposeResetAriaLabel}
+                  </TooltipContent>
+                ) : null}
+              </Tooltip>
 
-                  <button
-                    type="button"
-                    data-slot="playback-transpose-up"
-                    disabled={!canStepUp}
-                    aria-label={CHORD_SHEET_COPY.transposeUpLabel}
-                    onClick={() => onTransposeChange(transposeSemitones + 1)}
-                    className="inline-flex min-h-10 min-w-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:min-h-9 sm:min-w-9 motion-reduce:transition-none"
-                  >
-                    <Plus aria-hidden="true" className="size-3.5 shrink-0" />
-                  </button>
-                </div>
-              </TooltipTrigger>
-              {!hasChords ? (
-                <TooltipContent side="top">
-                  {CHORD_SHEET_COPY.transposeNoChordsHint}
-                </TooltipContent>
-              ) : isTransposed ? (
-                <TooltipContent side="top">
-                  {CHORD_SHEET_COPY.playbackTransposeResetAriaLabel}
-                </TooltipContent>
-              ) : null}
-            </Tooltip>
+              <button
+                type="button"
+                data-slot="playback-transpose-up"
+                disabled={!canStepUp}
+                aria-label={CHORD_SHEET_COPY.transposeUpLabel}
+                onClick={() => onTransposeChange(transposeSemitones + 1)}
+                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 sm:min-h-9 sm:min-w-9 pointer-coarse:min-h-10 pointer-coarse:min-w-10 motion-reduce:transition-none"
+              >
+                <Plus aria-hidden="true" className="size-3.5 shrink-0" />
+              </button>
+            </div>
 
             {/* Display toggles cluster: Chords + Diagrams */}
             <div
@@ -362,7 +364,7 @@ export function PlaybackControlBar({
                         CHORD_SHEET_COPY.playbackDiagramsToggleAriaLabel
                       }
                       aria-pressed={isDiagramsOpen}
-                      aria-controls={isDesktop ? chordsPanelId : undefined}
+                      aria-controls={hasChords && isDesktop ? chordsPanelId : undefined}
                       disabled={!hasChords}
                       onClick={onToggleDiagrams}
                       className={cn(

@@ -195,6 +195,7 @@ export function ChordSheetDetailHeader({
                 <PopoverContent
                   align="end"
                   sideOffset={8}
+                  aria-label={CHORD_SHEET_COPY.detailInfoTitle}
                   data-slot="detail-info-popover"
                   className="w-80 max-w-[calc(100vw-1.5rem)] gap-3 p-4"
                 >
@@ -347,6 +348,7 @@ export function ChordSheetDetailHeader({
               </span>
               {transposedKey !== null && (
                 <>
+                  <span className="sr-only"> a </span>
                   <ArrowRight aria-hidden="true" className="size-3" />
                   <span className="font-semibold">{transposedKey}</span>
                 </>

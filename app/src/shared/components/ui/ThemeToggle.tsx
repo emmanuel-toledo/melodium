@@ -48,7 +48,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={handleToggle}
       aria-label={`Cambiar tema. Actual: ${NAMES[theme]}. Siguiente: ${NAMES[next]}`}
       className={cn(
-        'inline-flex size-10 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors',
+        'inline-flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors',
         'hover:bg-accent hover:text-accent-foreground',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'cursor-pointer',

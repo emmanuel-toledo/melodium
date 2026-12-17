@@ -38,7 +38,7 @@ async function signInWithEmulator(
   await popup.waitForEvent('close')
 }
 
-test.describe('009 Multi-Instrument Chord Library & Shared Chord Audio (E2E)', () => {
+test.describe('Multi-Instrument Chord Library & Shared Chord Audio (E2E)', () => {
   test.beforeEach(async () => {
     await clearEmulators()
   })

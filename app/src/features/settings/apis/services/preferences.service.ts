@@ -12,23 +12,46 @@ import { mapFirestoreError } from '@/shared/apis/firebase/firestoreErrors'
 import {
   sanitizePreferences,
   SYNCED_PREFERENCE_KEYS,
+  type SyncedPreferenceKey,
   type SyncedUserPreferences,
 } from '@/shared/constants/preferences'
 import type { ApiError } from '@/shared/interfaces/apiError.interface'
 
 const USER_PREFERENCES_COLLECTION = 'userPreferences'
+const EXPECTED_REMOTE_KEYS = new Set<string>([
+  ...SYNCED_PREFERENCE_KEYS,
+  'updatedAt',
+])
 
 function userPreferencesRef(uid: string): DocumentReference {
   return doc(db, USER_PREFERENCES_COLLECTION, uid)
 }
 
-function hasAllSyncedPreferenceKeys(raw: unknown): boolean {
+function isCanonicalRemoteDoc(
+  raw: unknown,
+  sanitized: SyncedUserPreferences,
+): boolean {
   if (typeof raw !== 'object' || raw === null) return false
   const record = raw as Record<string, unknown>
+  const keys = Object.keys(record)
+
+  // Missing keys or unexpected extra keys violate Firestore `hasAll`/`hasOnly` rules.
+  if (keys.length !== EXPECTED_REMOTE_KEYS.size) return false
+  for (const key of keys) {
+    if (!EXPECTED_REMOTE_KEYS.has(key)) return false
+  }
+  if (
+    !Object.hasOwn(record, 'updatedAt') ||
+    typeof record.updatedAt !== 'object' ||
+    record.updatedAt === null ||
+    typeof (record.updatedAt as { toMillis?: unknown }).toMillis !== 'function'
+  ) {
+    return false
+  }
+
+  // Any value that required sanitization indicates an out-of-range/corrupt remote value.
   return SYNCED_PREFERENCE_KEYS.every(
-    (key) =>
-      Object.prototype.hasOwnProperty.call(record, key) &&
-      record[key] !== undefined,
+    (key) => Object.hasOwn(record, key) && record[key] === sanitized[key],
   )
 }
 
@@ -85,8 +108,19 @@ export async function updateUserPreferences(
   patch: Partial<SyncedUserPreferences>,
 ): Promise<void> {
   try {
+    const sanitizedFull = sanitizePreferences(patch)
+    const sanitizedPatch: Partial<SyncedUserPreferences> = {}
+    for (const key of Object.keys(patch) as SyncedPreferenceKey[]) {
+      if (
+        SYNCED_PREFERENCE_KEYS.includes(key) &&
+        patch[key] !== undefined
+      ) {
+        ;(sanitizedPatch as Record<SyncedPreferenceKey, unknown>)[key] =
+          sanitizedFull[key]
+      }
+    }
     await updateDoc(userPreferencesRef(uid), {
-      ...patch,
+      ...sanitizedPatch,
       updatedAt: serverTimestamp(),
     })
   } catch (error) {
@@ -108,11 +142,15 @@ export function subscribeUserPreferences(
     (snapshot) => {
       const exists = snapshot.exists()
       const rawData = exists ? snapshot.data() : null
+      const sanitized = exists ? sanitizePreferences(rawData) : null
       onData({
         exists,
-        data: exists ? sanitizePreferences(rawData) : null,
+        data: sanitized,
         hasPendingWrites: snapshot.metadata.hasPendingWrites,
-        needsSchemaBackfill: exists ? !hasAllSyncedPreferenceKeys(rawData) : false,
+        needsSchemaBackfill:
+          exists && sanitized !== null
+            ? !isCanonicalRemoteDoc(rawData, sanitized)
+            : false,
       })
     },
     (error) => {

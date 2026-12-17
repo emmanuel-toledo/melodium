@@ -164,6 +164,7 @@ export function PlaybackTopBar({
                   <span>{originalKey}</span>
                   {transposedKey !== null && (
                     <>
+                      <span className="sr-only"> a </span>
                       <ArrowRight aria-hidden="true" className="size-3" />
                       <span className="font-semibold">{transposedKey}</span>
                     </>

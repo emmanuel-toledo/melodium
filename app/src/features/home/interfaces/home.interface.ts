@@ -1,7 +1,6 @@
 import type {
   HomeModuleIconKey,
   HomeModuleId,
-  HomeModuleVariant,
 } from '../types/home.type'
 
 interface HomeModuleBase {
@@ -9,19 +8,22 @@ interface HomeModuleBase {
   title: string
   description: string
   badgeLabel: string
-  variant: HomeModuleVariant
   icon: HomeModuleIconKey
-  /** Decorative monospace chord progression shown on the Hero card (Spec 002 FR-6). */
+  /** Monospace preview shown on navigable cards (chord progression on Hero, instruments on Library). */
   decorativePreview?: string
+  /** True when `decorativePreview` is purely decorative and should be hidden from screen readers. */
+  decorativePreviewAriaHidden?: boolean
 }
 
-/** Active module card that navigates to a feature route (Spec 003 FR-2 / D15). */
+/** Active module card that navigates to a feature route. */
 export interface HomeNavModuleItem extends HomeModuleBase {
+  variant: 'hero' | 'active'
   to: string
 }
 
 /** Upcoming module card that displays a Sonner info toast without navigation. */
 export interface HomeUpcomingModuleItem extends HomeModuleBase {
+  variant: 'upcoming'
   to?: undefined
   toastId: string
   toastMessage: string

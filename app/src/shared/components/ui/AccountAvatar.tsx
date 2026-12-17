@@ -41,10 +41,17 @@ export function AccountAvatar({
   size = 'md',
   className,
 }: AccountAvatarProps) {
+  const url = normalizePhotoUrl(photoURL)
+  const [prevUrl, setPrevUrl] = useState<string | null>(url)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  if (url !== prevUrl) {
+    setPrevUrl(url)
+    if (failedUrl !== null) {
+      setFailedUrl(null)
+    }
+  }
   const { dimension, container, text, icon } = SIZE_CONFIG[size]
 
-  const url = normalizePhotoUrl(photoURL)
   const showImage = url !== null && failedUrl !== url
 
   if (showImage) {

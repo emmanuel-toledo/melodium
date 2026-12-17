@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from 'react'
+import { type RefObject, useCallback, useId, useState } from 'react'
 import {
   ArrowLeftRight,
   Check,
@@ -52,6 +52,8 @@ export interface ChordDetailDialogProps {
   pageInstrument: InstrumentId
   /** True when opened from clicking a card in-session; false for external deep-links. */
   openedInSession: boolean
+  /** Trigger element captured at click time so URL-controlled dialog restores focus on in-session close. */
+  returnFocusToRef?: RefObject<HTMLElement | null>
   voicingByKey: Readonly<Record<string, number>>
   playingId: string | null
   onVoicingChange: (
@@ -98,10 +100,21 @@ function ChordDetailDialogInner({
   onToggleLeftHanded,
 }: ChordDetailDialogInnerProps) {
   const [viewMode, setViewMode] = useState<ModalViewMode>(pageInstrument)
+  const [modalLeftHandedAnnouncement, setModalLeftHandedAnnouncement] =
+    useState('')
   const leftHandedChords = usePreferencesStore(
     (state) => state.leftHandedChords,
   )
   const leftHandedSwitchId = useId()
+
+  const handleModalToggleLeftHanded = (checked: boolean) => {
+    onToggleLeftHanded(checked)
+    setModalLeftHandedAnnouncement(
+      checked
+        ? CHORD_LIBRARY_COPY.leftHandedEnabledStatus
+        : CHORD_LIBRARY_COPY.leftHandedDisabledStatus,
+    )
+  }
 
   // Stable React 19 ref callback cleanup guarantees audio stops on browser Back (`POP`)
   // or URL-driven modal unmount where Radix `onOpenChange(false)` does not fire (zero `useEffect`).
@@ -132,10 +145,12 @@ function ChordDetailDialogInner({
       ? ((rawActiveIndex % voicingCount) + voicingCount) % voicingCount
       : 0
 
-  const guitarMeta = getInstrumentMetadata('guitar')
-  const showLeftHandedToggle =
-    guitarMeta.supportsLeftHanded &&
-    (viewMode === 'guitar' || viewMode === 'compare')
+  const hasAnyLeftHandedInstrument = INSTRUMENT_LIST.some(
+    (meta) => meta.supportsLeftHanded,
+  )
+  const showLeftHandedToggle = isCompareMode
+    ? hasAnyLeftHandedInstrument
+    : activeInstrumentMeta.supportsLeftHanded
 
   const handleViewModeChange = (nextMode: ModalViewMode) => {
     if (nextMode === viewMode) return
@@ -248,7 +263,7 @@ function ChordDetailDialogInner({
                 id={leftHandedSwitchId}
                 size="sm"
                 checked={leftHandedChords}
-                onCheckedChange={onToggleLeftHanded}
+                onCheckedChange={handleModalToggleLeftHanded}
               />
             </div>
           )}
@@ -258,6 +273,16 @@ function ChordDetailDialogInner({
       {/* Scrollable dialog body */}
       <div className="studio-scroll flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
         <ChordTheoryStrip theory={theory} />
+
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-slot="modal-left-handed-live-status"
+          className="sr-only"
+        >
+          {modalLeftHandedAnnouncement}
+        </p>
 
         {isCompareMode ? (
           <ChordInstrumentComparison
@@ -524,6 +549,7 @@ export function ChordDetailDialog({
   inspectedChordParam,
   pageInstrument,
   openedInSession,
+  returnFocusToRef,
   voicingByKey,
   playingId,
   onVoicingChange,
@@ -535,6 +561,17 @@ export function ChordDetailDialog({
     ? getChordTheoryInfo(inspectedChordParam)
     : null
   const isOpen = theory !== null
+  const chordKey = `${isOpen}:${inspectedChordParam}`
+  const [prevChordKey, setPrevChordKey] = useState(chordKey)
+  const [lastOpenedInSession, setLastOpenedInSession] = useState(
+    isOpen && openedInSession,
+  )
+  if (chordKey !== prevChordKey) {
+    setPrevChordKey(chordKey)
+    if (isOpen) {
+      setLastOpenedInSession(openedInSession)
+    }
+  }
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -544,7 +581,12 @@ export function ChordDetailDialog({
   }
 
   const handleCloseAutoFocus = (event: Event) => {
-    if (openedInSession) return
+    const triggerEl = returnFocusToRef?.current
+    if (lastOpenedInSession && triggerEl?.isConnected) {
+      event.preventDefault()
+      triggerEl.focus({ preventScroll: true })
+      return
+    }
     const mainElement = document.getElementById('main-content')
     if (mainElement instanceof HTMLElement) {
       event.preventDefault()

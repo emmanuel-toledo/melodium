@@ -30,9 +30,19 @@ export async function signOutUser(): Promise<void> {
   await firebaseSignOut(auth)
 }
 
+/** Returns `true` when the Firebase Auth SDK currently holds an active user. */
+export function hasCurrentAuthUser(): boolean {
+  return auth.currentUser !== null
+}
+
 /** Subscribes to auth state changes; returns the unsubscribe function. */
 export function subscribeAuth(
   callback: (user: AuthUser | null) => void,
+  onError?: (error: Error) => void,
 ): () => void {
-  return onAuthStateChanged(auth, (user) => callback(mapFirebaseUser(user)))
+  return onAuthStateChanged(
+    auth,
+    (user) => callback(mapFirebaseUser(user)),
+    onError,
+  )
 }

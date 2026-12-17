@@ -24,6 +24,8 @@ import type { ChordSheetFormValues } from '@/features/chord-sheets/types/chordSh
 import { CHORD_SHEET_COPY } from '@/features/chord-sheets/utils/chordSheetConstants'
 import { useSessionStore } from '@/shared/stores/session.store'
 
+import * as chordAudio from '@/shared/utils/chordAudio'
+
 type OnSubmitHandler = (
   input: CreateChordSheetInput,
   values: ChordSheetFormValues,
@@ -94,7 +96,7 @@ function renderForm({
   }
 }
 
-describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
+describe('ChordSheetForm (3-panel collapsible studio)', () => {
   beforeEach(() => {
     localStorage.clear()
     usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
@@ -1772,6 +1774,162 @@ describe('ChordSheetForm (Spec 003 v1.4.0 3-panel collapsible studio)', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       name: 'Sin Ajustar',
       content: 'Am   G\nVerso original editado',
+    })
+  })
+
+  it('disables "+ Insertar" in "En esta hoja" during active visual transposition in Write mode, stops audio & resets Read instrument override on invalid content, closes mobile Metadata Sheet to focus invalid content, and canonicalizes Bb/A# vs G/B voicings', async () => {
+    const user = userEvent.setup()
+    const stopSpy = vi.spyOn(chordAudio, 'stopChordAudio')
+
+    // 1. Desktop: active visual transposition disables "+ Insertar" in "En esta hoja" even in Write mode, while Library remains enabled
+    const desktop = renderForm({
+      mode: 'create',
+      defaultValues: {
+        name: 'Transpuesta',
+        instrument: 'guitar',
+        key: 'Am',
+        tempo: '',
+        capo: '0',
+        content: '[Bb]   [A#]   [G]   [G/B]',
+      },
+    })
+
+    const sidebar = screen.getByRole('complementary', {
+      name: CHORD_SHEET_COPY.chordToolsAriaLabel,
+    })
+
+    // Switch to "En esta hoja" tab (create mode starts on Biblioteca) and verify Bb/A# vs G/B voicing sync
+    await user.click(within(sidebar).getByRole('tab', { name: /En esta hoja/ }))
+    const bbCard = within(sidebar)
+      .getByRole('heading', { name: /^Bb$/ })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    const gCard = within(sidebar)
+      .getByRole('heading', { name: /^G$/ })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    const gbCard = within(sidebar)
+      .getByRole('heading', { name: /^G\/B$/ })
+      .closest('[data-slot="chord-diagram-card"]') as HTMLElement
+    await user.click(
+      within(bbCard).getByRole('button', { name: 'Siguiente posición de Bb' }),
+    )
+    expect(within(bbCard).getByText('2/2')).toBeInTheDocument()
+    await user.click(
+      within(gCard).getByRole('button', { name: 'Siguiente posición de G' }),
+    )
+    expect(within(gCard).getByText('2/3')).toBeInTheDocument()
+    expect(within(gbCard).getByText('1/3')).toBeInTheDocument()
+
+    // Switch to Read, transpose +2 st & switch read view instrument to Piano
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
+    )
+    const switcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    await user.click(within(switcher).getByRole('button', { name: /Piano/ }))
+    expect(
+      within(switcher).getByRole('button', { name: /Piano/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // Return to Write mode while +2 st is active -> "En esta hoja" "+ Insertar" is disabled with hint, while Library "+ Insertar" stays enabled!
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewWriteLabel,
+      }),
+    )
+    expect(
+      within(sidebar).getByText(CHORD_SHEET_COPY.transposeInsertDisabledHint),
+    ).toBeInTheDocument()
+    expect(
+      within(sidebar).getByRole('button', { name: 'Insertar acorde C' }),
+    ).toBeDisabled()
+
+    await user.click(
+      within(sidebar).getByRole('tab', {
+        name: CHORD_SHEET_COPY.chordLibraryTabLabel,
+      }),
+    )
+    expect(
+      within(sidebar).getByRole('button', { name: 'Insertar acorde C' }),
+    ).toBeEnabled()
+
+    // Clear content, switch to Read with Piano override, then submit -> stops audio, switches to Write, and resets Read override back to Guitar!
+    const textarea = screen.getByRole('textbox', { name: /Contenido/ })
+    fireEvent.change(textarea, { target: { value: '   ' } })
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    stopSpy.mockClear()
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.createSubmit }),
+    )
+    expect(stopSpy).toHaveBeenCalled()
+    expect(
+      await screen.findByText(CHORD_SHEET_COPY.validation.contentRequired),
+    ).toBeInTheDocument()
+    // Re-enter Read after adding a chord -> instrument override was reset back to Guitarra
+    fireEvent.change(screen.getByRole('textbox', { name: /Contenido/ }), {
+      target: { value: '[C]' },
+    })
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.contentViewReadLabel,
+      }),
+    )
+    const resetSwitcher = screen.getByRole('group', {
+      name: CHORD_SHEET_COPY.viewInstrumentGroupLabel,
+    })
+    expect(
+      within(resetSwitcher).getByRole('button', { name: /Guitarra/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    desktop.unmount()
+    stopSpy.mockRestore()
+
+    // 2. Mobile < lg: invalid content while Metadata Sheet is open closes Metadata Sheet & focuses Textarea!
+    mockViewport('mobile')
+    renderForm({
+      mode: 'create',
+      defaultValues: {
+        name: 'Hoja Móvil',
+        instrument: 'guitar',
+        key: 'none',
+        tempo: '',
+        capo: '0',
+        content: '',
+      },
+    })
+
+    await user.click(
+      document.querySelector(
+        '[data-slot="toggle-metadata-panel"]',
+      ) as HTMLElement,
+    )
+    expect(await screen.findByRole('dialog')).toHaveAttribute(
+      'data-side',
+      'right',
+    )
+
+    // Submit form directly (e.g., pressing Enter inside Nombre while Metadata Sheet is open and Contenido is blank)
+    const mobileName = within(screen.getByRole('dialog')).getByLabelText(
+      /Nombre/,
+    )
+    await user.type(mobileName, '{Enter}')
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: /Contenido/ })).toHaveFocus()
     })
   })
 })
