@@ -83,7 +83,6 @@ export function ChordTheoryStrip({ theory }: ChordTheoryStripProps) {
             <span
               key={`interval-${interval.degree}`}
               title={`${interval.spanishName} (${interval.note})`}
-              aria-label={`${interval.degree}: ${interval.spanishName} (${interval.note})`}
               className={cn(
                 'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs',
                 interval.isRoot
@@ -92,7 +91,8 @@ export function ChordTheoryStrip({ theory }: ChordTheoryStripProps) {
               )}
             >
               <span className="font-mono font-semibold">{interval.degree}</span>
-              <span className="hidden text-[11px] text-muted-foreground sm:inline">
+              <span className="sr-only sm:not-sr-only sm:inline sm:text-[11px] sm:text-muted-foreground">
+                {' '}
                 · {interval.spanishName}
               </span>
             </span>

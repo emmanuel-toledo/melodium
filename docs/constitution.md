@@ -1,7 +1,7 @@
 # Melodium Constitution
 
-**Version:** 1.0.0
-**Last amended:** 2026-11-26
+**Version:** 1.2.0
+**Last amended:** 2026-12-16
 
 ## 1. Purpose
 This constitution defines the non-negotiable principles governing Melodium. It applies to all code, specs, and decisions. Amendments require explicit user approval.
@@ -9,7 +9,7 @@ This constitution defines the non-negotiable principles governing Melodium. It a
 ## 2. Product Principles
 - Musician-first: attractive, responsive, creative UI tailored to musicians.
 - Theme: dual (light/dark) with system preference as default; user can override.
-- Color palette: creative/vibrant, chosen by design (no fixed brand hex yet).
+- Color palette: 5 curated creative/vibrant OKLCH accent palettes verified for WCAG 2.2 AA contrast in light and dark themes (`Violeta Estudio` as default and Melodium's official `/login` identity; user-selectable across authenticated surfaces).
 - Typography: modern sans for UI + a creative display face for headings; monospace for chord sheets.
 - Accessibility is not optional (WCAG 2.2 baseline).
 - Mobile-first responsive design.
@@ -23,9 +23,12 @@ This constitution defines the non-negotiable principles governing Melodium. It a
 - No secrets in repo; Firebase config via environment variables.
 
 ## 4. Spec Governance
-- Specs live in `specs/` and are the source of intent.
+- Specs live in `specs/` as living documentation organized by module and feature:
+  - `specs/<module>/module.md` defines module context, architectural boundaries, shared data contracts, and security rules.
+  - `specs/<module>/features/<feature>/{spec.md, plan.md, tasks.md}` defines what a feature must do (`spec.md`), how it is implemented (`plan.md`), and its verifiable task breakdown (`tasks.md`).
+- Cross-cutting changes that span multiple modules or features must update every affected `module.md` and feature spec in lockstep rather than creating standalone chronological patch specs.
 - Any design or code that alters a spec must update the spec (with user approval) to stay aligned.
-- A spec is "done" only when:
+- A feature spec is "done" only when:
   1. All unit (Vitest) and E2E (Playwright) tests pass.
   2. Coverage ≥ 90%.
   3. Explicit user sign-off.
@@ -55,3 +58,5 @@ This constitution defines the non-negotiable principles governing Melodium. It a
 
 ## Changelog
 - 1.0.0 — Initial constitution.
+- 1.1.0 — Codify module-and-feature living spec structure (`module.md` + `features/<feature>/{spec.md, plan.md, tasks.md}`) and lockstep cross-cutting updates in §4 Spec Governance.
+- 1.2.0 — Codify Melodium's 5 curated WCAG 2.2 AA OKLCH accent palettes (`Violeta Estudio` default and official `/login` identity) in §2 Product Principles.

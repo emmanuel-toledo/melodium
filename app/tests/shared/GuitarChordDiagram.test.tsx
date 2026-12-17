@@ -10,7 +10,7 @@ import {
 } from '@/shared/stores/preferences.store'
 import { resolveChordDiagram } from '@/shared/utils/chordCatalog'
 
-describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)', () => {
+describe('GuitarChordDiagram & ChordDiagramCard', () => {
   it('renders open voicing at capo 0 with standard nut bar, uniform viewBox, finger numerals, and Spanish aria-label', async () => {
     const g = resolveChordDiagram('G').definition!
     const { container } = render(
@@ -137,7 +137,33 @@ describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)
     expect(svg).toHaveAttribute('data-fret-rows', '5')
   })
 
-  describe('left-handed mirroring & ChordDiagramCard controls (Spec 007 / Spec 009 FR-5)', () => {
+  it('sanitizes non-finite and negative capo values to 0 without rendering NaN or broken bars', () => {
+    const g = resolveChordDiagram('G').definition!
+    for (const badCapo of [Number.NaN, Number.POSITIVE_INFINITY, -2]) {
+      const { container, unmount } = render(
+        <GuitarChordDiagram
+          displaySymbol="G"
+          canonicalSymbol={g.symbol}
+          voicing={g.voicings[0]}
+          capo={badCapo}
+        />,
+      )
+
+      const svg = screen.getByRole('img', {
+        name: /Diagrama de guitarra para G \(Abierta\)$/,
+      })
+      expect(svg.getAttribute('aria-label')).not.toContain('NaN')
+      expect(
+        container.querySelector('[data-slot="chord-nut-bar"]'),
+      ).toBeInTheDocument()
+      expect(
+        container.querySelector('[data-slot="chord-capo-bar"]'),
+      ).not.toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  describe('left-handed mirroring & ChordDiagramCard controls', () => {
     beforeEach(() => {
       usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
     })
@@ -270,6 +296,7 @@ describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)
       })
       await user.click(inspectButton)
       expect(onInspect).toHaveBeenCalledTimes(1)
+      expect(onInspect).toHaveBeenCalledWith(inspectButton)
 
       await user.click(
         screen.getByRole('button', { name: 'Siguiente posición de Bb' }),
@@ -299,12 +326,12 @@ describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)
       expect(await axe(container)).toHaveNoViolations()
     })
 
-    it('omits Play and Inspect buttons cleanly when definition is null (unavailable chord)', async () => {
+    it('omits Play, Inspect, and bogus "Suena como" when definition is null and symbol is unparseable', async () => {
       const { container } = render(
         <ChordDiagramCard
-          displaySymbol="C13b9"
+          displaySymbol="???"
           definition={null}
-          capo={0}
+          capo={2}
           voicingIndex={0}
           onPlayAudio={vi.fn()}
           onInspect={vi.fn()}
@@ -312,12 +339,30 @@ describe('GuitarChordDiagram & ChordDiagramCard (Spec 003 / Spec 007 / Spec 009)
       )
 
       expect(screen.getByText('Diagrama no disponible')).toBeInTheDocument()
+      expect(screen.queryByText(/Suena como/)).not.toBeInTheDocument()
       expect(
         container.querySelector('[data-slot="chord-audio-button"]'),
       ).toBeNull()
       expect(
         container.querySelector('[data-slot="chord-inspect-button"]'),
       ).toBeNull()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('renders Capo > 0 "Suena como" cue and Guitar base-fallback label when capo > 0 & isBaseFallback', async () => {
+      const def = resolveChordDiagram('G/B', 'guitar')
+      const { container } = render(
+        <ChordDiagramCard
+          displaySymbol="G/B"
+          definition={def.definition}
+          isBaseFallback={def.isBaseFallback}
+          capo={2}
+          voicingIndex={0}
+        />,
+      )
+
+      expect(screen.getByText('Suena como A/C#')).toBeInTheDocument()
+      expect(screen.getByText('Digitación base')).toBeInTheDocument()
       expect(await axe(container)).toHaveNoViolations()
     })
   })

@@ -11,11 +11,20 @@ export function getTimeGreeting(date: Date): string {
   return 'Buenas noches'
 }
 
-/** Extracts the trimmed first whitespace-delimited token from `displayName`. */
+const UNICODE_LETTER = /\p{L}/u
+const EDGE_NON_LETTER_OR_DIGIT = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
+
+/** Extracts the first alphabetic whitespace-delimited token from `displayName`, stripping outer punctuation. */
 export function extractFirstName(displayName: string | null): string | null {
-  const trimmed = displayName?.trim() ?? ''
+  const trimmed = displayName?.trim().normalize('NFC') ?? ''
   if (!trimmed) return null
-  return trimmed.split(/\s+/)[0]
+  for (const rawToken of trimmed.split(/\s+/)) {
+    const cleaned = rawToken.replace(EDGE_NON_LETTER_OR_DIGIT, '')
+    if (cleaned && UNICODE_LETTER.test(cleaned)) {
+      return cleaned
+    }
+  }
+  return null
 }
 
 /** Builds the personalized greeting with clean comma-free fallback (FR-3, EC-1). */

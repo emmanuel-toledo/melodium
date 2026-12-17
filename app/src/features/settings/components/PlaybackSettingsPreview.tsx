@@ -259,7 +259,12 @@ export function PlaybackSettingsPreview({
                         {block.chords.map((chord) => (
                           <span
                             key={chord}
-                            className="inline-flex items-center rounded-md bg-primary/14 px-[0.45em] py-[0.05em] text-[0.88em] font-bold text-primary dark:bg-primary/22"
+                            className={cn(
+                              'inline-flex items-center rounded-md px-[0.45em] py-[0.05em] text-[0.88em] font-bold text-primary',
+                              isActive
+                                ? 'border border-primary/35 bg-background/95 dark:bg-background'
+                                : 'bg-primary/14 dark:bg-primary/22',
+                            )}
                           >
                             {chord}
                           </span>

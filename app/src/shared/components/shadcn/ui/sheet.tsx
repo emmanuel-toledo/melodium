@@ -78,8 +78,8 @@ function SheetContent({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
-              className="absolute top-3.5 right-3.5 rounded-full"
+              size="icon"
+              className="absolute top-2 right-2 size-11 rounded-full"
             >
               <XIcon aria-hidden="true" />
               <span className="sr-only">Cerrar</span>

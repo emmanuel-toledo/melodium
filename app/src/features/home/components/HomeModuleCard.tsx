@@ -58,7 +58,7 @@ export function HomeModuleCard({
   const sharedClassName = cn(
     'group relative flex h-full w-full scroll-mt-20 flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 text-left transition-all duration-200',
     'cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    'motion-reduce:transition-none motion-reduce:transform-none',
+    'motion-reduce:transition-none motion-reduce:translate-none motion-reduce:transform-none',
     isHero
       ? 'min-h-56 text-white shadow-xl shadow-primary/20 ring-1 ring-white/15 hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-primary/25 active:translate-y-0'
       : isActive
@@ -126,7 +126,7 @@ export function HomeModuleCard({
         <span className="relative flex w-full flex-wrap items-center justify-between gap-3">
           {item.decorativePreview !== undefined && (
             <span
-              aria-hidden="true"
+              aria-hidden={item.decorativePreviewAriaHidden ? 'true' : undefined}
               className={cn(
                 'inline-flex w-fit items-center rounded-xl px-3.5 py-2 font-mono text-xs font-semibold tracking-wider ring-1',
                 isHero
@@ -141,7 +141,7 @@ export function HomeModuleCard({
             <span
               aria-hidden="true"
               className={cn(
-                'inline-flex size-9 items-center justify-center rounded-full ring-1 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none',
+                'inline-flex size-9 items-center justify-center rounded-full ring-1 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:translate-none motion-reduce:transform-none',
                 isHero
                   ? 'bg-white/15 text-white ring-white/25'
                   : 'bg-primary/10 text-primary ring-primary/25',
@@ -177,7 +177,6 @@ export function HomeModuleCard({
       type="button"
       disabled={disabled}
       onClick={() => onSelect?.(item)}
-      style={sharedStyle}
       className={cn(
         sharedClassName,
         'disabled:pointer-events-none disabled:opacity-60',

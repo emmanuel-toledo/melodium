@@ -160,8 +160,8 @@ function ChordSheetPlaybackSession({
         ? navState.viewInstrument
         : null,
     )
-  const [transposeSemitones, setTransposeSemitones] = useState<number>(
-    navState.transposeSemitones,
+  const [transposeSemitones, setTransposeSemitones] = useState<number>(() =>
+    hasChords ? navState.transposeSemitones : 0,
   )
   const [voicingBySymbol, setVoicingBySymbol] = useState<
     Record<string, number>
@@ -182,8 +182,10 @@ function ChordSheetPlaybackSession({
 
   const topBarElRef = useRef<HTMLElement | null>(null)
   const lastTopBarHeightRef = useRef<number>(0)
+  const shouldCompensateControlsRef = useRef<boolean>(false)
   const pendingFocusTargetRef = useRef<'show' | 'hide' | null>(null)
   const pendingInstrumentRafRef = useRef<number | null>(null)
+  const pendingLayoutRafRef = useRef<number | null>(null)
   const pendingInstrumentCompensationRef = useRef<{
     baseTopBarHeight: number
     shouldCompensate: boolean
@@ -269,7 +271,7 @@ function ChordSheetPlaybackSession({
     }
   }
 
-  // Stable session-unmount cleanup for in-flight instrument-switch compensation rAF (`EC-20`).
+  // Stable session-unmount cleanup for in-flight layout & instrument-switch rAFs (`EC-20`).
   const sessionCleanupRef = useCallback((node: HTMLElement | null) => {
     if (!node) return undefined
     return () => {
@@ -280,9 +282,33 @@ function ChordSheetPlaybackSession({
         cancelAnimationFrame(pendingInstrumentRafRef.current)
         pendingInstrumentRafRef.current = null
       }
+      if (
+        pendingLayoutRafRef.current !== null &&
+        typeof cancelAnimationFrame === 'function'
+      ) {
+        cancelAnimationFrame(pendingLayoutRafRef.current)
+        pendingLayoutRafRef.current = null
+      }
       pendingInstrumentCompensationRef.current = null
     }
   }, [])
+
+  const scheduleLayoutRecalc = () => {
+    if (typeof requestAnimationFrame !== 'function') {
+      engine.recalculateLayout()
+      return
+    }
+    if (
+      pendingLayoutRafRef.current !== null &&
+      typeof cancelAnimationFrame === 'function'
+    ) {
+      cancelAnimationFrame(pendingLayoutRafRef.current)
+    }
+    pendingLayoutRafRef.current = requestAnimationFrame(() => {
+      pendingLayoutRafRef.current = null
+      engine.recalculateLayout()
+    })
+  }
 
   // Ephemeral Detail round-trip handoff registered on mount (before Detail renders on exit),
   // pruned automatically if browser navigation leaves `/play` for any non-Detail route,
@@ -333,11 +359,14 @@ function ChordSheetPlaybackSession({
 
   const handleTogglePlay = () => {
     if (blocksResult.hiddenChordsOnlySheet) return
+    const wasPlaying = engine.getSnapshot().isPlaying
     const nowPlaying = engine.togglePlay()
     if (nowPlaying) {
       setAnnouncement(CHORD_SHEET_COPY.playbackStatus.started)
-    } else if (snapshot.isPlaying) {
+    } else if (wasPlaying) {
       setAnnouncement(CHORD_SHEET_COPY.playbackStatus.paused)
+    } else {
+      setAnnouncement(CHORD_SHEET_COPY.playbackStatus.alreadyFitsScreen)
     }
   }
 
@@ -456,9 +485,7 @@ function ChordSheetPlaybackSession({
           ? CHORD_SHEET_COPY.playbackStatus.diagramsShown
           : CHORD_SHEET_COPY.playbackStatus.diagramsHidden,
       )
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => engine.recalculateLayout())
-      }
+      scheduleLayoutRecalc()
       return
     }
     const nextOpen = !mobileDiagramsOpen
@@ -493,25 +520,25 @@ function ChordSheetPlaybackSession({
         ? CHORD_SHEET_COPY.playbackStatus.chordsShown
         : CHORD_SHEET_COPY.playbackStatus.chordsHidden,
     )
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => engine.recalculateLayout())
-    }
+    scheduleLayoutRecalc()
   }
 
   const handleShowChordsCta = () => {
     setSessionShowChords(true)
     setAnnouncement(CHORD_SHEET_COPY.playbackStatus.chordsShown)
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => engine.recalculateLayout())
-    }
+    scheduleLayoutRecalc()
+  }
+
+  const applySessionFontScale = (nextScale: ReaderFontScale) => {
+    setSessionFontScale(nextScale)
+    engine.setSessionFontScale(nextScale, { recalculate: false })
+    scheduleLayoutRecalc()
   }
 
   const handleDecreaseFontScale = () => {
     const idx = READER_FONT_SCALES.findIndex((item) => item.id === fontScale)
     const nextIdx = Math.max(0, (idx === -1 ? 1 : idx) - 1)
-    const nextScale = READER_FONT_SCALES[nextIdx].id
-    setSessionFontScale(nextScale)
-    engine.setSessionFontScale(nextScale)
+    applySessionFontScale(READER_FONT_SCALES[nextIdx].id)
   }
 
   const handleIncreaseFontScale = () => {
@@ -520,14 +547,11 @@ function ChordSheetPlaybackSession({
       READER_FONT_SCALES.length - 1,
       Math.max(0, idx) + 1,
     )
-    const nextScale = READER_FONT_SCALES[nextIdx].id
-    setSessionFontScale(nextScale)
-    engine.setSessionFontScale(nextScale)
+    applySessionFontScale(READER_FONT_SCALES[nextIdx].id)
   }
 
   const handleResetFontScale = () => {
-    setSessionFontScale(DEFAULT_READER_FONT_SCALE)
-    engine.setSessionFontScale(DEFAULT_READER_FONT_SCALE)
+    applySessionFontScale(DEFAULT_READER_FONT_SCALE)
   }
 
   const handleTopBarRef = useCallback((node: HTMLElement | null) => {
@@ -535,6 +559,13 @@ function ChordSheetPlaybackSession({
   }, [])
 
   const handleHideControls = () => {
+    const { scrollTop, maxScrollTop } = engine.getScrollMetrics()
+    const currentSnap = engine.getSnapshot()
+    const isAtTopOrEnd =
+      scrollTop <= 1 ||
+      currentSnap.isAtEnd ||
+      (maxScrollTop > 1 && scrollTop >= maxScrollTop - 1)
+    shouldCompensateControlsRef.current = !isAtTopOrEnd
     lastTopBarHeightRef.current = measureTopBarHeight()
     pendingFocusTargetRef.current = 'show'
     setControlsHidden(true)
@@ -551,7 +582,7 @@ function ChordSheetPlaybackSession({
     (node: HTMLButtonElement | null) => {
       if (!node || pendingFocusTargetRef.current !== 'show') return
       pendingFocusTargetRef.current = null
-      if (lastTopBarHeightRef.current > 0) {
+      if (shouldCompensateControlsRef.current && lastTopBarHeightRef.current > 0) {
         engine.adjustScrollTopBy(-lastTopBarHeightRef.current)
       }
       node.focus({ preventScroll: true })
@@ -564,9 +595,8 @@ function ChordSheetPlaybackSession({
       if (!node || pendingFocusTargetRef.current !== 'hide') return
       pendingFocusTargetRef.current = null
       // Prefer measuring the newly mounted top bar so orientation changes while hidden
-      // (`< 640px` <-> `>= 640px`) compensate using the true current height (`FR-6`, `EC-20`).
-      // Resolve via `node.closest(...)` first because React invokes child ref callbacks
-      // (`hideButtonRef`) before parent ref callbacks (`barRef`).
+      // (`< 640px` <-> `>= 640px`) compensate using the true current height, while
+      // guarding top (`scrollTop === 0`) and bottom (`isAtEnd`) boundaries.
       const topBarNode =
         node.closest<HTMLElement>('[data-slot="playback-top-bar"]') ??
         topBarElRef.current
@@ -576,7 +606,13 @@ function ChordSheetPlaybackSession({
           0,
       )
       const barHeight = currentTopBarHeight || lastTopBarHeightRef.current
-      if (barHeight > 0) {
+      const { scrollTop, maxScrollTop } = engine.getScrollMetrics()
+      const currentSnap = engine.getSnapshot()
+      const isAtTopOrEnd =
+        scrollTop <= 1 ||
+        currentSnap.isAtEnd ||
+        (maxScrollTop > 1 && scrollTop >= maxScrollTop - 1)
+      if (barHeight > 0 && !isAtTopOrEnd) {
         engine.adjustScrollTopBy(barHeight)
       }
       node.focus({ preventScroll: true })
@@ -585,7 +621,6 @@ function ChordSheetPlaybackSession({
   )
 
   const isHiddenChordsOnly = blocksResult.hiddenChordsOnlySheet
-  const isCurrentlyPlaying = snapshot.isPlaying
   const isMobileDiagramsOpen = !isDesktop && hasChords && mobileDiagramsOpen
 
   // WCAG 2.2 Level A SC 2.1.4-compliant keyboard listener (`Space` + `Escape` only, zero single-letter shortcuts).
@@ -610,7 +645,13 @@ function ChordSheetPlaybackSession({
         }
 
         if (event.key === ' ' || event.code === 'Space') {
-          if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+          if (
+            event.repeat ||
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey
+          ) {
             return
           }
           const target = event.target as HTMLElement | null
@@ -619,11 +660,14 @@ function ChordSheetPlaybackSession({
           }
           event.preventDefault()
           if (isHiddenChordsOnly) return
+          const wasPlaying = engine.getSnapshot().isPlaying
           const nowPlaying = engine.togglePlay()
           if (nowPlaying) {
             setAnnouncement(CHORD_SHEET_COPY.playbackStatus.started)
-          } else if (isCurrentlyPlaying) {
+          } else if (wasPlaying) {
             setAnnouncement(CHORD_SHEET_COPY.playbackStatus.paused)
+          } else {
+            setAnnouncement(CHORD_SHEET_COPY.playbackStatus.alreadyFitsScreen)
           }
         }
       }
@@ -636,7 +680,6 @@ function ChordSheetPlaybackSession({
     [
       controlsHidden,
       engine,
-      isCurrentlyPlaying,
       isHiddenChordsOnly,
       isMobileDiagramsOpen,
       setAnnouncement,
@@ -811,12 +854,39 @@ export function ChordSheetPlaybackPage() {
   const isNotFoundOrDenied =
     isError && (error.status === 403 || error.status === 404)
 
-  const fallbackBackTo = sanitizePlaybackReturnTo(
+  const rawStateObj =
     typeof location.state === 'object' && location.state !== null
-      ? (location.state as { returnTo?: unknown }).returnTo
-      : undefined,
+      ? (location.state as { returnTo?: unknown; fromSearch?: unknown })
+      : undefined
+  const fallbackBackTo = sanitizePlaybackReturnTo(
+    rawStateObj?.returnTo,
     CHORD_SHEETS_ROUTES.list,
   )
+  const fallbackExitState: ChordSheetNavState | undefined =
+    typeof rawStateObj?.fromSearch === 'string' &&
+    rawStateObj.fromSearch.startsWith('?')
+      ? { fromSearch: rawStateObj.fromSearch }
+      : undefined
+  const notFoundBackTo = fallbackExitState
+    ? `${CHORD_SHEETS_ROUTES.list}${fallbackExitState.fromSearch}`
+    : CHORD_SHEETS_ROUTES.list
+
+  const notFoundCleanupRef = useCallback((node: HTMLDivElement | null) => {
+    if (node) {
+      clearPlaybackDetailReturnState()
+    }
+  }, [])
+
+  if (isNotFoundOrDenied) {
+    return (
+      <div
+        ref={notFoundCleanupRef}
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-4 py-8"
+      >
+        <ChordSheetNotFound backTo={notFoundBackTo} />
+      </div>
+    )
+  }
 
   if (sheet) {
     return (
@@ -835,12 +905,11 @@ export function ChordSheetPlaybackPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-4 py-8">
-      {isNotFoundOrDenied ? (
-        <ChordSheetNotFound backTo={fallbackBackTo} />
-      ) : isError ? (
+      {isError ? (
         <div className="flex flex-col gap-4">
           <Link
             to={fallbackBackTo}
+            state={fallbackExitState}
             className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -851,7 +920,7 @@ export function ChordSheetPlaybackPage() {
             <AlertCircle aria-hidden="true" />
             <AlertTitle>{CHORD_SHEET_COPY.detailLoadError}</AlertTitle>
             <AlertDescription className="mt-2 flex flex-col items-start gap-3">
-              <span>Revisa tu conexión e intenta de nuevo.</span>
+              <span>{error?.message || 'Revisa tu conexión e intenta de nuevo.'}</span>
               <Button
                 type="button"
                 variant="outline"

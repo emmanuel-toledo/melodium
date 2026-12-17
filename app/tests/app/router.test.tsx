@@ -21,7 +21,7 @@ import { queryClient } from '@/app/queryClient'
 import { router } from '@/routes/app.router'
 import { useSessionStore } from '@/shared/stores/session.store'
 
-describe('app router (composición)', () => {
+describe('app router composition', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     queryClient.clear()
@@ -41,7 +41,7 @@ describe('app router (composición)', () => {
     await router.navigate('/login')
   })
 
-  it('AC-1: / sin sesión redirige a /login y omite el menú lateral del portal', async () => {
+  it('AC-1: unauthenticated / redirects to /login and omits portal sidebar', async () => {
     await router.navigate('/')
     render(<App />)
 
@@ -55,14 +55,14 @@ describe('app router (composición)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('Spec 003 AC-2: /chord-sheets sin sesión redirige a /login', async () => {
+  it('unauthenticated /chord-sheets redirects to /login', async () => {
     await router.navigate('/chord-sheets')
     render(<App />)
 
     await waitFor(() => expect(window.location.pathname).toBe('/login'))
   })
 
-  it('Spec 007 AC-1: /settings sin sesión redirige a /login y con sesión monta SettingsPage', async () => {
+  it('unauthenticated /settings redirects to /login and authenticated /settings mounts SettingsPage', async () => {
     await router.navigate('/settings')
     const { unmount } = render(<App />)
 
@@ -86,7 +86,7 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('Spec 009 AC-1: /chord-library sin sesión redirige a /login y con sesión monta Biblioteca de acordes', async () => {
+  it('unauthenticated /chord-library redirects to /login and authenticated /chord-library mounts Biblioteca de acordes', async () => {
     await router.navigate('/chord-library')
     const { unmount } = render(<App />)
 
@@ -113,7 +113,7 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('AC-5: / con sesión muestra el home dentro del shell del portal sin volver a iniciar sesión', async () => {
+  it('AC-5: authenticated / renders Home inside portal shell without re-authenticating', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
@@ -133,7 +133,7 @@ describe('app router (composición)', () => {
     expect(window.location.pathname).toBe('/')
   })
 
-  it('Spec 003 FR-1/FR-7: /chord-sheets con sesión monta bajo NuqsAdapter', async () => {
+  it('authenticated /chord-sheets mounts under NuqsAdapter', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
@@ -151,7 +151,7 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('Spec 003 EC-16: /chord-sheets/new/edit renderiza estado neutro no encontrado y /chord-sheets/foo/bar muestra 404', async () => {
+  it('/chord-sheets/new/edit renders neutral not-found state and /chord-sheets/foo/bar renders 404', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
@@ -176,7 +176,7 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('FR-3: /login con sesión redirige a /', async () => {
+  it('FR-3: authenticated /login redirects to /', async () => {
     useSessionStore.setState({
       isAuthenticated: true,
       profile: {
@@ -195,8 +195,8 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('muestra la página 404 para rutas desconocidas', async () => {
-    await router.navigate('/ruta-que-no-existe')
+  it('renders 404 page for unknown routes', async () => {
+    await router.navigate('/unknown-route')
     render(<App />)
 
     expect(
@@ -204,7 +204,7 @@ describe('app router (composición)', () => {
     ).toBeInTheDocument()
   })
 
-  it('FR-8: el toggle de tema está disponible en todas las rutas', async () => {
+  it('FR-8: exposes ThemeToggle on public routes', async () => {
     await router.navigate('/login')
     render(<App />)
 

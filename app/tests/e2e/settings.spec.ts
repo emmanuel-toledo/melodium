@@ -23,8 +23,8 @@ async function signInWithEmulator(
   await popup.waitForEvent('close')
 }
 
-test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
-  test('AC-1..AC-10: full theme cards, accent sync, left-handed chord diagrams, tri-state panels, Firestore reload hydration, reset, and /login violet preservation', async ({
+test.describe('Settings — Preferences & Sync (E2E + Firebase Emulators)', () => {
+  test('theme cards <-> ThemeToggle sync, cross-page accent sync, left-handed diagrams, tri-state panels, Firestore reload hydration, reset, /login violet, and User A -> User B isolation', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -62,16 +62,26 @@ test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
       page.getByRole('heading', { level: 1, name: 'Configuración' }),
     ).toBeVisible()
 
-    // AC-3: Theme cards sync bidirectionally with ThemeToggle + meta theme-color
+    // Theme cards sync bidirectionally with ThemeToggle + meta theme-color
     await page.getByRole('radio', { name: /modo noche/i }).click()
     await expect(page.locator('html')).toHaveClass(/dark/)
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
       'content',
       '#171717',
     )
-    await expect(
-      page.getByRole('button', { name: /actual: modo noche/i }),
-    ).toBeVisible()
+    const themeToggle = page.getByRole('button', {
+      name: /actual: modo noche/i,
+    })
+    await expect(themeToggle).toBeVisible()
+
+    // Clicking ThemeToggle updates the active ThemePreferenceCards radio selection (dark -> system -> light -> dark)
+    await themeToggle.click()
+    await expect(page.getByRole('radio', { name: /sistema/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await page.getByRole('radio', { name: /modo noche/i }).click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
 
     // AC-4: Select Ámbar Vintage accent -> data-accent updates immediately
     await page.getByRole('radio', { name: 'Ámbar Vintage' }).click()
@@ -95,8 +105,9 @@ test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
     await detailRow.getByRole('radio', { name: 'Abierto' }).click()
     await expect(page.getByText('Sincronizado')).toBeVisible()
 
-    // Verify preferences propagate to Detail page (mirrored guitar SVG + 119% scale)
+    // Verify preferences propagate cross-page to Detail (accent, mirrored guitar SVG & 119% scale)
     await page.goto(detailUrl)
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'amber')
     await expect(
       page.locator('[data-slot="guitar-chord-diagram"]').first(),
     ).toHaveAttribute('data-left-handed', 'true')
@@ -133,7 +144,8 @@ test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
       page.getByRole('heading', { level: 2, name: 'Cuenta y restablecimiento' }),
     ).toBeFocused()
 
-    // AC-4 / EC-2: Select Coral, sign out -> /login reverts cleanly to official Melodium violet
+    // Select Coral + Dark, sign out -> /login reverts cleanly to official Melodium violet
+    await page.getByRole('radio', { name: /modo noche/i }).click()
     await page.getByRole('radio', { name: 'Coral Escenario' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-accent', 'coral')
     await expect(page.getByText('Sincronizado')).toBeVisible()
@@ -144,6 +156,25 @@ test.describe('007 Platform Configuration (E2E + Firebase Emulators)', () => {
       .click()
     await expect(page).toHaveURL(/\/login$/)
     await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet')
+
+    // User A -> User B isolation: brand-new User B signs in without inheriting User A's Coral accent or Dark theme
+    const userBEmail = `settings.userb.${Date.now()}@example.com`
+    await signInWithEmulator(page, userBEmail, 'Diego Salas')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet')
+
+    await page
+      .getByRole('complementary', { name: 'Menú lateral' })
+      .getByRole('link', { name: 'Configuración' })
+      .click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('radio', { name: /sistema/i })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect(
+      page.getByRole('radio', { name: 'Violeta Estudio' }),
+    ).toHaveAttribute('aria-checked', 'true')
   })
 
   test('EC-21: mobile 320×640 reflow with 138% scale has zero horizontal page overflow', async ({

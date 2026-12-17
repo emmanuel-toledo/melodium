@@ -113,7 +113,7 @@ function renderDetailPage(
   }
 }
 
-describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
+describe('ChordSheetDetailPage (Live Reading Studio)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
@@ -220,6 +220,11 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
       within(popover).getByText(CHORD_SHEET_COPY.detailInfoNoChords),
     ).toBeInTheDocument()
 
+    // Audit full document.body while portal Info popover is open
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+
     await user.keyboard('{Escape}')
     await waitFor(() => {
       expect(
@@ -282,6 +287,10 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
       within(modal).getByRole('button', { name: 'Siguiente posición de G' }),
     )
     expect(within(modal).getByText('2/3')).toBeInTheDocument()
+    // Audit full document.body while portal ChordDiagramModal is open
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
     await user.keyboard('{Escape}')
     await waitFor(() => {
       expect(
@@ -306,10 +315,10 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     ).toHaveTextContent('+2 st')
     expect(
       container.querySelector('[data-slot="detail-key-badge"]'),
-    ).toHaveTextContent('Tonalidad: EmF#m')
+    ).toHaveTextContent('Tonalidad: Em a F#m')
     expect(
       container.querySelector('[data-slot="detail-transpose-key-preview"]'),
-    ).toHaveTextContent('EmF#m')
+    ).toHaveTextContent('Em a F#m')
     expect(
       within(aside).getByText('Vista transpuesta (+2 st)'),
     ).toBeInTheDocument()
@@ -491,6 +500,10 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
       within(drawer).queryByRole('button', { name: /Insertar/ }),
     ).not.toBeInTheDocument()
 
+    // Audit full document.body while portal mobile Sheet drawer is open
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
     expect(await axe(container)).toHaveNoViolations()
 
     await user.keyboard('{Escape}')
@@ -729,10 +742,10 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     // Chords and key adapt +7 semitones: [Am] -> [Em], [G] -> [D], [G/B] -> [D/F#]
     expect(
       container.querySelector('[data-slot="detail-key-badge"]'),
-    ).toHaveTextContent('Tonalidad: AmEm')
+    ).toHaveTextContent('Tonalidad: Am a Em')
     expect(
       container.querySelector('[data-slot="detail-transpose-key-preview"]'),
-    ).toHaveTextContent('AmEm')
+    ).toHaveTextContent('Am a Em')
     expect(
       container.querySelector('[data-slot="detail-capo-adapted-badge"]'),
     ).toHaveTextContent('Adaptado al tono real (capo 7)')
@@ -1049,5 +1062,68 @@ describe('ChordSheetDetailPage (Spec 006 Live Reading Studio)', () => {
     expect(
       within(aside).queryByRole('heading', { level: 3, name: 'F' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('transitions immediately to neutral ChordSheetNotFound on remote 404 refetch, dismisses hovercard on window Escape, and passes document.body axe', async () => {
+    mockViewport('xl')
+    getMock
+      .mockResolvedValueOnce(SHEET_WITH_CHORDS)
+      .mockRejectedValueOnce({ status: 404, message: 'Deleted remotely' })
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const router = createMemoryRouter(
+      [
+        { path: '/chord-sheets/:chordSheetId', element: <ChordSheetDetailPage /> },
+      ],
+      {
+        initialEntries: [
+          {
+            pathname: '/chord-sheets/cs-1',
+            state: { fromSearch: '?q=lamento' },
+          },
+        ],
+      },
+    )
+
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Lamento Boliviano' }),
+    ).toBeInTheDocument()
+
+    // Open hovercard via mouse pointerEnter, blur focus away to body, and dismiss via window Escape
+    const gBtn = screen
+      .getAllByRole('button', { name: CHORD_SHEET_COPY.readerChordAriaLabel('G') })
+      .at(0)!
+    fireEvent.pointerEnter(gBtn, { pointerType: 'mouse' })
+    expect(
+      document.querySelector('[data-slot="chord-preview-hover-card"]'),
+    ).toBeInTheDocument()
+
+    gBtn.blur()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      document.querySelector('[data-slot="chord-preview-hover-card"]'),
+    ).not.toBeInTheDocument()
+
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+
+    // Simulate remote deletion refetch -> isNotFoundOrDenied takes precedence over stale cached sheet
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['chord-sheets'] })
+    })
+    expect(
+      await screen.findByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeInTheDocument()
   })
 })

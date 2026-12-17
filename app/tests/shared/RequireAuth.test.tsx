@@ -11,9 +11,9 @@ function renderGuard(isAuthenticated: boolean, loading: boolean) {
       {
         path: '/',
         element: <RequireAuth />,
-        children: [{ index: true, element: <p>Contenido privado</p> }],
+        children: [{ index: true, element: <p>Private content</p> }],
       },
-      { path: '/login', element: <p>Pantalla de login</p> },
+      { path: '/login', element: <p>Login screen</p> },
     ],
     { initialEntries: ['/'] },
   )
@@ -30,25 +30,25 @@ describe('RequireAuth', () => {
     })
   })
 
-  it('muestra un estado de carga mientras se resuelve la sesión', () => {
+  it('shows loading status while auth session is resolving', () => {
     renderGuard(false, true)
 
     expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.getByText('Cargando sesión…')).toBeInTheDocument()
-    expect(screen.queryByText('Pantalla de login')).not.toBeInTheDocument()
+    expect(screen.queryByText('Login screen')).not.toBeInTheDocument()
   })
 
-  it('FR-2: redirige a /login si no está autenticado', () => {
+  it('FR-2: redirects to /login when unauthenticated', () => {
     renderGuard(false, false)
 
-    expect(screen.getByText('Pantalla de login')).toBeInTheDocument()
-    expect(screen.queryByText('Contenido privado')).not.toBeInTheDocument()
+    expect(screen.getByText('Login screen')).toBeInTheDocument()
+    expect(screen.queryByText('Private content')).not.toBeInTheDocument()
   })
 
-  it('renderiza la ruta protegida si está autenticado', () => {
+  it('renders protected child route when authenticated', () => {
     renderGuard(true, false)
 
-    expect(screen.getByText('Contenido privado')).toBeInTheDocument()
-    expect(screen.queryByText('Pantalla de login')).not.toBeInTheDocument()
+    expect(screen.getByText('Private content')).toBeInTheDocument()
+    expect(screen.queryByText('Login screen')).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import type { RouteObject } from 'react-router-dom'
+import { RouteErrorBoundary } from '@/shared/components/feedback/RouteErrorBoundary'
 
 const LoginPage = lazy(() =>
   import('../pages/LoginPage').then((module) => ({
@@ -7,7 +8,12 @@ const LoginPage = lazy(() =>
   })),
 )
 
-/** Public routes of the auth feature (Spec 001 FR-1; Spec 004 FR-1 omits portal sidebar). */
+/** Public routes of the auth feature (omits portal sidebar). */
 export const authRoutes: RouteObject[] = [
-  { path: 'login', element: <LoginPage />, handle: { hideSidebar: true } },
+  {
+    path: 'login',
+    element: <LoginPage />,
+    errorElement: <RouteErrorBoundary />,
+    handle: { hideSidebar: true },
+  },
 ]

@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Melodium is a web application to centralize musical compositions (chord sheets) for different instruments. The first stage focuses on guitar chords. It is built with React + Vite, uses Firebase Firestore as database, and Google-only authentication. It is containerized with Docker and deployed on Netlify.
+Melodium is a web application to centralize musical compositions (chord sheets) for multiple instruments—actively supporting Guitarra and Piano with a scalable instrument registry. It is built with React + Vite, uses Firebase Firestore as database, and Google-only authentication. It is containerized with Docker and deployed on Netlify.
 
 ## Stack
 
@@ -23,7 +23,7 @@ melodium/
 ├── app/              # React application (Vite)
 ├── docker/           # Dockerfiles (app dev server, utility node)
 ├── docs/             # Constitution and project docs
-├── specs/            # Feature specifications
+├── specs/            # Living specs organized by module and feature (`specs/<module>/{module.md, features/<feature>/{spec,plan,tasks}.md}`)
 ├── .agents/skills/   # Agent skills (project-level)
 ├── compose.yml       # Run app via `docker compose up`
 ├── AGENTS.md         # This file
@@ -45,11 +45,12 @@ With Docker:
 - `docker compose exec utility pnpm <cmd>` (run arbitrary node/pnpm commands)
 
 Typecheck / lint:
-- `cd app && pnpm tsc -b`
+- `cd app && pnpm typecheck` (`tsc -b`)
 - `cd app && pnpm lint` (oxlint)
 
 ## Architecture and conventions
 
+- Specs live under `specs/<module>/` (`module.md` + `features/<feature>/{spec.md, plan.md, tasks.md}`) mirroring `app/src/` layers (`app`, `shared`, and domain features); see `specs/README.md` and `docs/constitution.md` §4.
 - Feature-based modules under `app/src/features/<feature>/`; only the root `index.ts` is public.
 - Shared code under `app/src/shared`; promotion requires a gate (see `react-shared`).
 - No cross-feature imports by default.

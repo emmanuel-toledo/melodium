@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useId, useState } from 'react'
+import { useCallback, useDeferredValue, useId, useRef, useState } from 'react'
 import { Hand } from 'lucide-react'
 import { Switch } from '@/shared/components/shadcn/ui/switch'
 import { useChordAudio } from '@/shared/hooks/useChordAudio'
@@ -67,7 +67,9 @@ export function ChordLibraryPage() {
   )
   const [voicingByKey, setVoicingByKey] = useState<Record<string, number>>({})
   const [leftHandedAnnouncement, setLeftHandedAnnouncement] = useState('')
+  const [lastClickedChord, setLastClickedChord] = useState<string | null>(null)
   const leftHandedSwitchId = useId()
+  const lastTriggerElRef = useRef<HTMLElement | null>(null)
 
   // Stable React 19 ref callback cleanup guarantees audio stops on route unmount (zero `useEffect`).
   const pageCleanupRef = useCallback(() => {
@@ -109,8 +111,24 @@ export function ChordLibraryPage() {
   }
 
   const handleClearFilters = () => {
+    stopChordAudio()
     setVisibleCount(CHORD_LIBRARY_BATCH_SIZE)
     clearFilters()
+  }
+
+  const handleQueryChange = (q: string) => {
+    stopChordAudio()
+    setQuery(q)
+  }
+
+  const handleRootChange: typeof setRoot = (root) => {
+    stopChordAudio()
+    setRoot(root)
+  }
+
+  const handleQualityChange: typeof setQuality = (quality) => {
+    stopChordAudio()
+    setQuality(quality)
   }
 
   const handleToggleLeftHanded = (checked: boolean) => {
@@ -127,6 +145,7 @@ export function ChordLibraryPage() {
     canonicalSymbol: string,
     nextIndex: number,
   ) => {
+    stopChordAudio()
     const key = getVoicingStorageKey(targetInstrument, canonicalSymbol)
     setVoicingByKey((previous) => ({ ...previous, [key]: nextIndex }))
   }
@@ -147,6 +166,28 @@ export function ChordLibraryPage() {
   ) => {
     togglePlay(playId, definition, voicingIndex, { playbackMode })
   }
+
+  const handleInspectChord = (
+    symbol: string,
+    triggerElement?: HTMLElement,
+  ) => {
+    lastTriggerElRef.current =
+      triggerElement ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null)
+    setLastClickedChord(symbol)
+    openChord(symbol)
+  }
+
+  const handleCloseChord = () => {
+    setLastClickedChord(null)
+    closeChord()
+  }
+
+  const isSessionCardOpen =
+    openedInSession ||
+    (lastClickedChord !== null && lastClickedChord === inspectedChordParam)
 
   const handleShowMore = () => {
     setVisibleCount((previous) => previous + CHORD_LIBRARY_BATCH_SIZE)
@@ -205,6 +246,7 @@ export function ChordLibraryPage() {
       <p
         role="status"
         aria-live="polite"
+        aria-atomic="true"
         className="sr-only"
         data-slot="left-handed-live-status"
       >
@@ -216,9 +258,9 @@ export function ChordLibraryPage() {
         hasActiveFilters={hasActiveFilters}
         statusText={statusText}
         instrumentDescription={instrumentMeta.shortDescription}
-        onQueryChange={setQuery}
-        onRootChange={setRoot}
-        onQualityChange={setQuality}
+        onQueryChange={handleQueryChange}
+        onRootChange={handleRootChange}
+        onQualityChange={handleQualityChange}
         onClearFilters={handleClearFilters}
       />
 
@@ -231,7 +273,7 @@ export function ChordLibraryPage() {
         voicingByKey={voicingByKey}
         playingId={playingId}
         onVoicingChange={handleVoicingChange}
-        onInspectChord={openChord}
+        onInspectChord={handleInspectChord}
         onPlayChord={handlePlayGridChord}
         onShowMore={handleShowMore}
         onClearFilters={handleClearFilters}
@@ -241,13 +283,14 @@ export function ChordLibraryPage() {
       <ChordDetailDialog
         inspectedChordParam={inspectedChordParam}
         pageInstrument={instrument}
-        openedInSession={openedInSession}
+        openedInSession={isSessionCardOpen}
+        returnFocusToRef={lastTriggerElRef}
         voicingByKey={voicingByKey}
         playingId={playingId}
         onVoicingChange={handleVoicingChange}
         onPlayVoicing={handlePlayModalVoicing}
-        onToggleLeftHanded={handleToggleLeftHanded}
-        onClose={closeChord}
+        onToggleLeftHanded={setLeftHandedChords}
+        onClose={handleCloseChord}
       />
     </div>
   )

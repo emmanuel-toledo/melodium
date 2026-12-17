@@ -59,4 +59,51 @@ describe('useChordAudio hook (Spec 009 FR-8)', () => {
     })
     expect(stopSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('exits silently as a no-op without showing unsupported toast for empty or all-muted voicings (EC-3)', () => {
+    const pianoDef = resolveChordDiagram('C', 'piano').definition!
+    const guitarDef = resolveChordDiagram('Am', 'guitar').definition!
+    const allMutedGuitar = {
+      ...guitarDef,
+      voicings: [
+        {
+          ...guitarDef.voicings[0],
+          frets: [-1, -1, -1, -1, -1, -1] as const,
+        },
+      ],
+    }
+
+    const playSpy = vi.spyOn(chordAudio, 'playChordVoicing')
+    const stopSpy = vi.spyOn(chordAudio, 'stopChordAudio')
+
+    const { result } = renderHook(() => useChordAudio())
+
+    act(() => {
+      result.current.togglePlay('empty-voicing', { ...pianoDef, voicings: [] }, 0)
+      result.current.togglePlay('muted-guitar', allMutedGuitar, 0)
+    })
+
+    expect(playSpy).not.toHaveBeenCalled()
+    expect(stopSpy).toHaveBeenCalledTimes(2)
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('swallows unexpected playChordVoicing rejections without unhandled promise rejection', async () => {
+    const pianoDef = resolveChordDiagram('C', 'piano').definition!
+    vi.spyOn(chordAudio, 'playChordVoicing').mockRejectedValueOnce(
+      new Error('Unexpected Web Audio failure'),
+    )
+
+    const { result } = renderHook(() => useChordAudio())
+    act(() => {
+      result.current.togglePlay('reject-test', pianoDef, 0)
+    })
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledWith(
+        'El audio no está disponible en este navegador.',
+        { id: CHORD_AUDIO_UNSUPPORTED_TOAST_ID },
+      )
+    })
+  })
 })

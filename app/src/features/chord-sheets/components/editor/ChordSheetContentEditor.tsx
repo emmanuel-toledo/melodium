@@ -250,9 +250,9 @@ export function ChordSheetContentEditor({
             role="group"
             aria-label={CHORD_SHEET_COPY.sectionsBarAriaLabel}
             data-slot="section-quick-actions"
-            className="studio-scroll flex flex-col justify-center gap-1.5 overflow-x-auto pb-0.5"
+            className="studio-scroll flex w-full flex-col justify-center gap-1.5 overflow-x-auto pb-0.5"
           >
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex w-max flex-nowrap items-center gap-1.5">
               {CHORD_SHEET_SECTIONS.map((section) => (
                 <button
                   key={section.id}

@@ -40,11 +40,11 @@ describe('auth.service', () => {
   })
 
   describe('mapFirebaseUser', () => {
-    it('devuelve null para sesión cerrada', () => {
+    it('returns null when signed out', () => {
       expect(mapFirebaseUser(null)).toBeNull()
     })
 
-    it('mapea los campos del usuario de Firebase al dominio', () => {
+    it('maps Firebase user fields to domain AuthUser', () => {
       const mapped = mapFirebaseUser({
         uid: 'uid-1',
         displayName: 'Ana Guitarra',
@@ -61,7 +61,7 @@ describe('auth.service', () => {
     })
   })
 
-  it('FR-5: signInWithGoogle abre el popup con el provider de Google', async () => {
+  it('FR-5: signInWithGoogle opens popup with GoogleAuthProvider', async () => {
     signInWithPopupMock.mockResolvedValue(undefined)
 
     await signInWithGoogle()
@@ -70,7 +70,7 @@ describe('auth.service', () => {
     expect(signInWithPopupMock.mock.calls[0][1]).toBeDefined()
   })
 
-  it('FR-10: signOutUser cierra la sesión', async () => {
+  it('FR-10: signOutUser signs out the current user', async () => {
     signOutMock.mockResolvedValue(undefined)
 
     await signOutUser()
@@ -78,12 +78,14 @@ describe('auth.service', () => {
     expect(signOutMock).toHaveBeenCalledTimes(1)
   })
 
-  it('subscribeAuth traduce el usuario antes de notificar', () => {
+  it('subscribeAuth maps Firebase user before notifying and forwards optional onError observer', () => {
     const callback = vi.fn()
-    subscribeAuth(callback)
+    const onError = vi.fn()
+    subscribeAuth(callback, onError)
 
     expect(onAuthStateChangedMock).toHaveBeenCalledTimes(1)
     const handler = onAuthStateChangedMock.mock.calls[0][1]
+    const errorHandler = onAuthStateChangedMock.mock.calls[0][2]
     handler({
       uid: 'uid-2',
       displayName: 'Luis',
@@ -91,6 +93,7 @@ describe('auth.service', () => {
       photoURL: null,
     })
     handler(null)
+    errorHandler(new Error('auth stream error'))
 
     expect(callback).toHaveBeenNthCalledWith(1, {
       uid: 'uid-2',
@@ -99,5 +102,6 @@ describe('auth.service', () => {
       photoURL: null,
     })
     expect(callback).toHaveBeenNthCalledWith(2, null)
+    expect(onError).toHaveBeenCalledTimes(1)
   })
 })

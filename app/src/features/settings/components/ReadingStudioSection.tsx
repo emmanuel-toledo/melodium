@@ -91,12 +91,26 @@ export function ReadingStudioSection({
   const playbackSpeedLabelId = useId()
   const playbackSpeedDescId = useId()
 
-  // Base-keyed draft avoids stale values when external speed changes (Reset/remote)
-  // or when `disabled` flips to true without requiring `useEffect` (Spec 010 FR-9).
+  // Clear any in-progress draft speed deterministically when external speed
+  // changes (Reset/remote snapshot) or when `disabled` flips to true (zero `useEffect`).
   const [draftSpeed, setDraftSpeed] = useState<{
     baseSpeed: number
     value: number
   } | null>(null)
+  const [prevSpeedState, setPrevSpeedState] = useState({
+    speed: playbackScrollSpeed,
+    disabled,
+  })
+
+  if (
+    prevSpeedState.speed !== playbackScrollSpeed ||
+    prevSpeedState.disabled !== disabled
+  ) {
+    setPrevSpeedState({ speed: playbackScrollSpeed, disabled })
+    if (draftSpeed !== null && (disabled || draftSpeed.baseSpeed !== playbackScrollSpeed)) {
+      setDraftSpeed(null)
+    }
+  }
 
   const displayedSpeed =
     !disabled && draftSpeed && draftSpeed.baseSpeed === playbackScrollSpeed

@@ -8,8 +8,8 @@ export interface AuthUser {
 
 export interface AuthState {
   user: AuthUser | null
-  /** true mientras un intento de sign-in está en curso (loading del botón). */
+  /** True while a sign-in attempt is in flight (disables the Google button). */
   loading: boolean
-  /** Mensaje en español listo para mostrar; `null` si no hay error. */
+  /** User-facing Spanish error message ready for display; `null` when none. */
   error: string | null
 }

@@ -51,19 +51,23 @@ export function mapFirestoreError(error: unknown): ApiError {
   if (isApiError(error)) return error
 
   if (typeof error === 'object' && error !== null && 'code' in error) {
-    const rawCode = String((error as { code: unknown }).code)
-    const normalizedCode = rawCode.replace(/^firestore\//, '')
-    const mapped = FIRESTORE_ERROR_MAP[normalizedCode]
-    if (mapped) {
+    const rawCodeValue = (error as { code: unknown }).code
+    if (typeof rawCodeValue === 'string' && rawCodeValue.trim().length > 0) {
+      const normalizedCode = rawCodeValue.trim().replace(/^firestore\//, '')
+      const mapped = Object.hasOwn(FIRESTORE_ERROR_MAP, normalizedCode)
+        ? FIRESTORE_ERROR_MAP[normalizedCode]
+        : undefined
+      if (mapped) {
+        return {
+          status: mapped.status,
+          message: mapped.message,
+          code: normalizedCode,
+        }
+      }
       return {
-        status: mapped.status,
-        message: mapped.message,
+        ...DEFAULT_FIRESTORE_ERROR,
         code: normalizedCode,
       }
-    }
-    return {
-      ...DEFAULT_FIRESTORE_ERROR,
-      code: normalizedCode,
     }
   }
 

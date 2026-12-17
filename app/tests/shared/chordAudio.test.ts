@@ -146,7 +146,7 @@ function installMockAudioContext(options?: {
   return { instances }
 }
 
-describe('chordAudio Web Audio synthesizer (Spec 009 FR-8)', () => {
+describe('chordAudio Web Audio synthesizer', () => {
   const originalAudioContext = (window as unknown as Record<string, unknown>)
     .AudioContext
   const originalWebkitAudioContext = (
@@ -265,11 +265,27 @@ describe('chordAudio Web Audio synthesizer (Spec 009 FR-8)', () => {
     const n1 = ctx.oscillators[3].start.mock.calls[0][0] as number
     expect(n1 - n0).toBeCloseTo(0.016, 4)
 
+    // Left-hand slash bass peak receives real +15% warmth emphasis over right-hand notes while staying <= 0.35
+    // gains[0] = masterGain; each note allocates [env, secondGain, thirdGain] -> env indices are 1, 4, 7, 10
+    const bassPeak = ctx.gains[1].gain.linearRampToValueAtTime.mock.calls[0][0] as number
+    const rightHandPeak = ctx.gains[4].gain.linearRampToValueAtTime.mock.calls[0][0] as number
+    expect(bassPeak).toBeGreaterThan(rightHandPeak)
+    expect(bassPeak / rightHandPeak).toBeCloseTo(1.15, 2)
+    expect(bassPeak).toBeLessThanOrEqual(0.35)
+
     for (const gainNode of ctx.gains) {
       for (const call of gainNode.gain.linearRampToValueAtTime.mock.calls) {
         expect(call[0] as number).toBeLessThanOrEqual(0.35)
       }
     }
+
+    // Piano arpeggio uses ARPEGGIO_STAGGER_S (145ms)
+    await playChordVoicing('modal:piano:G/B:0:arpeggio', gb, 0, {
+      playbackMode: 'arpeggio',
+    })
+    const arp0 = ctx.oscillators[12].start.mock.calls[0][0] as number
+    const arp1 = ctx.oscillators[15].start.mock.calls[0][0] as number
+    expect(arp1 - arp0).toBeCloseTo(0.145, 4)
   })
 
   it('awaits ctx.resume() on suspended/interrupted AudioContext and cancels stale async resumes via monotonic token (EC-6)', async () => {
@@ -344,6 +360,119 @@ describe('chordAudio Web Audio synthesizer (Spec 009 FR-8)', () => {
       resumeImpl: () => Promise.reject(new Error('Autoplay blocked')),
     })
     expect(await playChordVoicing('rejected', c, 0)).toBe(false)
+    expect(getChordAudioSnapshot().playingId).toBeNull()
+  })
+
+  it('disconnects nodes after fade-out, recreates closed AudioContext, and returns true when a superseded resume rejects', async () => {
+    const { instances } = installMockAudioContext()
+    const g = resolveChordDiagram('G', 'guitar').definition!
+    await playChordVoicing('disconnect-test', g, 0)
+    const firstCtx = instances[0]
+
+    stopChordAudio()
+    vi.advanceTimersByTime(30)
+    expect(firstCtx.gains[0].disconnect).toHaveBeenCalled()
+    expect(firstCtx.oscillators[0].disconnect).toHaveBeenCalled()
+
+    // Simulate OS closing AudioContext -> next playback creates a fresh instance
+    firstCtx.state = 'closed'
+    const resumed = await playChordVoicing('recreate-test', g, 0)
+    expect(resumed).toBe(true)
+    expect(instances).toHaveLength(2)
+
+    // Superseded rejected resume() returns true (cancelled) instead of false
+    resetChordAudioForTests()
+    let rejectFirst!: (err: Error) => void
+    installMockAudioContext({
+      initialState: 'suspended',
+      resumeImpl: () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectFirst = reject
+        }),
+    })
+    const pending = playChordVoicing('stale-reject', g, 0)
+    stopChordAudio()
+    rejectFirst(new Error('Interrupted'))
+    expect(await pending).toBe(true)
+  })
+
+  it('disconnects partially created nodes on mid-schedule throw and guards double-tap & visibilitychange during pending resume (EC-5 / EC-6)', async () => {
+    // 1. Mid-schedule throw cleans up already-created masterGain, filter, gain, and oscillator nodes
+    const { instances } = installMockAudioContext()
+    const g = resolveChordDiagram('G', 'guitar').definition!
+    const OriginalAudioContext = window.AudioContext
+    let oscCallCount = 0
+    class ThrowingAudioContext extends OriginalAudioContext {
+      constructor() {
+        super()
+        const origCreateOsc = this.createOscillator.bind(this)
+        this.createOscillator = vi.fn(() => {
+          oscCallCount += 1
+          if (oscCallCount === 3) {
+            throw new Error('Synthetic WebAudio scheduling failure')
+          }
+          return origCreateOsc()
+        }) as unknown as typeof this.createOscillator
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      writable: true,
+      value: ThrowingAudioContext,
+    })
+
+    const failed = await playChordVoicing('throw-mid-schedule', g, 0)
+    expect(failed).toBe(false)
+    expect(getChordAudioSnapshot().playingId).toBeNull()
+    const throwingCtx = instances[0]
+    expect(throwingCtx.gains[0].disconnect).toHaveBeenCalled()
+    expect(throwingCtx.oscillators[0].disconnect).toHaveBeenCalled()
+
+    // 2. EC-5: Double-tap mid-resume cancels the first invocation and lets only the second schedule
+    resetChordAudioForTests()
+    const resolvers: Array<() => void> = []
+    const { instances: doubleTapInstances } = installMockAudioContext({
+      initialState: 'suspended',
+      resumeImpl: (ctx) =>
+        new Promise<void>((resolve) => {
+          resolvers.push(() => {
+            ctx.state = 'running'
+            resolve()
+          })
+        }),
+    })
+    const firstTap = playChordVoicing('tap-1', g, 0)
+    const secondTap = playChordVoicing('tap-2', g, 0)
+    resolvers[0]()
+    resolvers[1]()
+    expect(await firstTap).toBe(true)
+    expect(await secondTap).toBe(true)
+    expect(getChordAudioSnapshot().playingId).toBe('tap-2')
+    // Only one chord (6 strings * 2 oscs = 12) should have been scheduled
+    expect(doubleTapInstances[0].oscillators).toHaveLength(12)
+
+    // 3. EC-6: Tab hidden mid-resume cancels scheduled playback cleanly
+    resetChordAudioForTests()
+    let resolveHiddenResume!: () => void
+    const { instances: hiddenInstances } = installMockAudioContext({
+      initialState: 'suspended',
+      resumeImpl: (ctx) =>
+        new Promise<void>((resolve) => {
+          resolveHiddenResume = () => {
+            ctx.state = 'running'
+            resolve()
+          }
+        }),
+    })
+    const hiddenPlay = playChordVoicing('hidden-during-resume', g, 0)
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      value: true,
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    resolveHiddenResume()
+    expect(await hiddenPlay).toBe(true)
+    expect(hiddenInstances[0].oscillators).toHaveLength(0)
     expect(getChordAudioSnapshot().playingId).toBeNull()
   })
 })

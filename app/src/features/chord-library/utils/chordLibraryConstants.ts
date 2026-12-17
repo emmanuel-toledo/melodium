@@ -56,8 +56,18 @@ export const CHORD_LIBRARY_COPY = {
   notesHeading: 'Notas',
   intervalsHeading: 'Intervalos',
   rootNoteCue: 'Raíz',
-  slashBassInversionCue: (note: string, degree: string) =>
-    `Bajo en ${note} (${degree}ª del acorde)`,
+  slashBassInversionCue: (note: string, degree: string) => {
+    const alteredLabels: Record<string, string> = {
+      b3: '3ª menor',
+      b5: '5ª disminuida',
+      '#5': '5ª aumentada',
+      b7: '7ª menor',
+    }
+    const degreeLabel = Object.hasOwn(alteredLabels, degree)
+      ? alteredLabels[degree]
+      : `${degree}ª`
+    return `Bajo en ${note} (${degreeLabel} del acorde)`
+  },
   slashBassExternalCue: (note: string) => `Bajo en ${note} (bajo externo)`,
   voicingOrdinal: (index: number, total: number) => `${index + 1} / ${total}`,
   voicingActiveLabel: 'Activa',

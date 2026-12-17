@@ -10,7 +10,7 @@ function SettingsRouteFallback() {
       className="flex min-h-[50vh] items-center justify-center"
     >
       <Spinner
-        aria-label={SETTINGS_COPY.routeLoading}
+        aria-hidden="true"
         className="size-8 text-primary"
       />
       <span className="sr-only">{SETTINGS_COPY.routeLoading}</span>

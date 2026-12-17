@@ -52,16 +52,33 @@ const PIANO_CATALOG_BY_SYMBOL = new Map<string, PianoChordDefinition>(
 )
 
 const FLAT_ROOT_PREFIX_REGEX = /^([a-g])b(.*)$/i
+const QUALITY_ONLY_QUERY_REGEX =
+  /^(?:dim|aug|add\d*|sus[24]?|maj\d*|min\d*|m\d*|\d+|°|ø|\+|\/)/i
+const LOWERCASE_MAJ_PREFIX_QUERY_REGEX = /^[a-g][#b]?maj$/i
 
 /**
- * Returns an instrument-scoped storage key for voicing state so Guitar and Piano
- * voicing positions never collide when toggling viewing instruments (Spec 008 FR-3 / D5).
+ * Returns an instrument-scoped canonical storage key for voicing state so:
+ * - Guitar and Piano voicing positions never collide when toggling viewing instruments.
+ * - Enharmonic/alias spellings (`Bb` ↔ `A#`, `Dsus` ↔ `Dsus4`) stay synchronized across
+ *   `Biblioteca`, `En esta hoja`, `ChordDiagramModal`, and `ChordPreviewHoverCard`.
+ * - Distinct slash chords (`G` vs `G/B`) retain independent voicing selections.
  */
 export function getVoicingStorageKey(
   instrument: InstrumentId,
-  canonicalSymbol: string,
+  rawSymbol: string,
 ): string {
-  return `${instrument}:${canonicalSymbol}`
+  const parsed = parseCanonicalChordParts(rawSymbol)
+  if (!parsed) {
+    return `${instrument}:${normalizeChordAccidentals(rawSymbol)}`
+  }
+  const hasDistinctSlash =
+    parsed.slashBass !== null &&
+    parsed.slashBassSemitone !== null &&
+    parsed.slashBassSemitone !== parsed.rootSemitone
+  const canonicalKey = hasDistinctSlash
+    ? `${parsed.baseCanonicalSymbol}/${parsed.slashBass}`
+    : parsed.baseCanonicalSymbol
+  return `${instrument}:${canonicalKey}`
 }
 
 /**
@@ -178,6 +195,12 @@ export function filterChordLibrary(
     } else {
       normalizedQueryVariants.add(lowerQuery)
 
+      if (lowerQuery === '°') {
+        normalizedQueryVariants.add('dim')
+      } else if (lowerQuery === '+') {
+        normalizedQueryVariants.add('aug')
+      }
+
       const flatMatch = FLAT_ROOT_PREFIX_REGEX.exec(rawQuery)
       if (flatMatch) {
         const sharpRoot = toCanonicalRoot(`${flatMatch[1].toUpperCase()}b`)
@@ -188,13 +211,22 @@ export function filterChordLibrary(
         }
       }
 
-      if (resolvedQuery.definition) {
+      // Only add the resolved canonical alias when the query is NOT an incomplete
+      // lowercase `maj` prefix (e.g. `"Cmaj"` / `"Bbmaj"`), which narrows toward
+      // `maj7` instead of widening to every chord starting with the base root.
+      if (
+        resolvedQuery.definition &&
+        !LOWERCASE_MAJ_PREFIX_QUERY_REGEX.test(rawQuery)
+      ) {
         normalizedQueryVariants.add(
           resolvedQuery.definition.symbol.toLowerCase(),
         )
       }
     }
   }
+
+  const isQualityOnlyQuery = QUALITY_ONLY_QUERY_REGEX.test(rawQuery)
+  const startsWithNoteLetter = !isQualityOnlyQuery && /^[A-Ga-g]/.test(rawQuery)
 
   return catalog.filter((chord) => {
     if (filters.root !== 'all' && chord.root !== filters.root) {
@@ -210,6 +242,19 @@ export function filterChordLibrary(
       }
       let matchesQuery = false
       for (const variant of normalizedQueryVariants) {
+        if (startsWithNoteLetter) {
+          if (!symbolLower.startsWith(variant)) continue
+          // Prevent minor-prefix queries like `"Am"` from matching major-7 `"Amaj7"`.
+          if (
+            variant.endsWith('m') &&
+            !variant.includes('maj') &&
+            symbolLower.startsWith(`${variant}aj`)
+          ) {
+            continue
+          }
+          matchesQuery = true
+          break
+        }
         if (symbolLower.includes(variant)) {
           matchesQuery = true
           break

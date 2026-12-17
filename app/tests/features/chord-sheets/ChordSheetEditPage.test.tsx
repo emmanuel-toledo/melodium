@@ -71,7 +71,10 @@ const SHEET: ChordSheet = {
   updatedAt: new Date(2026, 10, 1),
 }
 
-function renderEditPage() {
+function renderEditPage(
+  pathname = '/chord-sheets/cs-1/edit',
+  state?: Record<string, unknown>,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -81,7 +84,7 @@ function renderEditPage() {
       { path: '/chord-sheets/:chordSheetId', element: <div>Detalle actualizado</div> },
       { path: '/chord-sheets/:chordSheetId/edit', element: <ChordSheetEditPage /> },
     ],
-    { initialEntries: ['/chord-sheets/cs-1/edit'] },
+    { initialEntries: [state ? { pathname, state } : pathname] },
   )
   return {
     ...render(
@@ -137,7 +140,12 @@ describe('ChordSheetEditPage', () => {
 
     expect(await axe(container)).toHaveNoViolations()
 
+    // Clearing Nombre falls back cleanly to "Editar" in the <h1> instead of sticking on the saved title
     await user.clear(nameInput)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Editar' }),
+    ).toBeInTheDocument()
+
     await user.type(nameInput, 'Original Editada')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -163,22 +171,29 @@ describe('ChordSheetEditPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders neutral not-found on 404, retryable alert on 503, and specific toast on concurrent delete (404 on save)', async () => {
+  it('renders neutral not-found on 404 (preserving fromSearch backTo), retryable alert on 503, and unified toast on concurrent delete (403/404 on save)', async () => {
     const user = userEvent.setup()
     getMock.mockRejectedValueOnce({ status: 404, message: 'Not found' })
-    const { unmount } = renderEditPage()
+    const { unmount } = renderEditPage('/chord-sheets/cs-1/edit', {
+      fromSearch: '?instrument=piano',
+    })
 
     expect(
       await screen.findByText(
         'No encontramos esta hoja de acordes o no tienes permiso para verla.',
       ),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Volver a hojas de acordes' }),
+    ).toHaveAttribute('href', '/chord-sheets?instrument=piano')
     unmount()
 
     getMock
       .mockRejectedValueOnce({ status: 503, message: 'Offline' })
       .mockResolvedValueOnce(SHEET)
-    updateMock.mockRejectedValueOnce({ status: 404, message: 'Deleted' })
+    updateMock
+      .mockRejectedValueOnce({ status: 404, message: 'Deleted' })
+      .mockRejectedValueOnce({ status: 403, message: 'Permission denied after delete' })
 
     renderEditPage()
     expect(
@@ -196,9 +211,19 @@ describe('ChordSheetEditPage', () => {
         { id: 'chord-sheet-save-error' },
       ),
     )
+
+    // 403 permission-denied on concurrent delete maps to the same Spanish copy
+    toastErrorMock.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    await waitFor(() =>
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        'Esta hoja de acordes ya no existe.',
+        { id: 'chord-sheet-save-error' },
+      ),
+    )
   })
 
-  it('Spec 011 Edit mode: dismisses active Undo toast on save and opens UnbracketedChordsDialog when content is modified', async () => {
+  it('Edit mode: dismisses active Undo toast on save and opens UnbracketedChordsDialog when content is modified', async () => {
     const user = userEvent.setup()
     getMock
       .mockResolvedValueOnce(SHEET)
@@ -272,7 +297,7 @@ describe('ChordSheetEditPage', () => {
     )
   })
 
-  it('Spec 011 FR-3 / FR-5: retains committed wrapped content on 503 retry and dismisses active Undo toast on unmount', async () => {
+  it('retains committed wrapped content on 503 retry and dismisses active Undo toast on unmount', async () => {
     const user = userEvent.setup()
     getMock.mockResolvedValueOnce(SHEET)
     updateMock.mockRejectedValueOnce({ status: 503, message: 'Offline' })

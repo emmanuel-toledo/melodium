@@ -9,6 +9,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -39,7 +40,7 @@ function validPayload(authorId: string, overrides: Record<string, unknown> = {})
   }
 }
 
-describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
+describe('firestore.rules — compositions/{compositionId}', () => {
   let testEnv: RulesTestEnvironment
 
   beforeAll(async () => {
@@ -62,15 +63,109 @@ describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
     await testEnv.cleanup()
   })
 
-  it('denies all unauthenticated reads and writes on compositions and arbitrary paths', async () => {
+  it('denies all unauthenticated reads, creates, updates, deletes, and subcollection access on compositions', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), 'compositions/cs-seeded'),
+        validPayload('alice'),
+      )
+    })
+
     const anonDb = testEnv.unauthenticatedContext().firestore()
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
 
     await assertFails(
       setDoc(doc(anonDb, 'compositions/cs1'), validPayload('alice')),
     )
-    await assertFails(getDoc(doc(anonDb, 'compositions/cs1')))
+    await assertFails(getDoc(doc(anonDb, 'compositions/cs-seeded')))
     await assertFails(getDocs(collection(anonDb, 'compositions')))
+    await assertFails(
+      updateDoc(doc(anonDb, 'compositions/cs-seeded'), {
+        name: 'Tampered',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(deleteDoc(doc(anonDb, 'compositions/cs-seeded')))
     await assertFails(setDoc(doc(anonDb, 'otherCollection/x'), { foo: 'bar' }))
+    // Subcollections under compositions are denied even for the owner
+    await assertFails(
+      setDoc(doc(aliceDb, 'compositions/cs-seeded/revisions/r1'), {
+        content: 'v1',
+      }),
+    )
+  })
+
+  it('denies deleting non-chord-sheet compositions and rejects control characters (newline/tab in name, CR in content) on create & update', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'compositions/other-type'), {
+        ...validPayload('alice'),
+        type: 'tab',
+      })
+    })
+
+    const aliceDb = testEnv.authenticatedContext('alice').firestore()
+    // Deleting a non-chord-sheet composition is denied even for the owner
+    await assertFails(deleteDoc(doc(aliceDb, 'compositions/other-type')))
+
+    // Control chars in name (\n, \r, \t) and raw \r in content (including multi-line content with trailing \r) are rejected on create
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/bad-name-nl'),
+        validPayload('alice', { name: 'Linea 1\nLinea 2' }),
+      ),
+    )
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/bad-name-cr'),
+        validPayload('alice', { name: 'Mi\rcanción' }),
+      ),
+    )
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/bad-name-tab'),
+        validPayload('alice', { name: 'Titulo\tcon tab' }),
+      ),
+    )
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/bad-content-cr'),
+        validPayload('alice', { content: '[Am]\r\nLetra con CR' }),
+      ),
+    )
+    await assertFails(
+      setDoc(
+        doc(aliceDb, 'compositions/bad-content-multiline-cr'),
+        validPayload('alice', { content: '[Am]\nLinea 2\r' }),
+      ),
+    )
+
+    // Seed valid sheet and verify update rejects the same invalid control characters
+    const validRef = doc(aliceDb, 'compositions/valid-format')
+    await assertSucceeds(setDoc(validRef, validPayload('alice')))
+    await assertFails(
+      updateDoc(validRef, {
+        name: 'Editado\nSalto',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(validRef, {
+        name: 'Editado\rCR',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(validRef, {
+        content: '[G]\rSolo CR',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(validRef, {
+        content: '[Am]\nLinea 2\r',
+        updatedAt: serverTimestamp(),
+      }),
+    )
   })
 
   it('allows author full CRUD with valid payload and optional null fields', async () => {
@@ -226,7 +321,7 @@ describe('firestore.rules (Spec 003 FR-4 / AC-11 Red-Team Audit)', () => {
     )
   })
 
-  it('Spec 008 FR-1/FR-3: allows piano with capo 0, denies piano with capo > 0, and validates instrument/capo transitions on update', async () => {
+  it('allows piano with capo 0, denies piano with capo > 0, and validates instrument/capo transitions on update', async () => {
     const aliceDb = testEnv.authenticatedContext('alice').firestore()
     const pianoRef = doc(aliceDb, 'compositions/piano-1')
     const guitarRef = doc(aliceDb, 'compositions/guitar-1')
@@ -311,7 +406,7 @@ function validPreferencesPayload(overrides: Record<string, unknown> = {}) {
   }
 }
 
-describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 Red-Team Audit)', () => {
+describe('firestore.rules — userPreferences/{userId}', () => {
   let testEnv: RulesTestEnvironment
 
   beforeAll(async () => {
@@ -480,6 +575,48 @@ describe('firestore.rules — userPreferences/{userId} (Spec 007 FR-11 / EC-24 R
     } = validPreferencesPayload()
     await assertFails(
       setDoc(doc(charlieDb, 'userPreferences/charlie'), legacyEightFieldPayload),
+    )
+
+    // Unauthenticated updateDoc / deleteDoc, deleteField() on updateDoc, invalid updatedAt/speed types, and subcollections are all denied
+    const anonDb = testEnv.unauthenticatedContext().firestore()
+    await assertFails(
+      updateDoc(doc(anonDb, 'userPreferences/alice'), {
+        theme: 'dark',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(deleteDoc(doc(anonDb, 'userPreferences/alice')))
+    await assertFails(
+      updateDoc(aliceRef, {
+        accentColor: deleteField(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(aliceRef, {
+        updatedAt: null,
+      }),
+    )
+    await assertFails(
+      updateDoc(aliceRef, {
+        playbackScrollSpeed: true,
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      setDoc(doc(aliceDb, 'userPreferences/alice/sub/doc1'), { x: 1 }),
+    )
+
+    // Legacy 8-field doc seeded externally can be upgraded cleanly via full 12-field setDoc backfill
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), 'userPreferences/dave'),
+        legacyEightFieldPayload,
+      )
+    })
+    const daveDb = testEnv.authenticatedContext('dave').firestore()
+    await assertSucceeds(
+      setDoc(doc(daveDb, 'userPreferences/dave'), validPreferencesPayload()),
     )
   })
 })

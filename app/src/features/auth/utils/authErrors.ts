@@ -21,6 +21,8 @@ const MESSAGES: Record<string, string> = {
   'auth/operation-not-allowed':
     'El inicio de sesión con Google no está disponible. Contacta al administrador.',
   'auth/user-disabled': 'Esta cuenta está deshabilitada.',
+  'auth/web-storage-unsupported':
+    'Tu navegador bloqueó el almacenamiento necesario para iniciar sesión. Habilita las cookies o intenta en una ventana normal.',
 }
 
 export const DEFAULT_AUTH_ERROR =

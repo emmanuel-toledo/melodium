@@ -9,6 +9,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeToggle } from '@/shared/components/ui/ThemeToggle'
 import { DEFAULT_PREFERENCES } from '@/shared/constants/preferences'
 import { usePreferencesStore } from '@/shared/stores/preferences.store'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -44,9 +45,11 @@ vi.mock('@/features/settings/utils/initPreferencesSync', async () => {
   }
 })
 
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { SettingsLayout } from '@/features/settings/layouts/SettingsLayout'
 import { SettingsPage } from '@/features/settings/pages/SettingsPage'
 
-describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
+describe('SettingsPage & SettingsLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
@@ -257,7 +260,7 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
     expect(usePreferencesStore.getState().accentColor).toBe('coral')
     await waitFor(() => expect(resetButton).toHaveFocus())
 
-    // Open & confirm online -> resets all 7 fields, moves focus to section heading, shows success toast
+    // Open & confirm online -> resets all 11 fields, moves focus to section heading, shows success toast
     await user.click(resetButton)
     const dialogConfirm = await screen.findByRole('alertdialog', {
       name: '¿Restablecer tus preferencias?',
@@ -359,9 +362,9 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('Spec 010 FR-9: manages Playback Viewer defaults (including diagrams switch & no transposition setting), updates dedicated PlaybackSettingsPreview without altering SettingsMusicalPreview, and resets all 11 preferences', async () => {
+  it('manages Playback Viewer defaults (including diagrams switch & no transposition setting), updates dedicated PlaybackSettingsPreview without altering SettingsMusicalPreview, and resets all 11 preferences', async () => {
     const user = userEvent.setup()
-    const { container } = render(<SettingsPage />)
+    render(<SettingsPage />)
 
     // Verify transposition is intentionally NOT a persisted setting in /settings
     expect(screen.queryByText(/transposición predeterminada/i)).not.toBeInTheDocument()
@@ -541,6 +544,158 @@ describe('SettingsPage (Spec 007 FR-1..FR-13)', () => {
       useSessionStore.setState({ signingOut: false })
     })
 
-    expect(await axe(container)).toHaveNoViolations()
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+  })
+
+  it('syncs bidirectionally with ThemeToggle, exercises all 5 accents, blocks Escape inside open ResetPreferencesDialog while signingOut, and falls back focus to section heading if trigger disables remotely', async () => {
+    const user = userEvent.setup()
+    render(
+      <div>
+        <ThemeToggle />
+        <SettingsPage />
+      </div>,
+    )
+
+    // ThemeToggle updates ThemePreferenceCards radio selection bidirectionally
+    await user.click(screen.getByRole('button', { name: /cambiar tema/i }))
+    expect(
+      screen.getByRole('radio', { name: /modo día/i }),
+    ).toHaveAttribute('aria-checked', 'true')
+
+    // All 5 OKLCH accents are selectable
+    for (const label of [
+      'Índigo Eléctrico',
+      'Esmeralda Acústica',
+      'Ámbar Vintage',
+      'Coral Escenario',
+      'Violeta Estudio',
+    ]) {
+      await user.click(screen.getByRole('radio', { name: label }))
+      expect(screen.getByRole('radio', { name: label })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+    }
+
+    // Open ResetPreferencesDialog (theme is 'light', so reset trigger is enabled)
+    const resetTrigger = screen.getByRole('button', {
+      name: 'Restablecer preferencias',
+    })
+    await user.click(resetTrigger)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+
+    // While signingOut is true, dialog buttons disable and Escape does NOT close dialog
+    act(() => {
+      useSessionStore.setState({ signingOut: true })
+    })
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Sí, restablecer' }),
+    ).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // Signing out ends, then another device resets preferences remotely while dialog stays open
+    act(() => {
+      useSessionStore.setState({ signingOut: false })
+      usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
+    })
+    expect(resetTrigger).toBeDisabled()
+
+    // Canceling when trigger is now disabled focuses the section heading safely (WCAG 2.4.3)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('heading', { name: 'Cuenta y restablecimiento' }),
+    ).toHaveFocus()
+  })
+
+  it('suppresses post-reset toast if user signs out mid-reset, clears draftSpeed on remote update, and marks SettingsLayout fallback Spinner aria-hidden', async () => {
+    const user = userEvent.setup()
+    let resolveReset!: (value: 'synced' | 'offline') => void
+    resetAndSyncMock.mockImplementationOnce(
+      () =>
+        new Promise<'synced' | 'offline'>((resolve) => {
+          resolveReset = resolve
+        }),
+    )
+
+    usePreferencesStore.setState({ accentColor: 'emerald' })
+    const { unmount } = render(<SettingsPage />)
+
+    // Trigger reset, then sign out before resetAndSyncPreferences settles
+    await user.click(
+      screen.getByRole('button', { name: 'Restablecer preferencias' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Sí, restablecer' }),
+    )
+
+    act(() => {
+      useSessionStore.setState({ isAuthenticated: false, profile: null })
+    })
+    resolveReset('synced')
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(toastSuccessMock).not.toHaveBeenCalled()
+    expect(toastWarningMock).not.toHaveBeenCalled()
+
+    // Re-authenticate and verify active draftSpeed clears when remote playbackScrollSpeed changes
+    act(() => {
+      useSessionStore.setState({
+        isAuthenticated: true,
+        profile: {
+          id: 'user-1',
+          displayName: 'Emmanuel Toledo',
+          email: 'emmanuel@example.com',
+          photoURL: null,
+        },
+      })
+      usePreferencesStore.setState({ playbackScrollSpeed: 3 })
+    })
+
+    const speedSlider = screen.getByRole('slider', {
+      name: 'Velocidad predeterminada de desplazamiento',
+    })
+    // Simulate remote update while slider is mounted -> displayed badge reflects remote 7.5
+    act(() => {
+      usePreferencesStore.setState({ playbackScrollSpeed: 7.5 })
+    })
+    expect(speedSlider).toHaveAttribute('aria-valuenow', '7.5')
+    expect(
+      document.querySelector('[data-slot="settings-playback-speed-value"]'),
+    ).toHaveTextContent('7.5')
+    unmount()
+
+    // SettingsLayout Suspense fallback marks Spinner aria-hidden="true" so SR only speaks "Cargando configuración…"
+    const neverResolving = new Promise<never>(() => {})
+    const SuspendingChild = () => {
+      throw neverResolving
+    }
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/settings',
+          element: <SettingsLayout />,
+          children: [{ index: true, element: <SuspendingChild /> }],
+        },
+      ],
+      { initialEntries: ['/settings'] },
+    )
+    render(<RouterProvider router={router} />)
+
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Cargando configuración…')
+    const spinnerSvg = status.querySelector('svg')
+    expect(spinnerSvg).toHaveAttribute('aria-hidden', 'true')
   })
 })

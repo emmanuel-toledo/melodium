@@ -34,8 +34,8 @@ export function DeleteChordSheetDialog({
       }}
     >
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
+        <AlertDialogHeader className="min-w-0">
+          <AlertDialogTitle className="min-w-0 break-words [overflow-wrap:anywhere]">
             {CHORD_SHEET_COPY.deleteDialogTitle(sheetName)}
           </AlertDialogTitle>
           <AlertDialogDescription>
@@ -56,7 +56,7 @@ export function DeleteChordSheetDialog({
               onConfirm()
             }}
           >
-            {isPending && <Spinner data-icon="inline-start" />}
+            {isPending && <Spinner data-icon="inline-start" aria-hidden="true" />}
             {isPending
               ? CHORD_SHEET_COPY.deletingAction
               : CHORD_SHEET_COPY.deleteAction}

@@ -136,9 +136,9 @@ function makeCanvasScrollable(canvas: HTMLElement) {
   }
 }
 
-describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
+describe('ChordSheetPlaybackPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     localStorage.clear()
     clearPlaybackDetailReturnState()
     usePreferencesStore.setState({ ...DEFAULT_PREFERENCES })
@@ -181,7 +181,7 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     // Transposed key badge (Em +2 transpose +2 capo adaptation = +4 -> G#m) & Piano adapted badge
     expect(
       document.querySelector('[data-slot="playback-key-badge"]'),
-    ).toHaveTextContent('EmG#m')
+    ).toHaveTextContent('Em a G#m')
     expect(
       document.querySelector('[data-slot="playback-adapted-badge"]'),
     ).toHaveTextContent('Adaptado (capo 2)')
@@ -412,6 +412,10 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     expect(
       document.querySelector('[data-slot="playback-floating-pill"]'),
     ).toBeInTheDocument()
+    // Audit full document.body while playback-floating-pill is visible
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
 
     // Escape restores controls (+52) and returns focus to "Ocultar controles"
     const beforeShowTop = canvas.scrollTop
@@ -532,6 +536,13 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     expect(
       document.querySelector('[data-slot="playback-chords-pane"]'),
     ).toBeNull()
+    // Disabled 0-chord transpose offset button is wrapped inside a non-disabled inline-flex tooltip trigger
+    const zeroOffsetBtn = document.querySelector(
+      '[data-slot="playback-transpose-offset"]',
+    ) as HTMLButtonElement
+    expect(zeroOffsetBtn).toBeDisabled()
+    expect(zeroOffsetBtn.parentElement?.tagName).toBe('SPAN')
+    expect(zeroOffsetBtn.parentElement).toHaveClass('inline-flex')
     second.unmount()
 
     // 3. Sections-only sheet (EC-15): renders sections intact, 0 highlighted lines, no hidden-chords notice
@@ -578,20 +589,53 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     ).toBeInTheDocument()
     notFoundView.unmount()
 
-    // 503 transient error + retry
+    // 503 transient error preserves fromSearch on exit link + supports retry
     getMock
       .mockRejectedValueOnce({ status: 503, message: 'Unavailable' })
       .mockResolvedValueOnce(SAMPLE_SHEET)
-    renderPlaybackPage()
+    const { router: errorRouter, unmount: unmountRetryView } = renderPlaybackPage({
+      fromSearch: '?instrument=piano',
+      returnTo: '/chord-sheets/cs-1',
+      returnOrigin: 'detail',
+    })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       CHORD_SHEET_COPY.detailLoadError,
     )
+    const exitOnErrorLink = screen.getByRole('link', {
+      name: CHORD_SHEET_COPY.playbackExitLabel,
+    })
+    expect(exitOnErrorLink).toHaveAttribute('href', '/chord-sheets/cs-1')
     await user.click(
       screen.getByRole('button', { name: CHORD_SHEET_COPY.retryAction }),
     )
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Lamento Boliviano' }),
     ).toBeInTheDocument()
+    expect(errorRouter.state.location.state).toMatchObject({
+      fromSearch: '?instrument=piano',
+    })
+    unmountRetryView()
+
+    // Clicking exit directly from 503 error view forwards { fromSearch } cleanly
+    getMock.mockRejectedValueOnce({ status: 503, message: 'Unavailable' })
+    const { router: exitErrorRouter } = renderPlaybackPage(
+      {
+        fromSearch: '?q=balada',
+        returnTo: '/chord-sheets/cs-2',
+        returnOrigin: 'detail',
+      },
+      '/chord-sheets/cs-2/play',
+    )
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('link', {
+        name: CHORD_SHEET_COPY.playbackExitLabel,
+      }),
+    )
+    expect(await screen.findByTestId('detail-dest')).toBeInTheDocument()
+    expect(exitErrorRouter.state.location.state).toEqual({
+      fromSearch: '?q=balada',
+    })
   })
 
   it('covers Capo badge, Fullscreen toggle + announcement, end-of-sheet Reiniciar parity on bar & pill, Space ignored on interactive controls, and empty-content fallback', async () => {
@@ -872,6 +916,11 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
       drawer.querySelectorAll('[data-slot="chord-audio-button"]'),
     ).toHaveLength(0)
 
+    // Audit full document.body while mobile Sheet portal is open
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+
     // Space does NOT trigger auto-scroll while mobile Sheet drawer is open
     // (Radix modal marks background aria-hidden, so inspect the control directly and after closing)
     fireEvent.keyDown(window, { key: ' ', code: 'Space' })
@@ -923,7 +972,7 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     // Starts with inherited +2 st (Em -> F#m)
     expect(offsetBtn).toHaveTextContent('+2 st')
     expect(offsetBtn).toBeEnabled()
-    expect(keyBadge).toHaveTextContent('EmF#m')
+    expect(keyBadge).toHaveTextContent('Em a F#m')
     expect(within(sidebar).getByText('F#m')).toBeInTheDocument()
     expect(
       within(sidebar).getByText('Vista transpuesta (+2 st)'),
@@ -934,7 +983,7 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
       screen.getByRole('button', { name: CHORD_SHEET_COPY.transposeUpLabel }),
     )
     expect(offsetBtn).toHaveTextContent('+3 st')
-    expect(keyBadge).toHaveTextContent('EmGm')
+    expect(keyBadge).toHaveTextContent('Em a Gm')
     expect(within(sidebar).getByText('Gm')).toBeInTheDocument()
     expect(
       document.querySelector('[data-slot="playback-live-status"]'),
@@ -1051,7 +1100,7 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     ).toHaveAttribute('data-mobile-visible', 'true')
     expect(
       document.querySelector('[data-slot="playback-key-badge"]'),
-    ).toHaveTextContent('FG')
+    ).toHaveTextContent('F a G')
     expect(
       document.querySelector('[data-slot="playback-adapted-badge"]'),
     ).toHaveTextContent('Adaptado (capo 2)')
@@ -1517,5 +1566,158 @@ describe('ChordSheetPlaybackPage (Spec 010 CA-01..CA-07)', () => {
     } finally {
       window.history.replaceState({}, '', originalBrowserPath)
     }
+  })
+
+  it('handles Shift+Space exclusion, EC-10 Fullscreen Escape yield, short-song Play announcement, boundary-safe hide/show controls, tampered 0-chord transposeSemitones, and remote 404 teardown', async () => {
+    const user = userEvent.setup()
+    mockDesktopMediaQuery(true)
+
+    // 1. Short 0-chord sheet with tampered location.state.transposeSemitones -> locked to 0 st & announces short-song message on Play
+    const zeroChordSheet: ChordSheet = {
+      ...SAMPLE_SHEET,
+      id: 'cs-short',
+      name: 'Solo Letra Corta',
+      content: '[Verso]\nUna sola línea corta',
+    }
+    getMock.mockResolvedValueOnce(zeroChordSheet)
+
+    const { unmount } = renderPlaybackPage(
+      {
+        fromSearch: '?instrument=guitar',
+        returnTo: '/chord-sheets/cs-short',
+        returnOrigin: 'detail',
+        transposeSemitones: 5,
+        viewInstrument: 'piano',
+      },
+      '/chord-sheets/cs-short/play',
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Solo Letra Corta' }),
+    ).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="playback-transpose-offset"]'),
+    ).toHaveTextContent('0 st')
+
+    // Shift+Space is ignored by playback shortcut
+    fireEvent.keyDown(window, { key: ' ', code: 'Space', shiftKey: true })
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).not.toHaveTextContent('Desplazamiento automático iniciado')
+
+    // Pressing Iniciar on a non-scrollable short song announces polite feedback instead of spinning
+    await user.click(
+      screen.getByRole('button', { name: CHORD_SHEET_COPY.playbackPlayLabel }),
+    )
+    expect(
+      document.querySelector('[data-slot="playback-live-status"]'),
+    ).toHaveTextContent('La hoja ya cabe completa en pantalla.')
+
+    // Hide/show controls at scrollTop === 0 keeps scrollTop === 0 & Escape yields when fullscreenElement is set (EC-10)
+    await user.click(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.playbackHideControlsLabel,
+      }),
+    )
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: document.documentElement,
+    })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.playbackShowControlsLabel,
+      }),
+    ).toBeInTheDocument()
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: null,
+    })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.getByRole('button', {
+        name: CHORD_SHEET_COPY.playbackHideControlsLabel,
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+    unmount()
+
+    // 2. Remote 404 transitions to ChordSheetNotFound linking back to /chord-sheets (+ preserved fromSearch), not deleted Detail
+    getMock.mockRejectedValueOnce({ status: 404, message: 'Gone' })
+    const deletedInitial = renderPlaybackPage(
+      {
+        fromSearch: '?q=lamento',
+        returnTo: '/chord-sheets/cs-deleted',
+        returnOrigin: 'detail',
+      },
+      '/chord-sheets/cs-deleted/play',
+    )
+    expect(
+      await screen.findByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Volver a hojas de acordes' }),
+    ).toHaveAttribute('href', '/chord-sheets?q=lamento')
+    deletedInitial.unmount()
+
+    // 3. Remote 404 refetch after initial load clears active playbackDetailHandoff cleanly
+    getMock
+      .mockResolvedValueOnce(SAMPLE_SHEET)
+      .mockRejectedValueOnce({ status: 404, message: 'Deleted remotely' })
+
+    const refetchClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const refetchRouter = createMemoryRouter(
+      [
+        {
+          path: '/chord-sheets/:chordSheetId/play',
+          element: <ChordSheetPlaybackPage />,
+        },
+      ],
+      {
+        initialEntries: [
+          {
+            pathname: '/chord-sheets/cs-1/play',
+            state: {
+              fromSearch: '?q=lamento',
+              returnTo: '/chord-sheets/cs-1',
+              returnOrigin: 'detail',
+              transposeSemitones: 2,
+              viewInstrument: 'piano',
+            } satisfies ChordSheetPlaybackNavState,
+          },
+        ],
+      },
+    )
+    render(
+      <QueryClientProvider client={refetchClient}>
+        <RouterProvider router={refetchRouter} />
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Lamento Boliviano' }),
+    ).toBeInTheDocument()
+    expect(peekPlaybackDetailReturnState('cs-1')).toEqual({
+      sheetId: 'cs-1',
+      transposeSemitones: 2,
+      viewInstrument: 'piano',
+    })
+
+    await act(async () => {
+      await refetchClient.invalidateQueries()
+    })
+    expect(
+      await screen.findByText(
+        'No encontramos esta hoja de acordes o no tienes permiso para verla.',
+      ),
+    ).toBeInTheDocument()
+    expect(peekPlaybackDetailReturnState('cs-1')).toBeNull()
   })
 })

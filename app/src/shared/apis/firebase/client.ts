@@ -12,7 +12,10 @@ export const firebaseApp =
 
 export const auth = getAuth(firebaseApp)
 
-// Emulator wiring is gated by env flag and never runs in production.
-if (env.useFirebaseEmulator) {
+let authEmulatorConnected = false
+
+// Emulator wiring is gated by env flag, guarded against HMR re-entry, and never runs in production.
+if (env.useFirebaseEmulator && !authEmulatorConnected) {
   connectAuthEmulator(auth, env.firebaseEmulatorUrl, { disableWarnings: true })
+  authEmulatorConnected = true
 }

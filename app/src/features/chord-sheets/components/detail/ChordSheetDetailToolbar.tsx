@@ -182,6 +182,7 @@ export function ChordSheetDetailToolbar({
                   className="h-auto gap-1 px-2 py-0.5 font-mono text-[11px]"
                 >
                   <span>{currentKey}</span>
+                  <span className="sr-only"> a </span>
                   <ArrowRight aria-hidden="true" className="size-3" />
                   <span className="font-semibold text-primary">
                     {transposedKeyPreview}

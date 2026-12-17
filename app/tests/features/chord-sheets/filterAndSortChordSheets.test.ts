@@ -115,6 +115,7 @@ describe('filterAndSortChordSheets (Spec 005 FR-6 / EC-1 / EC-4)', () => {
       key: 'all',
       sort: 'updated-desc',
     })
+    // Deterministic id asc tie-breaker when updatedAt, createdAt, and name match
     expect(upper.map((s) => s.id)).toEqual(['a', 'd'])
   })
 

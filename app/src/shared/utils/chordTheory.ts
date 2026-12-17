@@ -197,6 +197,28 @@ export const CHORD_PARTS_REGEX =
 const FLEXIBLE_CHORD_PARTS_REGEX =
   /^([A-Ga-g])([#b♯♭])?(.*?)(?:\/([A-Ga-g])([#b♯♭])?)?$/
 
+const TRANSPOSE_PAREN_ITEM =
+  '(?:[#b♯♭+-](?:5|9|11|13)|add(?:2|4|9|11|13)|sus[24]?|no[35]|alt|(?:maj|Maj|M)(?:7|9|11|13)?|(?:5|6|7|9|11|13))'
+const TRANSPOSE_PAREN_GROUP = `\\(${TRANSPOSE_PAREN_ITEM}(?:,?${TRANSPOSE_PAREN_ITEM})*\\)`
+const TRANSPOSE_TRIAD_MOD = `(?:sus[24]?|add(?:2|4|9|11|13)|no[35]|${TRANSPOSE_PAREN_GROUP}|[#b♯♭](?:5|9|11|13))`
+const TRANSPOSE_EXT_MOD = `(?:sus[24]?|add(?:2|4|9|11|13)|no[35]|alt|${TRANSPOSE_PAREN_GROUP}|[#b♯♭-](?:5|9|11|13)|\\+(?:5|9|11|13)?)`
+
+/**
+ * Strict chord-suffix grammar for `transposeChordSymbol` accepting all standard
+ * harmonic qualities, `6/9`, minor-major 7ths, compound extensions, and
+ * parenthesized tensions while rejecting arbitrary words (`"bad"`, `"apple"`),
+ * malformed slashes (`"C/G/B"`, `"G/"`), and nonsensical suffixes (`"Cm5"`).
+ */
+const TRANSPOSE_QUALITY_REGEX = new RegExp(
+  `^(?:${[
+    '5',
+    `(?:m|min)(?:Maj|maj|M)(?:13|11|9|7)${TRANSPOSE_EXT_MOD}*`,
+    `(?:m(?!aj|Maj)|min|maj|Maj|M)?6\\/9${TRANSPOSE_EXT_MOD}*`,
+    `(?:m(?!aj|Maj)|min|maj|Maj|M|dim|°|ø|aug|\\+)?(?:13|11|9|7|6)${TRANSPOSE_EXT_MOD}*`,
+    `(?:m(?!aj|Maj)|min|maj|Maj|M|dim|°|ø|aug|\\+)?${TRANSPOSE_TRIAD_MOD}*`,
+  ].join('|')})$`,
+)
+
 /** Default local filter state for chord libraries. */
 export const DEFAULT_CHORD_LIBRARY_FILTERS: ChordLibraryFilterState = {
   query: '',
@@ -213,8 +235,8 @@ export function toCanonicalRoot(rawNote: string): MajorMusicalKey | null {
   const normalized = normalizeChordAccidentals(rawNote)
   if (!normalized) return null
   const formatted = `${normalized[0].toUpperCase()}${normalized.slice(1)}`
+  if (!Object.hasOwn(NOTE_TO_SEMITONE, formatted)) return null
   const semitone = NOTE_TO_SEMITONE[formatted]
-  if (semitone === undefined) return null
   return MAJOR_MUSICAL_KEYS[semitone]
 }
 
@@ -224,10 +246,10 @@ export function formatSpanishNoteName(rawNote: string): string {
   if (!normalized) return ''
   const formatted = `${normalized[0].toUpperCase()}${normalized.slice(1)}`
 
-  if (formatted in SPANISH_FLAT_NOTE_NAMES) {
+  if (Object.hasOwn(SPANISH_FLAT_NOTE_NAMES, formatted)) {
     return SPANISH_FLAT_NOTE_NAMES[formatted]
   }
-  if (formatted in SPANISH_ENHARMONIC_SHARP_NAMES) {
+  if (Object.hasOwn(SPANISH_ENHARMONIC_SHARP_NAMES, formatted)) {
     return SPANISH_ENHARMONIC_SHARP_NAMES[formatted]
   }
   const canonical = toCanonicalRoot(formatted)
@@ -250,11 +272,11 @@ export interface ParsedCanonicalChordParts {
 }
 
 function resolveQualityAlias(rawQuality: string): ChordQualityId | null {
-  if (rawQuality in QUALITY_ALIAS_MAP) {
+  if (Object.hasOwn(QUALITY_ALIAS_MAP, rawQuality)) {
     return QUALITY_ALIAS_MAP[rawQuality]
   }
   const lower = rawQuality.toLowerCase()
-  if (lower in QUALITY_ALIAS_MAP) {
+  if (Object.hasOwn(QUALITY_ALIAS_MAP, lower)) {
     return QUALITY_ALIAS_MAP[lower]
   }
   return null
@@ -388,31 +410,36 @@ export function getChordTheoryInfo(rawSymbol: string): ChordTheoryInfo | null {
 /**
  * Transposes a chord symbol by `+semitones` (e.g. capo fret `0..12`) into
  * canonical sharp notation, shifting both root and optional slash bass.
+ * Accepts lowercase root/bass letters and `6/9` chords, rejects non-chord words
+ * and malformed slashes, and guards against non-finite semitone inputs.
  */
 export function transposeChordSymbol(
   rawSymbol: string,
   semitones: number,
 ): string {
   const normalized = normalizeChordAccidentals(rawSymbol)
-  const shift = ((semitones % 12) + 12) % 12
-  if (shift === 0) return normalized
+  if (!normalized || !Number.isFinite(semitones)) return normalized
 
-  const match = CHORD_PARTS_REGEX.exec(normalized)
+  const shift = ((Math.trunc(semitones) % 12) + 12) % 12
+  const match = FLEXIBLE_CHORD_PARTS_REGEX.exec(normalized)
   if (!match) return normalized
 
-  const rootSemitone = NOTE_TO_SEMITONE[`${match[1]}${match[2] ?? ''}`]
-  if (rootSemitone === undefined) return normalized
-
-  const nextRoot = MAJOR_MUSICAL_KEYS[(rootSemitone + shift) % 12]
   const qualityPart = match[3] ?? ''
-  const rawBass = match[4]
+  if (!TRANSPOSE_QUALITY_REGEX.test(qualityPart)) return normalized
 
-  if (rawBass) {
-    const bassSemitone = NOTE_TO_SEMITONE[rawBass]
-    if (bassSemitone !== undefined) {
-      const nextBass = MAJOR_MUSICAL_KEYS[(bassSemitone + shift) % 12]
-      return `${nextRoot}${qualityPart}/${nextBass}`
-    }
+  const rootKey = `${match[1].toUpperCase()}${match[2] ?? ''}`
+  if (!Object.hasOwn(NOTE_TO_SEMITONE, rootKey)) return normalized
+  const rootSemitone = NOTE_TO_SEMITONE[rootKey]
+  const nextRoot = MAJOR_MUSICAL_KEYS[(rootSemitone + shift) % 12]
+
+  const rawBassLetter = match[4]
+  const rawBassAccidental = match[5] ?? ''
+  if (rawBassLetter) {
+    const bassKey = `${rawBassLetter.toUpperCase()}${rawBassAccidental}`
+    if (!Object.hasOwn(NOTE_TO_SEMITONE, bassKey)) return normalized
+    const bassSemitone = NOTE_TO_SEMITONE[bassKey]
+    const nextBass = MAJOR_MUSICAL_KEYS[(bassSemitone + shift) % 12]
+    return `${nextRoot}${qualityPart}/${nextBass}`
   }
 
   return `${nextRoot}${qualityPart}`

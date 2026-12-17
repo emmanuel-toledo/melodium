@@ -37,7 +37,7 @@ import {
   updateUserPreferences,
 } from '@/features/settings/apis/services/preferences.service'
 
-describe('preferences.service (Spec 007 FR-11)', () => {
+describe('preferences.service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -139,7 +139,11 @@ describe('preferences.service (Spec 007 FR-11)', () => {
 
     nextCb({
       exists: () => true,
-      data: () => ({ ...DEFAULT_PREFERENCES, theme: 'light' }),
+      data: () => ({
+        ...DEFAULT_PREFERENCES,
+        theme: 'light',
+        updatedAt: { toMillis: () => 1700000000000 },
+      }),
       metadata: { hasPendingWrites: false },
     })
     expect(onData).toHaveBeenCalledWith({
@@ -147,6 +151,43 @@ describe('preferences.service (Spec 007 FR-11)', () => {
       data: { ...DEFAULT_PREFERENCES, theme: 'light' },
       hasPendingWrites: false,
       needsSchemaBackfill: false,
+    })
+
+    // Remote doc with non-Timestamp updatedAt (string, number, or plain object) sets needsSchemaBackfill: true
+    for (const invalidUpdatedAt of ['2026-01-01T00:00:00Z', 1700000000000, {}]) {
+      nextCb({
+        exists: () => true,
+        data: () => ({
+          ...DEFAULT_PREFERENCES,
+          theme: 'light',
+          updatedAt: invalidUpdatedAt,
+        }),
+        metadata: { hasPendingWrites: false },
+      })
+      expect(onData).toHaveBeenLastCalledWith({
+        exists: true,
+        data: { ...DEFAULT_PREFERENCES, theme: 'light' },
+        hasPendingWrites: false,
+        needsSchemaBackfill: true,
+      })
+    }
+
+    // Remote doc missing updatedAt or containing extra/corrupt keys sets needsSchemaBackfill: true
+    nextCb({
+      exists: () => true,
+      data: () => ({
+        ...DEFAULT_PREFERENCES,
+        theme: 'light',
+        updatedAt: { toMillis: () => 1700000000000 },
+        legacyExtraKey: true,
+      }),
+      metadata: { hasPendingWrites: false },
+    })
+    expect(onData).toHaveBeenLastCalledWith({
+      exists: true,
+      data: { ...DEFAULT_PREFERENCES, theme: 'light' },
+      hasPendingWrites: false,
+      needsSchemaBackfill: true,
     })
 
     // Legacy 8-field Firestore document (missing playback fields) sets needsSchemaBackfill: true

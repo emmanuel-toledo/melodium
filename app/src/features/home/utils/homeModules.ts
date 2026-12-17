@@ -24,6 +24,7 @@ export const HOME_HERO_MODULE: HomeNavModuleItem = {
   variant: 'hero',
   icon: 'music',
   decorativePreview: 'Am · G · C · F',
+  decorativePreviewAriaHidden: true,
 }
 
 export const HOME_CHORD_LIBRARY_MODULE: HomeNavModuleItem = {
@@ -36,6 +37,7 @@ export const HOME_CHORD_LIBRARY_MODULE: HomeNavModuleItem = {
   variant: 'active',
   icon: 'book-audio',
   decorativePreview: 'Guitarra · Piano',
+  decorativePreviewAriaHidden: false,
 }
 
 export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
@@ -52,7 +54,7 @@ export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
   },
   {
     id: 'setlists',
-    toastId: 'home-module-setlists',
+    toastId: 'upcoming-module-setlists',
     title: 'Repertorios',
     description:
       'Agrupa tus canciones en listas para ensayos, clases o en vivo.',
@@ -83,10 +85,4 @@ export const HOME_UPCOMING_MODULES: readonly HomeUpcomingModuleItem[] = [
     variant: 'upcoming',
     icon: 'file-music',
   },
-] as const
-
-export const HOME_MODULES = [
-  HOME_HERO_MODULE,
-  HOME_CHORD_LIBRARY_MODULE,
-  ...HOME_UPCOMING_MODULES,
 ] as const

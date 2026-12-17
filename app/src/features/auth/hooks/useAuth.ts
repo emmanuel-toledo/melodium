@@ -17,13 +17,14 @@ export function useAuth(): UseAuth {
   const error = useAuthStore((state) => state.error)
 
   const signInWithGoogle = useCallback(async () => {
+    if (useAuthStore.getState().loading) return
     useAuthStore.getState().setLoading(true)
     useAuthStore.getState().setError(null)
     try {
       await signInWithGoogleService()
-      // Éxito: la sesión la resuelve subscribeAuth (initAuthSession).
+      // Success: session is resolved by subscribeAuth (initAuthSession).
     } catch (error_) {
-      // EC-4: cancelación → mensaje null → sin banner de error.
+      // Cancellation maps to null so no error banner is displayed.
       const message = getAuthErrorMessage(getAuthErrorCode(error_))
       useAuthStore.getState().setError(message)
     } finally {

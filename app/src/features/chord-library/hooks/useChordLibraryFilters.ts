@@ -17,7 +17,7 @@ import type {
   ChordRootFilter,
   InstrumentId,
 } from '@/shared/types/music.type'
-import { CHORD_QUALITIES } from '@/shared/utils/chordTheory'
+import { CHORD_QUALITIES, getChordTheoryInfo } from '@/shared/utils/chordTheory'
 
 const VALID_ROOT_FILTERS: readonly ChordRootFilter[] = [
   'all',
@@ -143,7 +143,13 @@ export function useChordLibraryFilters() {
   const openChord = (symbol: string) => {
     const trimmed = symbol.trim()
     if (!trimmed) return
-    setPushedFromState({ fromKey: location.key, chord: trimmed })
+    const hasInvalidExistingChord =
+      chordParam.length > 0 && getChordTheoryInfo(chordParam) === null
+    setPushedFromState(
+      hasInvalidExistingChord
+        ? null
+        : { fromKey: location.key, chord: trimmed },
+    )
     const search = buildLibrarySearchParams(
       location.search,
       queryFilters,
@@ -151,7 +157,7 @@ export function useChordLibraryFilters() {
     )
     void navigate(
       { pathname: location.pathname, search },
-      { replace: false, preventScrollReset: true },
+      { replace: hasInvalidExistingChord, preventScrollReset: true },
     )
   }
 

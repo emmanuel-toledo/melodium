@@ -1,7 +1,11 @@
 import { toast } from 'sonner'
 import { initAuthSession } from '@/features/auth'
 import { initPreferencesSync } from '@/features/settings'
-import { initPreferencesDom } from '@/shared/stores/preferences.store'
+import { router } from '@/routes/app.router'
+import {
+  initPreferencesDom,
+  syncPreferencesDom,
+} from '@/shared/stores/preferences.store'
 import { queryClient } from './queryClient'
 
 let disposeBootstrap: (() => void) | null = null
@@ -21,6 +25,9 @@ export function bootstrapApp(): void {
   if (disposeBootstrap) return
 
   const disposePreferencesDom = initPreferencesDom()
+  const unsubscribeRouter = router.subscribe((state) => {
+    syncPreferencesDom(state.location.pathname)
+  })
   const disposeAuth = initAuthSession({
     onSignOut: () => {
       queryClient.clear()
@@ -32,7 +39,17 @@ export function bootstrapApp(): void {
   disposeBootstrap = () => {
     disposePreferencesSync()
     disposeAuth()
+    unsubscribeRouter()
     disposePreferencesDom()
     disposeBootstrap = null
   }
+
+  import.meta.hot?.dispose(() => {
+    disposeBootstrap?.()
+  })
+}
+
+/** Tears down all app-wide bootstrap subscriptions (HMR and test cleanup). */
+export function disposeBootstrapApp(): void {
+  disposeBootstrap?.()
 }

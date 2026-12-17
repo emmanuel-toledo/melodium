@@ -54,11 +54,11 @@ export const PORTAL_PRIMARY_NAV_LINKS: readonly PortalNavLinkItem[] = [
 export const PORTAL_PRIMARY_UPCOMING_ITEMS: readonly PortalNavUpcomingItem[] = [
   {
     id: 'setlists',
-    label: 'Setlists',
+    label: 'Repertorios',
     badgeLabel: 'Pronto',
-    tooltipLabel: 'Setlists · Próximamente',
-    toastId: 'portal-nav-setlists',
-    toastMessage: 'Setlists estará disponible próximamente.',
+    tooltipLabel: 'Repertorios · Próximamente',
+    toastId: 'upcoming-module-setlists',
+    toastMessage: 'Repertorios estarán disponibles próximamente.',
     icon: ListMusic,
   },
 ] as const

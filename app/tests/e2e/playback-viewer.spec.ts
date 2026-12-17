@@ -40,7 +40,7 @@ function buildLongStageSong(): string {
   return stanzas.join('\n')
 }
 
-test.describe('010 Chord Sheet Playback Viewer (E2E + Firebase Emulators)', () => {
+test.describe('Chord Sheet Playback Viewer (E2E + Firebase Emulators)', () => {
   test('CA-01..CA-07: settings defaults, dedicated preview, fullscreen stage playback, no-wrap horizontal scroll, inertia-safe manual scroll, highlight toggle, session isolation, Detail round-trip & 320px mobile', async ({
     page,
   }) => {
@@ -363,7 +363,7 @@ test.describe('010 Chord Sheet Playback Viewer (E2E + Firebase Emulators)', () =
     ).toHaveAttribute('data-state', 'checked')
   })
 
-  test('Spec 010 v1.4.2: live viewing-instrument switcher adapts Guitar Capo 2 ([F] -> [G]) to Piano in canvas & silent diagrams, preserves manual transposition, shows mobile 320px adaptation sub-row, restores on Detail exit, resets on F5, and prunes handoff when leaving to Settings', async ({
+  test('live viewing-instrument switcher adapts Guitar Capo 2 ([F] -> [G]) to Piano in canvas & silent diagrams, preserves manual transposition, shows mobile 320px adaptation sub-row, restores on Detail exit, resets on F5, and prunes handoff across SPA navigation', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -504,14 +504,35 @@ test.describe('010 Chord Sheet Playback Viewer (E2E + Firebase Emulators)', () =
       page.locator('[data-slot="detail-transpose-offset"]'),
     ).toHaveText('0 st')
 
-    // Orphaned-handoff pruning: launch /play from Detail, switch to Piano, jump to /chord-sheets, then open song -> resets cleanly
+    // Orphaned-handoff pruning via real SPA navigation (zero full-page reload!):
+    // Visit /chord-sheets -> Detail -> /play -> switch to Piano -> SPA history.go(-2) to /chord-sheets -> open song -> resets cleanly to Guitarra
+    await page
+      .getByRole('complementary', { name: 'Menú lateral' })
+      .getByRole('link', { name: 'Hojas de acordes' })
+      .click()
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+    await page.evaluate(() => {
+      ;(window as unknown as Record<string, boolean>).__melodiumSpaMarker = true
+    })
+
+    await page.getByText('Acorde F Capo 2').click()
+    await expect(page).toHaveURL(detailUrl)
     await page.getByRole('link', { name: 'Reproducir' }).click()
     await expect(page).toHaveURL(/\/chord-sheets\/[^/]+\/play$/)
     await page
       .getByRole('group', { name: 'Instrumento de visualización' })
       .getByRole('button', { name: 'Piano' })
       .click()
-    await page.goto('/chord-sheets')
+
+    await page.evaluate(() => window.history.go(-2))
+    await expect(page).toHaveURL(/\/chord-sheets$/)
+    const spaPreserved = await page.evaluate(
+      () =>
+        (window as unknown as Record<string, boolean>).__melodiumSpaMarker ===
+        true,
+    )
+    expect(spaPreserved).toBe(true)
+
     await page.getByText('Acorde F Capo 2').click()
     await expect(page).toHaveURL(detailUrl)
     await expect(

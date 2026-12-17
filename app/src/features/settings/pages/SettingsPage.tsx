@@ -21,8 +21,8 @@ import { SETTINGS_COPY, SETTINGS_TOAST_IDS } from '../utils/settingsConstants'
 
 /**
  * Authenticated `/settings` configuration page structured as three editorial
- * stacked sections: Apariencia, Lectura y estudio musical, and Cuenta y
- * restablecimiento (Spec 007 FR-1..FR-13, zero `useEffect`).
+ * stacked sections: appearance, reading/music studio, and account/reset
+ * (zero `useEffect`).
  */
 export function SettingsPage() {
   const themeLabelId = useId()
@@ -172,6 +172,7 @@ export function SettingsPage() {
   const handleResetConfirm = () => {
     announce(SETTINGS_COPY.announcements.reset)
     void resetAndSyncPreferences().then((result) => {
+      if (!useSessionStore.getState().isAuthenticated) return
       if (result === 'synced') {
         toast.success(SETTINGS_COPY.toastResetSuccess, {
           id: SETTINGS_TOAST_IDS.resetSuccess,
@@ -237,6 +238,7 @@ export function SettingsPage() {
             </p>
             <ThemePreferenceCards
               value={theme}
+              accentColor={accentColor}
               systemTheme={systemTheme}
               labelId={themeLabelId}
               disabled={signingOut}
@@ -297,14 +299,17 @@ export function SettingsPage() {
         onResetConfirm={handleResetConfirm}
       />
 
-      {/* Single polite live region driven by store state (zero useEffect, FR-13) */}
+      {/* Single polite live region driven by store state (zero useEffect) */}
       <p
         role="status"
+        aria-live="polite"
         aria-atomic="true"
         data-slot="settings-live-status"
         className="sr-only"
       >
-        {lastAnnouncement?.message ?? ''}
+        {lastAnnouncement ? (
+          <span key={lastAnnouncement.id}>{lastAnnouncement.message}</span>
+        ) : null}
       </p>
     </div>
   )

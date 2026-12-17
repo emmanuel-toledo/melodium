@@ -18,6 +18,7 @@ import {
   extractSyncedPreferences,
   initPreferencesDom,
   resolveTheme,
+  syncPreferencesDom,
   usePreferencesStore,
 } from '@/shared/stores/preferences.store'
 import { useSessionStore } from '@/shared/stores/session.store'
@@ -55,7 +56,7 @@ function mockColorSchemeMedia(initialDark: boolean) {
   }
 }
 
-describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)', () => {
+describe('preferences.store & preferences constants', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.className = ''
@@ -75,6 +76,7 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
       ownerUid: null,
       pendingFields: [],
       needsSeed: false,
+      explicitUnauthTheme: false,
       systemTheme: 'light',
       resolvedTheme: 'light',
       syncStatus: 'idle',
@@ -108,7 +110,7 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
       }),
     ).toEqual(DEFAULT_PREFERENCES)
 
-    // Playback speed helpers (Spec 010 FR-5 / FR-9)
+    // Playback speed helpers
     expect(isPlaybackScrollSpeed(1)).toBe(true)
     expect(isPlaybackScrollSpeed(3.5)).toBe(true)
     expect(isPlaybackScrollSpeed(10)).toBe(true)
@@ -208,7 +210,7 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     store.setPlaybackShowChordDiagrams(true)
     store.setPlaybackScrollSpeed(7.4)
     store.setPlaybackHighlightEnabled(false)
-    store.announce('Hola')
+    store.announce('Announcement')
 
     const updated = usePreferencesStore.getState()
     expect(extractSyncedPreferences(updated)).toEqual({
@@ -239,7 +241,10 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
         'playbackHighlightEnabled',
       ]),
     )
-    expect(updated.lastAnnouncement?.message).toBe('Hola')
+    expect(updated.lastAnnouncement?.message).toBe('Announcement')
+
+    store.clearAnnouncement()
+    expect(usePreferencesStore.getState().lastAnnouncement).toBeNull()
 
     // Edge no-ops on font scale bounds
     usePreferencesStore.getState().setReaderFontScale('xl')
@@ -261,6 +266,21 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(extractSyncedPreferences(usePreferencesStore.getState())).toEqual(
       DEFAULT_PREFERENCES,
     )
+
+    // Equality short-circuiting prevents redundant no-op mutations & localChangeId bumps
+    const prevChangeId = usePreferencesStore.getState().localChangeId
+    usePreferencesStore.getState().setTheme('system')
+    usePreferencesStore.getState().setAccentColor('violet')
+    usePreferencesStore.getState().setReaderFontScale('md')
+    usePreferencesStore.getState().setLeftHandedChords(false)
+    usePreferencesStore.getState().setDetailChordsPanelMode('auto')
+    usePreferencesStore.getState().setEditorLeftPanelMode('auto')
+    usePreferencesStore.getState().setEditorRightPanelMode('auto')
+    usePreferencesStore.getState().setPlaybackShowChords(true)
+    usePreferencesStore.getState().setPlaybackShowChordDiagrams(false)
+    usePreferencesStore.getState().setPlaybackScrollSpeed(3)
+    usePreferencesStore.getState().setPlaybackHighlightEnabled(true)
+    expect(usePreferencesStore.getState().localChangeId).toBe(prevChangeId)
 
     usePreferencesStore.getState().markFieldsSynced(['theme', 'accentColor'])
     expect(usePreferencesStore.getState().pendingFields).not.toContain('theme')
@@ -306,7 +326,30 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(hydrated.playbackScrollSpeed).toBe(6.5)
     expect(hydrated.playbackHighlightEnabled).toBe(false)
 
-    // Clear authenticated preferences preserves ONLY theme for /login continuity
+    // Cross-owner hydrateFromRemote drops previous owner's pendingFields and applies new user's data
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      ownerUid: 'uid-a',
+      accentColor: 'coral',
+      pendingFields: ['accentColor'],
+    })
+    usePreferencesStore.getState().hydrateFromRemote(
+      { ...DEFAULT_PREFERENCES, accentColor: 'emerald' },
+      'uid-b',
+      new Set(['accentColor']),
+    )
+    expect(usePreferencesStore.getState().ownerUid).toBe('uid-b')
+    expect(usePreferencesStore.getState().accentColor).toBe('emerald')
+    expect(usePreferencesStore.getState().pendingFields).toEqual([])
+
+    // Clear authenticated preferences preserves ONLY theme for /login continuity and clears lastAnnouncement & explicitUnauthTheme
+    usePreferencesStore.setState({
+      theme: 'dark',
+      accentColor: 'emerald',
+      leftHandedChords: true,
+      explicitUnauthTheme: true,
+      lastAnnouncement: { id: 9, message: 'Stale' },
+    })
     usePreferencesStore.getState().clearAuthenticatedPreferences()
     const afterLogout = usePreferencesStore.getState()
     expect(afterLogout.theme).toBe('dark')
@@ -319,6 +362,8 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(afterLogout.playbackHighlightEnabled).toBe(true)
     expect(afterLogout.ownerUid).toBeNull()
     expect(afterLogout.pendingFields).toEqual([])
+    expect(afterLogout.lastAnnouncement).toBeNull()
+    expect(afterLogout.explicitUnauthTheme).toBe(false)
   })
 
   it('EC-1: migrates legacy localStorage keys once into melodium:preferences and deletes legacy keys', () => {
@@ -369,8 +414,9 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).not.toBeNull()
   })
 
-  it('EC-14: tolerates corrupt JSON and blocked localStorage (SecurityError / QuotaExceededError)', () => {
+  it('EC-14: tolerates corrupt primary & legacy JSON and blocked localStorage (SecurityError / QuotaExceededError)', () => {
     localStorage.clear()
+    localStorage.setItem(PREFERENCES_STORAGE_KEY, '{corrupt-primary-json')
     localStorage.setItem(LEGACY_THEME_STORAGE_KEY, '{not-valid-json')
     const storage = createMigratingPreferencesStorage()
     const migrated = JSON.parse(
@@ -433,9 +479,16 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
         ?.getAttribute('content'),
     ).toBe('light')
 
+    // Zero-FOUC reload: while session is loading off /login with matching ownerUid, keep cached accentColor
+    usePreferencesStore.setState({ accentColor: 'emerald', ownerUid: 'uid-1' })
+    useSessionStore.setState({ isAuthenticated: false, loading: true })
+    expect(document.documentElement.dataset.accent).toBe('emerald')
+    useSessionStore.setState({ isAuthenticated: false, loading: false })
+    expect(document.documentElement.dataset.accent).toBe('violet')
+
     // Authenticate -> accent applies to DOM
     usePreferencesStore.setState({ accentColor: 'emerald' })
-    useSessionStore.setState({ isAuthenticated: true })
+    useSessionStore.setState({ isAuthenticated: true, loading: false })
     expect(document.documentElement.dataset.accent).toBe('emerald')
 
     // OS changes to light -> systemTheme updates even while pinned
@@ -508,6 +561,24 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
     expect(usePreferencesStore.getState().pendingFields).toEqual([])
     expect(usePreferencesStore.getState().needsSeed).toBe(false)
 
+    // Cross-tab localStorage.clear() (event.key === null) resets non-default state to defaults safely
+    usePreferencesStore.setState({
+      accentColor: 'emerald',
+      ownerUid: 'uid-x',
+    })
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
+    expect(usePreferencesStore.getState().accentColor).toBe('violet')
+    expect(usePreferencesStore.getState().ownerUid).toBeNull()
+
+    // syncPreferencesDom respects explicit pathname override (/login forces violet; / applies user accent)
+    useSessionStore.setState({ isAuthenticated: true, loading: false })
+    usePreferencesStore.setState({ accentColor: 'amber' })
+    syncPreferencesDom('/login')
+    expect(document.documentElement.dataset.accent).toBe('violet')
+    syncPreferencesDom('/')
+    expect(document.documentElement.dataset.accent).toBe('amber')
+
     // Helper coverage
     expect(resolveTheme('system', true)).toBe('dark')
     expect(resolveTheme('light', true)).toBe('light')
@@ -517,5 +588,55 @@ describe('preferences.store & preferences constants (Spec 007 FR-3/FR-4/FR-12)',
 
     dispose()
     expect(media.listenerCount()).toBe(0)
+  })
+
+  it('tracks explicitUnauthTheme on /login during session.loading, avoids redundant resetPreferences bumps, and tolerates missing matchMedia', () => {
+    // 1. Unauthenticated setTheme marks explicitUnauthTheme
+    useSessionStore.setState({ isAuthenticated: false, loading: false })
+    usePreferencesStore.getState().setTheme('dark')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(true)
+
+    // resetPreferences clears explicitUnauthTheme and resets to defaults
+    usePreferencesStore.getState().resetPreferences()
+    expect(usePreferencesStore.getState().theme).toBe('system')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(false)
+
+    // No-op resetPreferences when already at clean defaults does not bump localChangeId
+    const baselineChangeId = usePreferencesStore.getState().localChangeId
+    usePreferencesStore.getState().resetPreferences()
+    expect(usePreferencesStore.getState().localChangeId).toBe(baselineChangeId)
+
+    // 2. While session.loading === true on /login with stale ownerUid, setTheme STILL sets explicitUnauthTheme
+    window.history.pushState({}, '', '/login')
+    usePreferencesStore.setState({ ownerUid: 'uid-stale', theme: 'system' })
+    useSessionStore.setState({ isAuthenticated: false, loading: true })
+    usePreferencesStore.getState().setTheme('light')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(true)
+    window.history.pushState({}, '', '/')
+
+    // 3. Authenticated setTheme never sets explicitUnauthTheme
+    usePreferencesStore.setState({ explicitUnauthTheme: false, theme: 'system' })
+    useSessionStore.setState({ isAuthenticated: true, loading: false })
+    usePreferencesStore.getState().setTheme('dark')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(false)
+
+    // 4. initPreferencesDom degrades safely when window.matchMedia is missing
+    const originalMatchMedia = window.matchMedia
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    })
+    try {
+      const dispose = initPreferencesDom()
+      expect(usePreferencesStore.getState().systemTheme).toBe('light')
+      dispose()
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      })
+    }
   })
 })

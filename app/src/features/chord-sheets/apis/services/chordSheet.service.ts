@@ -24,9 +24,11 @@ import type {
 } from '../../interfaces/chordSheet.interface'
 import type { InstrumentId, MusicalKey } from '../../types/chordSheet.type'
 import {
+  CHORD_SHEET_LIMITS,
   COMPOSITION_TYPE_CHORD_SHEET,
   DEFAULT_INSTRUMENT,
   INSTRUMENT_IDS,
+  MUSICAL_KEYS,
 } from '../../utils/chordSheetConstants'
 
 const COMPOSITIONS_COLLECTION = 'compositions'
@@ -55,21 +57,52 @@ function sanitizeInstrument(value: unknown): InstrumentId {
   return DEFAULT_INSTRUMENT
 }
 
+function sanitizeKey(value: unknown): MusicalKey | null {
+  if (typeof value === 'string' && MUSICAL_KEYS.includes(value as MusicalKey)) {
+    return value as MusicalKey
+  }
+  return null
+}
+
+function sanitizeCapo(instrument: InstrumentId, value: unknown): number {
+  if (instrument === 'piano') return 0
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= CHORD_SHEET_LIMITS.capoMin &&
+    value <= CHORD_SHEET_LIMITS.capoMax
+  ) {
+    return value
+  }
+  return 0
+}
+
+function sanitizeTempo(value: unknown): number | null {
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= CHORD_SHEET_LIMITS.tempoMin &&
+    value <= CHORD_SHEET_LIMITS.tempoMax
+  ) {
+    return value
+  }
+  return null
+}
+
 function mapSnapshotToChordSheet(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): ChordSheet {
   const data = snap.data({ serverTimestamps: 'estimate' }) ?? {}
   const instrument = sanitizeInstrument(data.instrument)
-  const rawCapo = typeof data.capo === 'number' ? data.capo : 0
   return {
     id: snap.id,
     type: COMPOSITION_TYPE_CHORD_SHEET,
     authorId: String(data.authorId ?? ''),
     name: String(data.name ?? ''),
     instrument,
-    key: (data.key as MusicalKey | null) ?? null,
-    tempo: typeof data.tempo === 'number' ? data.tempo : null,
-    capo: instrument === 'piano' ? 0 : rawCapo,
+    key: sanitizeKey(data.key),
+    tempo: sanitizeTempo(data.tempo),
+    capo: sanitizeCapo(instrument, data.capo),
     content: String(data.content ?? ''),
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),

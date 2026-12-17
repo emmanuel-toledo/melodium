@@ -83,9 +83,10 @@ service cloud.firestore {
         && data.type == 'chord-sheet'
         && data.authorId is string
         && data.name is string
-        && data.name == data.name.trim()
         && data.name.size() >= 1
         && data.name.size() <= 120
+        && data.name == data.name.trim()
+        && !data.name.matches('(?s).*[\\n\\r\\t].*')
         && isValidInstrument(data.instrument)
         && isValidMusicalKey(data.key)
         && (data.tempo == null || (data.tempo is int && data.tempo >= 20 && data.tempo <= 300))
@@ -93,6 +94,7 @@ service cloud.firestore {
         && data.content is string
         && data.content.size() >= 1
         && data.content.size() <= 50000
+        && !data.content.matches('(?s).*\\r.*')
         && data.content.trim().size() >= 1
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -100,7 +102,7 @@ service cloud.firestore {
 
     match /compositions/{compositionId} {
       // Firestore returns permission-denied when reading non-existent documents
-      // because `resource` is null, reinforcing non-enumeration (Spec 003 FR-14).
+      // because `resource` is null, reinforcing non-enumeration (specs/chord-sheets/module.md).
       allow read: if isSignedIn() && resource.data.authorId == request.auth.uid;
 
       allow create: if isSignedIn()
@@ -118,11 +120,13 @@ service cloud.firestore {
         && isValidChordSheet(request.resource.data)
         && request.resource.data.updatedAt == request.time;
 
-      allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.authorId == request.auth.uid
+        && resource.data.type == 'chord-sheet';
     }
 
     match /userPreferences/{userId} {
-      // Direct O(1) owner read; returns exists() == false cleanly on first login (Spec 007 FR-11).
+      // Direct O(1) owner read; returns exists() == false cleanly on first login (specs/settings/module.md).
       allow get: if isOwner(userId);
       allow list: if false;
 

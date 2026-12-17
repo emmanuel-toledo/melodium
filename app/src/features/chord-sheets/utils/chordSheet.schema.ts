@@ -54,6 +54,10 @@ export const chordSheetFormSchema = z
       .refine(
         (value) => value.trim().length <= CHORD_SHEET_LIMITS.nameMax,
         CHORD_SHEET_COPY.validation.nameMax,
+      )
+      .refine(
+        (value) => !/[\n\r\t]/.test(value.trim()),
+        CHORD_SHEET_COPY.validation.nameSingleLine,
       ),
     instrument: z.enum(INSTRUMENT_IDS as [InstrumentId, ...InstrumentId[]]),
     key: z.enum(VALID_KEY_SELECT_VALUES),

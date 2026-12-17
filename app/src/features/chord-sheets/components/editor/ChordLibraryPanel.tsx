@@ -186,37 +186,32 @@ export function ChordLibraryPanel({
 
       {/* Local library filters */}
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1">
-          <div className="relative flex items-center">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
-            />
-            <Input
-              id={searchId}
-              type="search"
-              value={filters.query}
-              onChange={(event) =>
-                setFilters({ ...filters, query: event.target.value })
-              }
-              placeholder={CHORD_SHEET_COPY.chordLibrarySearchPlaceholder}
-              aria-label={CHORD_SHEET_COPY.chordLibrarySearchLabel}
-              className="h-10 pr-8 pl-8 text-base md:text-xs"
-            />
-          </div>
-
-          <div className="relative flex items-center flex-row flex-wrap">
-            {filters.query.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setFilters({ ...filters, query: "" })}
-                aria-label={CHORD_SHEET_COPY.clearSearchLabel}
-                className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-              >
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            )}
-          </div>
+        <div className="relative flex items-center">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground"
+          />
+          <Input
+            id={searchId}
+            type="search"
+            value={filters.query}
+            onChange={(event) =>
+              setFilters({ ...filters, query: event.target.value })
+            }
+            placeholder={CHORD_SHEET_COPY.chordLibrarySearchPlaceholder}
+            aria-label={CHORD_SHEET_COPY.chordLibrarySearchLabel}
+            className="h-10 pr-8 pl-8 text-base md:text-xs"
+          />
+          {filters.query.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilters({ ...filters, query: "" })}
+              aria-label={CHORD_SHEET_COPY.clearSearchLabel}
+              className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
         </div>
 
         <div

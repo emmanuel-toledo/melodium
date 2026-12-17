@@ -42,7 +42,7 @@ async function flushMicrotasks() {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-describe('initPreferencesSync (Spec 007 FR-12)', () => {
+describe('initPreferencesSync', () => {
   let dispose: (() => void) | null = null
 
   beforeEach(() => {
@@ -144,7 +144,12 @@ describe('initPreferencesSync (Spec 007 FR-12)', () => {
       return vi.fn()
     })
 
-    usePreferencesStore.setState({ ...DEFAULT_PREFERENCES, theme: 'dark' })
+    // Explicitly toggled theme while unauthenticated seeds that theme on first login
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      explicitUnauthTheme: true,
+    })
     setUserPreferencesMock.mockRejectedValueOnce({
       status: 503,
       code: 'unavailable',
@@ -412,7 +417,12 @@ describe('initPreferencesSync (Spec 007 FR-12)', () => {
       return vi.fn()
     })
 
-    // Simulate reload mid-save: ownerUid matches & pendingFields has ['accentColor']
+    // Simulate reload mid-save: auth is still resolving (loading: true) while ownerUid matches & pendingFields has ['accentColor']
+    useSessionStore.setState({
+      isAuthenticated: false,
+      loading: true,
+      profile: null,
+    })
     usePreferencesStore.setState({
       ...DEFAULT_PREFERENCES,
       ownerUid: 'uid-reload',
@@ -543,7 +553,7 @@ describe('initPreferencesSync (Spec 007 FR-12)', () => {
     expect(usePreferencesStore.getState().syncStatus).toBe('synced')
   })
 
-  it('Spec 010 EC-12: upgrades legacy 8-field/11-field docs via full 12-field setDoc on next write and preserves genuine 403 error propagation', async () => {
+  it('upgrades legacy 8-field/11-field docs via full 12-field setDoc on next write and preserves genuine 403 error propagation', async () => {
     let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
     subscribeUserPreferencesMock.mockImplementation((_uid, onData) => {
       onDataCb = onData
@@ -602,5 +612,459 @@ describe('initPreferencesSync (Spec 007 FR-12)', () => {
     expect(setUserPreferencesMock).toHaveBeenCalledTimes(1)
     expect(usePreferencesStore.getState().syncStatus).toBe('error')
     expect(usePreferencesStore.getState().syncError?.status).toBe(403)
+  })
+
+  it('EC-8 / EC-9: clears stale preferences on cold-start expired session, direct uid-A -> uid-B switch, and seeds brand-new User B with theme "system" unless explicitly toggled while signed out', async () => {
+    let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
+    subscribeUserPreferencesMock.mockImplementation((_uid, onData) => {
+      onDataCb = onData
+      return vi.fn()
+    })
+    setUserPreferencesMock.mockResolvedValue(undefined)
+
+    // 1. Cold-start expired session (loading: false, isAuthenticated: false) with stale ownerUid
+    useSessionStore.setState({ isAuthenticated: false, loading: false, profile: null })
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      ownerUid: 'uid-expired',
+      accentColor: 'amber',
+      leftHandedChords: true,
+      theme: 'dark',
+    })
+
+    dispose = initPreferencesSync()
+    expect(usePreferencesStore.getState().ownerUid).toBeNull()
+    expect(usePreferencesStore.getState().accentColor).toBe('violet')
+    expect(usePreferencesStore.getState().leftHandedChords).toBe(false)
+    // Visual theme stays dark on /login, but explicitUnauthTheme is false
+    expect(usePreferencesStore.getState().theme).toBe('dark')
+    expect(usePreferencesStore.getState().explicitUnauthTheme).toBe(false)
+
+    // 2. Brand-new User B signs in without toggling ThemeToggle while signed out -> seeds 'system' (no dark bleed from Account A)
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-b', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+
+    onDataCb?.({ exists: false, data: null, hasPendingWrites: false })
+    await flushMicrotasks()
+
+    expect(setUserPreferencesMock).toHaveBeenCalledWith('uid-b', {
+      ...DEFAULT_PREFERENCES,
+      theme: 'system',
+    })
+    expect(usePreferencesStore.getState().theme).toBe('system')
+
+    // 3. Direct uid-b -> uid-c transition clears uid-b's non-theme preferences immediately
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      ownerUid: 'uid-b',
+      accentColor: 'coral',
+      leftHandedChords: true,
+    })
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-c', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+
+    expect(usePreferencesStore.getState().accentColor).toBe('violet')
+    expect(usePreferencesStore.getState().leftHandedChords).toBe(false)
+  })
+
+  it('serializes concurrent resetAndSyncPreferences during an in-flight write, cleans up snapshot on error before Retry, handles pre-service Reset offline, and ignores stale generation rejections', async () => {
+    let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
+    let onErrorCb: ((err: ApiError) => void) | undefined
+    const unsub1 = vi.fn()
+    const unsub2 = vi.fn()
+    subscribeUserPreferencesMock
+      .mockImplementationOnce((_uid, onData, onError) => {
+        onDataCb = onData
+        onErrorCb = onError
+        return unsub1
+      })
+      .mockImplementationOnce((_uid, onData, onError) => {
+        onDataCb = onData
+        onErrorCb = onError
+        return unsub2
+      })
+
+    let resolveInFlight!: () => void
+    updateUserPreferencesMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInFlight = resolve
+        }),
+    )
+    setUserPreferencesMock.mockResolvedValue(undefined)
+
+    // Pre-init / unattached reset while authenticated marks syncStatus='error' & returns 'offline' (account-reset EC-4)
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-pre', displayName: null, email: null, photoURL: null },
+    })
+    const earlyReset = await resetAndSyncPreferences()
+    expect(earlyReset).toBe('offline')
+    expect(usePreferencesStore.getState().syncStatus).toBe('error')
+    expect(usePreferencesStore.getState().failedPhase).toBe('write')
+
+    // Start sync for uid-serial
+    useSessionStore.setState({ isAuthenticated: false, loading: false, profile: null })
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-serial', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+
+    onDataCb?.({
+      exists: true,
+      data: { ...DEFAULT_PREFERENCES, accentColor: 'emerald' },
+      hasPendingWrites: false,
+    })
+    await flushMicrotasks()
+
+    // Trigger in-flight updateDoc, then immediately trigger Reset while write is still pending
+    usePreferencesStore.getState().setAccentColor('amber')
+    await flushMicrotasks()
+    expect(updateUserPreferencesMock).toHaveBeenCalledTimes(1)
+
+    usePreferencesStore.getState().resetPreferences()
+    const resetPromise = resetAndSyncPreferences()
+
+    resolveInFlight()
+    const resetOutcome = await resetPromise
+    expect(resetOutcome).toBe('synced')
+    expect(setUserPreferencesMock).toHaveBeenCalledWith(
+      'uid-serial',
+      DEFAULT_PREFERENCES,
+    )
+    expect(toastErrorMock).not.toHaveBeenCalled()
+
+    // Subscribe error invokes cleanupSnapshot (unsub1) so Retry always re-subscribes even after a Reset
+    onErrorCb?.({ status: 503, code: 'unavailable', message: 'Network lost' })
+    expect(unsub1).toHaveBeenCalledTimes(1)
+    expect(usePreferencesStore.getState().failedPhase).toBe('subscribe')
+
+    usePreferencesStore.getState().requestRetrySync()
+    await flushMicrotasks()
+    expect(subscribeUserPreferencesMock).toHaveBeenCalledTimes(2)
+
+    // Stale generation write rejection after sign-out does NOT corrupt signed-out state or toast
+    let rejectStale!: (err: ApiError) => void
+    updateUserPreferencesMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectStale = reject
+        }),
+    )
+    onDataCb?.({
+      exists: true,
+      data: DEFAULT_PREFERENCES,
+      hasPendingWrites: false,
+    })
+    await flushMicrotasks()
+    toastErrorMock.mockClear()
+
+    usePreferencesStore.getState().setLeftHandedChords(true)
+    await flushMicrotasks()
+    // User signs out while write is in flight
+    useSessionStore.setState({ isAuthenticated: false, loading: false, profile: null })
+    await flushMicrotasks()
+
+    rejectStale({ status: 503, code: 'unavailable', message: 'Late failure' })
+    await flushMicrotasks()
+
+    expect(usePreferencesStore.getState().syncStatus).toBe('idle')
+    expect(toastErrorMock).not.toHaveBeenCalled()
+  })
+
+  it('recovers after onSnapshot error when Reset succeeds (re-attaches listener & unlocks subsequent partial writes), protects pre-snapshot theme edits without tainting pendingFields, and retries failed pre-snapshot Reset via fullWrite', async () => {
+    let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
+    let onErrorCb: ((err: ApiError) => void) | undefined
+    subscribeUserPreferencesMock.mockImplementation((_uid, onData, onError) => {
+      onDataCb = onData
+      onErrorCb = onError
+      return vi.fn()
+    })
+    setUserPreferencesMock.mockResolvedValue(undefined)
+    updateUserPreferencesMock.mockResolvedValue(undefined)
+
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-recover', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+
+    // 1. Initial onSnapshot errors before first snapshot ever settled
+    onErrorCb?.({ status: 503, code: 'unavailable', message: 'Offline' })
+    expect(usePreferencesStore.getState().syncStatus).toBe('error')
+    expect(usePreferencesStore.getState().failedPhase).toBe('subscribe')
+
+    // Reset fails first while still pre-snapshot -> pendingFullWriteRetry arms Retry for fullWrite
+    setUserPreferencesMock.mockRejectedValueOnce({
+      status: 503,
+      code: 'unavailable',
+      message: 'Still offline',
+    })
+    expect(await resetAndSyncPreferences()).toBe('offline')
+    expect(usePreferencesStore.getState().failedPhase).toBe('write')
+
+    // User clicks Reset again when online -> fullWrite succeeds, sets initialSnapshotSettled=true & re-attaches listener!
+    setUserPreferencesMock.mockResolvedValueOnce(undefined)
+    expect(await resetAndSyncPreferences()).toBe('synced')
+    expect(subscribeUserPreferencesMock).toHaveBeenCalledTimes(2)
+
+    // Subsequent single-field edit now flushes via updateDoc immediately (no longer blocked by !initialSnapshotSettled)
+    usePreferencesStore.getState().setAccentColor('indigo')
+    await flushMicrotasks()
+    expect(updateUserPreferencesMock).toHaveBeenCalledWith('uid-recover', {
+      accentColor: 'indigo',
+    })
+
+    // 2. Pre-snapshot failed Reset followed by requestRetrySync() (when snapshot is still attached) retries fullWrite
+    dispose()
+    dispose = null
+    subscribeUserPreferencesMock.mockClear()
+    setUserPreferencesMock.mockClear()
+    updateUserPreferencesMock.mockClear()
+
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-retry-reset', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+    setUserPreferencesMock.mockRejectedValueOnce({
+      status: 503,
+      code: 'unavailable',
+      message: 'Offline',
+    })
+    expect(await resetAndSyncPreferences()).toBe('offline')
+    expect(usePreferencesStore.getState().failedPhase).toBe('write')
+
+    setUserPreferencesMock.mockResolvedValueOnce(undefined)
+    usePreferencesStore.getState().requestRetrySync()
+    await flushMicrotasks()
+    expect(setUserPreferencesMock).toHaveBeenCalledTimes(2)
+    expect(usePreferencesStore.getState().syncStatus).toBe('synced')
+
+    // 3. Brand-new account (!exists) preserves explicit pre-snapshot theme edit AND resets non-edited stale theme without tainting pendingFields
+    dispose()
+    dispose = null
+    setUserPreferencesMock.mockClear()
+
+    useSessionStore.setState({ isAuthenticated: false, loading: false, profile: null })
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      ownerUid: null,
+      pendingFields: [],
+      explicitUnauthTheme: false,
+    })
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-fresh-1', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+    // Pre-snapshot local theme edit adds 'theme' to pendingFields
+    usePreferencesStore.getState().setTheme('light')
+    onDataCb?.({ exists: false, data: null, hasPendingWrites: false })
+    await flushMicrotasks()
+    expect(setUserPreferencesMock).toHaveBeenCalledWith('uid-fresh-1', {
+      ...DEFAULT_PREFERENCES,
+      theme: 'light',
+    })
+
+    // Brand-new account without explicitUnauthTheme & without 'theme' in pendingFields resets stale theme to 'system' cleanly without tainting pendingFields
+    usePreferencesStore.setState({
+      ...DEFAULT_PREFERENCES,
+      theme: 'dark',
+      ownerUid: 'uid-old',
+      pendingFields: [],
+      explicitUnauthTheme: false,
+    })
+    setUserPreferencesMock.mockImplementationOnce(() => new Promise(() => {}))
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-fresh-2', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+    onDataCb?.({ exists: false, data: null, hasPendingWrites: false })
+    expect(usePreferencesStore.getState().theme).toBe('system')
+    expect(usePreferencesStore.getState().pendingFields).toEqual([])
+  })
+
+  it('isolates Reset outcome & trailing suppressErrorToast, resets announceNextSyncOutcome on sign-out, and awaits inFlightWritePromise when snapshot arrives mid-write', async () => {
+    let onDataCb: ((snap: RemotePreferencesSnapshot) => void) | undefined
+    subscribeUserPreferencesMock.mockImplementation((_uid, onData) => {
+      onDataCb = onData
+      return vi.fn()
+    })
+
+    dispose = initPreferencesSync()
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-iso', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+
+    onDataCb?.({
+      exists: true,
+      data: { ...DEFAULT_PREFERENCES, accentColor: 'emerald' },
+      hasPendingWrites: false,
+    })
+    await flushMicrotasks()
+
+    // 1. In-flight Reset succeeds while a trailing normal edit arrives & fails ->
+    // Reset returns its OWN 'synced' outcome, and the trailing edit STILL shows its error toast!
+    let resolveReset!: () => void
+    setUserPreferencesMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveReset = resolve
+        }),
+    )
+    updateUserPreferencesMock.mockRejectedValueOnce({
+      status: 503,
+      code: 'unavailable',
+      message: 'Trailing write offline',
+    })
+
+    const resetPromise = resetAndSyncPreferences()
+    await flushMicrotasks()
+    // Trailing normal edit while Reset is in flight
+    usePreferencesStore.getState().setAccentColor('coral')
+    resolveReset()
+
+    const resetOutcome = await resetPromise
+    await flushMicrotasks()
+    expect(resetOutcome).toBe('synced')
+    expect(toastErrorMock).toHaveBeenCalledTimes(1)
+
+    // 2. announceNextSyncOutcome resets on sign-out/UID switch (no stale announcement for Account B)
+    usePreferencesStore.setState({ failedPhase: 'subscribe', syncStatus: 'error' })
+    usePreferencesStore.getState().requestRetrySync()
+    useSessionStore.setState({ isAuthenticated: false, loading: false, profile: null })
+    await flushMicrotasks()
+    usePreferencesStore.setState({ lastAnnouncement: null })
+
+    useSessionStore.setState({
+      isAuthenticated: true,
+      loading: false,
+      profile: { id: 'uid-b-clean', displayName: null, email: null, photoURL: null },
+    })
+    await flushMicrotasks()
+    onDataCb?.({
+      exists: true,
+      data: DEFAULT_PREFERENCES,
+      hasPendingWrites: false,
+    })
+    expect(usePreferencesStore.getState().lastAnnouncement).toBeNull()
+
+    // 3. When Retry triggers snapshot arrival while a write is already in flight, announce waits for inFlightWritePromise
+    let resolveInFlight!: () => void
+    setUserPreferencesMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInFlight = resolve
+        }),
+    )
+    usePreferencesStore.setState({
+      syncStatus: 'error',
+      failedPhase: 'subscribe',
+    })
+    usePreferencesStore.getState().requestRetrySync()
+    await flushMicrotasks()
+    // Start an in-flight fullWrite before the retry snapshot arrives
+    const inFlightReset = resetAndSyncPreferences()
+    await flushMicrotasks()
+    onDataCb?.({
+      exists: true,
+      data: DEFAULT_PREFERENCES,
+      hasPendingWrites: false,
+    })
+    expect(usePreferencesStore.getState().lastAnnouncement?.message).toBe(
+      'Reintentando sincronización…',
+    )
+    resolveInFlight()
+    await inFlightReset
+    await flushMicrotasks()
+    expect(usePreferencesStore.getState().lastAnnouncement?.message).toBe(
+      'Preferencias sincronizadas.',
+    )
+  })
+
+  it('EC-6: handles real dynamic import() failure cleanly by setting subscribe error and showing scoped toast', async () => {
+    vi.resetModules()
+    vi.doMock('@/features/settings/apis/services/preferences.service', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+
+    try {
+      const [{ initPreferencesSync: freshInit }, { useSessionStore: freshSession }, { usePreferencesStore: freshPrefs }] =
+        await Promise.all([
+          import('@/features/settings/utils/initPreferencesSync'),
+          import('@/shared/stores/session.store'),
+          import('@/shared/stores/preferences.store'),
+        ])
+
+      window.history.replaceState({}, '', '/settings')
+      freshSession.setState({
+        isAuthenticated: false,
+        loading: false,
+        profile: null,
+        signingOut: false,
+        logoutRequestId: 0,
+      })
+      freshPrefs.setState({
+        ...DEFAULT_PREFERENCES,
+        ownerUid: null,
+        pendingFields: [],
+        needsSeed: false,
+        syncStatus: 'idle',
+        syncError: null,
+        failedPhase: null,
+      })
+
+      const freshDispose = freshInit()
+      try {
+        freshSession.setState({
+          isAuthenticated: true,
+          loading: false,
+          profile: {
+            id: 'uid-chunk-err',
+            displayName: null,
+            email: null,
+            photoURL: null,
+          },
+        })
+        await flushMicrotasks()
+
+        expect(freshPrefs.getState().syncStatus).toBe('error')
+        expect(freshPrefs.getState().failedPhase).toBe('subscribe')
+        expect(freshPrefs.getState().syncError?.message).toBe(
+          'No pudimos cargar el servicio de sincronización.',
+        )
+        expect(toastErrorMock).toHaveBeenCalledTimes(1)
+      } finally {
+        freshDispose()
+      }
+    } finally {
+      vi.doUnmock('@/features/settings/apis/services/preferences.service')
+      vi.resetModules()
+    }
   })
 })

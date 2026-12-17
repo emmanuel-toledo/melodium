@@ -6,7 +6,7 @@ import { afterEach, expect, vi } from 'vitest'
 expect.extend(toHaveNoViolations)
 configure({ asyncUtilTimeout: 4000 })
 
-// jsdom no implementa matchMedia: stub mínimo para el tema del sistema.
+// jsdom does not implement matchMedia: minimal stub for system theme.
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({
@@ -21,7 +21,7 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 })
 
-// jsdom no implementa scroll (ScrollRestoration) ni pointer capture (Radix Select).
+// jsdom does not implement scroll (ScrollRestoration) or pointer capture (Radix Select).
 window.scrollTo = vi.fn()
 if (!Element.prototype.hasPointerCapture) {
   Element.prototype.hasPointerCapture = () => false

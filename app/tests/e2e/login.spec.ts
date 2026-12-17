@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 const TEST_EMAIL = 'melodium.test@example.com'
 
 /**
- * Completa el sign-in de Google en el widget falso del Auth Emulator:
- * "add account" → email → "Sign in".
+ * Completes Google sign-in inside the Firebase Auth Emulator widget:
+ * "add account" -> email -> "Sign in".
  */
 async function signInWithGoogle(page: Page): Promise<void> {
   const popupPromise = page.waitForEvent('popup')
@@ -17,11 +17,17 @@ async function signInWithGoogle(page: Page): Promise<void> {
   await popup.waitForEvent('close')
 }
 
-test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
-  test('AC-1: sin sesión, / redirige a /login', async ({ page }) => {
+test.describe('Auth — Google Login (E2E + Firebase Auth Emulator)', () => {
+  test('AC-1: unauthenticated / redirects to /login with official violet identity and no sidebar', async ({
+    page,
+  }) => {
     await page.goto('/')
 
     await expect(page).toHaveURL(/\/login$/)
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'violet')
+    await expect(
+      page.getByRole('complementary', { name: 'Menú lateral' }),
+    ).toHaveCount(0)
     await expect(
       page.getByRole('heading', { level: 1, name: 'Melodium' }),
     ).toBeVisible()
@@ -30,30 +36,30 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     ).toBeVisible()
   })
 
-  test('AC-2/AC-5: sign-in con Google llega a / y la sesión persiste', async ({
+  test('AC-2/AC-5: Google sign-in lands on / and persists across reload', async ({
     page,
   }) => {
     await page.goto('/login')
     await signInWithGoogle(page)
 
-    // AC-2: aterriza en /
+    // AC-2: lands on /
     await expect(page).toHaveURL(/\/$/)
     await expect(
       page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
 
-    // FR-3: /login con sesión activa redirige a /
+    // FR-3: authenticated /login redirects to /
     await page.goto('/login')
     await expect(page).toHaveURL(/\/$/)
 
-    // AC-5: la sesión sobrevive a la recarga
+    // AC-5: session survives page reload
     await page.reload()
     await expect(
       page.getByRole('heading', { level: 3, name: 'Mi cuenta' }),
     ).toBeVisible()
   })
 
-  test('AC-6: cerrar sesión vuelve a /login', async ({ page }) => {
+  test('AC-6: signing out returns to /login', async ({ page }) => {
     await page.goto('/login')
     await signInWithGoogle(page)
     await expect(
@@ -71,11 +77,11 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     ).toBeVisible()
   })
 
-  test('AC-4: el tema se aplica y persiste tras recargar', async ({ page }) => {
+  test('AC-4: theme applies and persists across reload', async ({ page }) => {
     await page.goto('/login')
     const toggle = page.getByRole('button', { name: /cambiar tema/i })
 
-    // sistema → claro → oscuro
+    // system -> light -> dark
     await toggle.click()
     await toggle.click()
     await expect(page.locator('html')).toHaveClass(/dark/)
@@ -83,13 +89,15 @@ test.describe('001 Login MVP (E2E + Firebase Auth Emulator)', () => {
     await page.reload()
     await expect(page.locator('html')).toHaveClass(/dark/)
 
-    // vuelve a sistema
+    // back to system
     await toggle.click()
     await expect(page.locator('html')).not.toHaveClass(/dark/)
   })
 
-  test('la página 404 muestra el mensaje en español', async ({ page }) => {
-    await page.goto('/ruta-inexistente')
+  test('404 page renders Spanish message for unknown routes', async ({
+    page,
+  }) => {
+    await page.goto('/non-existent-route')
 
     await expect(
       page.getByRole('heading', { name: 'Página no encontrada' }),

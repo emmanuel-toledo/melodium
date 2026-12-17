@@ -4,6 +4,7 @@ import {
 } from '@/shared/utils/chordCatalog'
 import type { UsedChordItem } from '../interfaces/chordSheet.interface'
 import type { InstrumentId } from '../types/chordSheet.type'
+import { normalizeChordSheetContent } from './chordSheet.schema'
 import { CHORD_SHEET_LIMITS } from './chordSheetConstants'
 import { extractChordTokens } from './detectMusicalKey'
 
@@ -77,7 +78,7 @@ export function insertChordIntoText(
   const snippet = `${prefix}[${chordSymbol}]${suffix}`
 
   const nextText = `${before}${snippet}${after}`
-  if (nextText.length > maxLength) {
+  if (normalizeChordSheetContent(nextText).length > maxLength) {
     return {
       nextText: text,
       nextCaret: safeEnd,

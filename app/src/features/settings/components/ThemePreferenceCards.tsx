@@ -4,14 +4,20 @@ import {
   RadioGroupItem,
 } from '@/shared/components/shadcn/ui/radio-group'
 import type {
+  AccentColor,
   ResolvedTheme,
   ThemePreference,
 } from '@/shared/constants/preferences'
 import { cn } from '@/shared/utils/cn'
-import { SETTINGS_COPY, THEME_CARD_OPTIONS } from '../utils/settingsConstants'
+import {
+  ACCENT_COLOR_OPTIONS,
+  SETTINGS_COPY,
+  THEME_CARD_OPTIONS,
+} from '../utils/settingsConstants'
 
 export interface ThemePreferenceCardsProps {
   value: ThemePreference
+  accentColor?: AccentColor
   systemTheme: ResolvedTheme
   labelId: string
   disabled: boolean
@@ -26,10 +32,12 @@ const THEME_ICONS: Record<ThemePreference, LucideIcon> = {
 
 function ThemeMiniMockup({
   variant,
-  accentStyle,
+  lightAccent,
+  darkAccent,
 }: {
   variant: ThemePreference
-  accentStyle: string
+  lightAccent: string
+  darkAccent: string
 }) {
   if (variant === 'system') {
     return (
@@ -43,7 +51,7 @@ function ThemeMiniMockup({
             <span
               className="size-2 rounded-full"
               style={{
-                backgroundColor: accentStyle,
+                backgroundColor: lightAccent,
                 forcedColorAdjust: 'none',
               }}
             />
@@ -54,7 +62,7 @@ function ThemeMiniMockup({
               <span
                 className="h-2 w-4 rounded-xs"
                 style={{
-                  backgroundColor: accentStyle,
+                  backgroundColor: lightAccent,
                   forcedColorAdjust: 'none',
                 }}
               />
@@ -70,7 +78,7 @@ function ThemeMiniMockup({
             <span
               className="size-2 rounded-full"
               style={{
-                backgroundColor: accentStyle,
+                backgroundColor: darkAccent,
                 forcedColorAdjust: 'none',
               }}
             />
@@ -81,7 +89,7 @@ function ThemeMiniMockup({
               <span
                 className="h-2 w-4 rounded-xs"
                 style={{
-                  backgroundColor: accentStyle,
+                  backgroundColor: darkAccent,
                   forcedColorAdjust: 'none',
                 }}
               />
@@ -96,6 +104,7 @@ function ThemeMiniMockup({
   }
 
   const isDark = variant === 'dark'
+  const accentStyle = isDark ? darkAccent : lightAccent
 
   return (
     <span
@@ -206,11 +215,16 @@ function ThemeMiniMockup({
  */
 export function ThemePreferenceCards({
   value,
+  accentColor = 'violet',
   systemTheme,
   labelId,
   disabled,
   onChange,
 }: ThemePreferenceCardsProps) {
+  const accentOption =
+    ACCENT_COLOR_OPTIONS.find((option) => option.id === accentColor) ??
+    ACCENT_COLOR_OPTIONS[0]
+
   return (
     <RadioGroup
       value={value}
@@ -244,7 +258,11 @@ export function ThemePreferenceCards({
                 : 'border-border/80 bg-card/75 hover:border-primary/40 hover:bg-accent/15',
             )}
           >
-            <ThemeMiniMockup variant={option.id} accentStyle="var(--primary)" />
+            <ThemeMiniMockup
+              variant={option.id}
+              lightAccent={accentOption.lightSwatch}
+              darkAccent={accentOption.darkSwatch}
+            />
 
             <span className="flex w-full items-start justify-between gap-2 px-0.5">
               <span className="flex min-w-0 flex-col gap-0.5">

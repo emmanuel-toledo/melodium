@@ -9,7 +9,7 @@ Owns **where code lives and who may import it**. Load this before structural cha
 
 ## Source of truth
 
-1. The active spec in `docs/specs/`.
+1. The active module contract (`specs/<module>/module.md`) and feature spec (`specs/<module>/features/<feature>/spec.md`).
 2. `AGENTS.md`.
 3. This skill.
 4. The executable checks (`lint`, `typecheck`).

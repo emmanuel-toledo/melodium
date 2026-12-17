@@ -40,7 +40,13 @@ const SECTION_STYLE_BY_KIND: Record<ParsedSectionKind, string> = {
   custom: 'border-l-primary/60 bg-muted/65 text-foreground',
 }
 
-function ChordsOnlyRow({ tokens }: { tokens: readonly ChordOnlyToken[] }) {
+function ChordsOnlyRow({
+  tokens,
+  isActive = false,
+}: {
+  tokens: readonly ChordOnlyToken[]
+  isActive?: boolean
+}) {
   return (
     <div
       data-slot="playback-chords-row"
@@ -55,7 +61,12 @@ function ChordsOnlyRow({ tokens }: { tokens: readonly ChordOnlyToken[] }) {
             key={`chord-${tokenIndex}`}
             data-slot="playback-chord-badge"
             data-chord={token.chord.symbol}
-            className="inline-flex items-baseline rounded-md bg-primary/12 px-[0.35em] py-[0.08em] font-mono text-[1em] font-semibold text-primary dark:bg-primary/20"
+            className={cn(
+              'inline-flex items-baseline rounded-md px-[0.35em] py-[0.08em] font-mono text-[1em] font-semibold text-primary',
+              isActive
+                ? 'border border-primary/35 bg-background/95 dark:bg-background'
+                : 'bg-primary/12 dark:bg-primary/20',
+            )}
           >
             {token.chord.symbol}
           </span>
@@ -200,7 +211,10 @@ export function PlaybackCanvas({
                 >
                   {block.type === 'chord-lyric-pair' && (
                     <div className="flex flex-col gap-[0.12em]">
-                      <ChordsOnlyRow tokens={block.chordTokens} />
+                      <ChordsOnlyRow
+                        tokens={block.chordTokens}
+                        isActive={isActive}
+                      />
                       <p
                         data-slot="playback-lyric-line"
                         className="whitespace-pre text-foreground"
@@ -211,7 +225,7 @@ export function PlaybackCanvas({
                   )}
 
                   {block.type === 'chords-only' && (
-                    <ChordsOnlyRow tokens={block.tokens} />
+                    <ChordsOnlyRow tokens={block.tokens} isActive={isActive} />
                   )}
 
                   {block.type === 'chord-lyric' && (
@@ -235,7 +249,12 @@ export function PlaybackCanvas({
                               <span
                                 data-slot="playback-chord-badge"
                                 data-chord={segment.chord.symbol}
-                                className="mb-0.5 inline-flex min-h-[1.45em] items-center rounded-md bg-primary/12 px-[0.4em] py-[0.12em] font-mono text-[0.875em] leading-none font-semibold text-primary dark:bg-primary/20"
+                                className={cn(
+                                  'mb-0.5 inline-flex min-h-[1.45em] items-center rounded-md px-[0.4em] py-[0.12em] font-mono text-[0.875em] leading-none font-semibold text-primary',
+                                  isActive
+                                    ? 'border border-primary/35 bg-background/95 dark:bg-background'
+                                    : 'bg-primary/12 dark:bg-primary/20',
+                                )}
                               >
                                 {segment.chord.symbol}
                               </span>

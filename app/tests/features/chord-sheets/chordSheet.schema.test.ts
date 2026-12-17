@@ -79,6 +79,25 @@ describe('chordSheet.schema', () => {
     expect(tooLong.error?.issues[0]?.message).toBe(
       CHORD_SHEET_COPY.validation.nameMax,
     )
+
+    // Control characters (\n, \r, \t) inside name are rejected with single-line validation copy
+    for (const badName of [
+      'Linea 1\nLinea 2',
+      'Linea 1\rLinea 2',
+      'Titulo\tcon tab',
+    ]) {
+      const controlCharRes = chordSheetFormSchema.safeParse({
+        ...DEFAULT_CHORD_SHEET_FORM_VALUES,
+        name: badName,
+        content: 'Am G',
+      })
+      expect(controlCharRes.success, `name=${JSON.stringify(badName)}`).toBe(
+        false,
+      )
+      expect(controlCharRes.error?.issues[0]?.message).toBe(
+        CHORD_SHEET_COPY.validation.nameSingleLine,
+      )
+    }
   })
 
   it('validates tempo boundaries (20..300) and rejects decimals, letters, and "12e"', () => {
@@ -180,7 +199,7 @@ describe('chordSheet.schema', () => {
     })
   })
 
-  it('Spec 008 FR-1/FR-3: accepts piano with capo "0", rejects piano with capo > 0, and coerces/sanitizes instrument & piano capo safely', () => {
+  it('accepts piano with capo "0", rejects piano with capo > 0, and coerces/sanitizes instrument & piano capo safely', () => {
     const validPiano = chordSheetFormSchema.safeParse({
       ...DEFAULT_CHORD_SHEET_FORM_VALUES,
       name: 'Balada Piano',

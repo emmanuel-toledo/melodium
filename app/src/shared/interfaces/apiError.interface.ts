@@ -15,6 +15,7 @@ export function isApiError(error: unknown): error is ApiError {
   const candidate = error as Record<string, unknown>
   return (
     typeof candidate.status === 'number' &&
+    Number.isFinite(candidate.status) &&
     typeof candidate.message === 'string'
   )
 }

@@ -48,14 +48,15 @@ export function GuitarChordDiagram({
   leftHanded = false,
   className,
 }: GuitarChordDiagramProps) {
+  const safeCapo = Number.isFinite(capo) ? Math.max(0, Math.trunc(capo)) : 0
   const maxFret = getVoicingMaxFret(voicing)
   const fretSpan = maxFret > 0 ? maxFret - voicing.baseFret + 1 : 4
   const fretRows = fretSpan > 4 ? 5 : 4
 
   const isOpenPosition = voicing.baseFret === 1
-  const showCapoBar = capo > 0 && isOpenPosition
-  const showNutBar = capo === 0 && isOpenPosition
-  const physicalBaseFret = capo + voicing.baseFret
+  const showCapoBar = safeCapo > 0 && isOpenPosition
+  const showNutBar = safeCapo === 0 && isOpenPosition
+  const physicalBaseFret = safeCapo + voicing.baseFret
 
   const indicatorY = showCapoBar ? 10 : 14
   const gridTop = showCapoBar ? 34 : showNutBar ? 29 : 26
@@ -69,8 +70,8 @@ export function GuitarChordDiagram({
   const ariaParts: string[] = [
     `Diagrama de guitarra para ${displaySymbol} (${voicing.label})`,
   ]
-  if (capo > 0) {
-    ariaParts.push(`con capotraste en traste ${capo}`)
+  if (safeCapo > 0) {
+    ariaParts.push(`con capotraste en traste ${safeCapo}`)
     if (transposedSymbol) {
       ariaParts.push(`suena como ${transposedSymbol}`)
     }
@@ -101,7 +102,7 @@ export function GuitarChordDiagram({
       width={VIEWBOX_WIDTH}
       height={VIEWBOX_HEIGHT}
       data-slot="guitar-chord-diagram"
-      data-capo={capo}
+      data-capo={safeCapo}
       data-base-fret={voicing.baseFret}
       data-fret-rows={fretRows}
       data-left-handed={leftHanded ? 'true' : 'false'}
@@ -205,7 +206,7 @@ export function GuitarChordDiagram({
             dominantBaseline="central"
             className="fill-primary-foreground font-sans text-[8.5px] font-bold tracking-tight"
           >
-            {CHORD_DIAGRAM_COPY.capoBarLabel(capo)}
+            {CHORD_DIAGRAM_COPY.capoBarLabel(safeCapo)}
           </text>
         </g>
       )}

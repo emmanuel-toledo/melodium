@@ -200,7 +200,7 @@ export function ChordSheetForm({
     setFocus,
     setValue,
     reset,
-    formState: { errors, isDirty, dirtyFields },
+    formState: { errors, isDirty, dirtyFields, defaultValues: formDefaultValues },
   } = useForm<ChordSheetFormValues>({
     resolver: zodResolver(chordSheetFormSchema),
     defaultValues,
@@ -262,6 +262,7 @@ export function ChordSheetForm({
     'chords' | 'metadata' | null
   >(null)
   const isMountedRef = useRef(true)
+  const submitInFlightRef = useRef(false)
   const undoToastSeqRef = useRef(0)
   const activeUndoToastIdRef = useRef<string | null>(null)
   const lastUndoSnapshotRef = useRef<{
@@ -296,7 +297,10 @@ export function ChordSheetForm({
     viewMode === 'read'
       ? (readViewInstrumentOverride ?? watchedInstrument)
       : watchedInstrument
-  const baseChordSymbols = extractUsedChordSymbols(deferredContent)
+  const baseChordSymbols = useMemo(
+    () => extractUsedChordSymbols(deferredContent),
+    [deferredContent],
+  )
   const hasChords = baseChordSymbols.length > 0
 
   const readingState = computeReadingInstrumentState({
@@ -308,20 +312,27 @@ export function ChordSheetForm({
   })
 
   const effectiveTransposeSemitones = readingState.effectiveTransposeSemitones
-  const effectiveSidebarContent =
-    readingState.totalDisplaySemitones !== 0
-      ? transposeChordSheetContent(
-          deferredContent,
-          readingState.totalDisplaySemitones,
-        ).nextContent
-      : deferredContent
-  const usedChords = extractUsedChords(
-    effectiveSidebarContent,
-    effectiveViewInstrument,
+  const effectiveSidebarContent = useMemo(
+    () =>
+      readingState.totalDisplaySemitones !== 0
+        ? transposeChordSheetContent(
+            deferredContent,
+            readingState.totalDisplaySemitones,
+            Number.POSITIVE_INFINITY,
+          ).nextContent
+        : deferredContent,
+    [deferredContent, readingState.totalDisplaySemitones],
+  )
+  const usedChords = useMemo(
+    () => extractUsedChords(effectiveSidebarContent, effectiveViewInstrument),
+    [effectiveSidebarContent, effectiveViewInstrument],
   )
 
-  const liveDetectedKey =
-    watchedKey === NO_KEY_VALUE ? detectMusicalKey(deferredContent) : null
+  const liveDetectedKey = useMemo(
+    () =>
+      watchedKey === NO_KEY_VALUE ? detectMusicalKey(deferredContent) : null,
+    [watchedKey, deferredContent],
+  )
 
   const liveUnbracketedDetection = useMemo(
     () => detectUnbracketedChords(deferredContent),
@@ -356,17 +367,19 @@ export function ChordSheetForm({
     ? desktopRightOpen
     : mobileDrawer === 'metadata'
 
-  const initialLeftTab: ChordSidebarTab =
+  const [initialLeftTab] = useState<ChordSidebarTab>(() =>
     mode === 'edit' &&
     extractUsedChords(defaultValues.content, defaultValues.instrument).length >
       0
       ? 'used'
-      : 'library'
+      : 'library',
+  )
 
   const contentTextareaRef = useRef<HTMLTextAreaElement | null>(null)
   const hasTouchedContentCursorRef = useRef(false)
   const lastSelectionRef = useRef<{ start: number; end: number } | null>(null)
   const pendingMobileCaretRef = useRef<number | null>(null)
+  const pendingContentFocusAfterSheetCloseRef = useRef(false)
   const pendingMetadataFocusFieldRef = useRef<
     keyof ChordSheetFormValues | null
   >(null)
@@ -525,6 +538,10 @@ export function ChordSheetForm({
     setReadViewInstrumentOverride(null)
     setHoveredChord(null)
     setModalChord(null)
+    hasTouchedContentCursorRef.current = false
+    lastSelectionRef.current = null
+    lastUndoSnapshotRef.current = null
+    dismissActiveUndoToast()
     toast.success(CHORD_SHEET_COPY.toastCapoTransposedToPiano(capo), {
       id: 'chord-sheet-piano-capo-transposed',
     })
@@ -625,8 +642,9 @@ export function ChordSheetForm({
 
     setValue('content', result.nextText, {
       shouldDirty: true,
-      shouldValidate: false,
+      shouldValidate: true,
     })
+    setIgnoreStatusAnnouncement('')
 
     hasTouchedContentCursorRef.current = true
     lastSelectionRef.current = {
@@ -687,8 +705,9 @@ export function ChordSheetForm({
 
     setValue('content', result.nextText, {
       shouldDirty: true,
-      shouldValidate: false,
+      shouldValidate: true,
     })
+    setIgnoreStatusAnnouncement('')
 
     hasTouchedContentCursorRef.current = true
     lastSelectionRef.current = {
@@ -705,6 +724,19 @@ export function ChordSheetForm({
   }
 
   const handleMobileSheetCloseAutoFocus = (event: Event) => {
+    if (pendingContentFocusAfterSheetCloseRef.current) {
+      pendingContentFocusAfterSheetCloseRef.current = false
+      event.preventDefault()
+      if (contentTextareaRef.current) {
+        setFocus('content')
+      } else {
+        requestAnimationFrame(() => {
+          setFocus('content')
+        })
+      }
+      return
+    }
+
     const pendingCaret = pendingMobileCaretRef.current
     if (pendingCaret === null) return
 
@@ -715,6 +747,19 @@ export function ChordSheetForm({
     if (!target) return
     target.focus()
     target.setSelectionRange(pendingCaret, pendingCaret)
+  }
+
+  const handleMetadataSheetCloseAutoFocus = (event: Event) => {
+    if (!pendingContentFocusAfterSheetCloseRef.current) return
+    pendingContentFocusAfterSheetCloseRef.current = false
+    event.preventDefault()
+    if (contentTextareaRef.current) {
+      setFocus('content')
+    } else {
+      requestAnimationFrame(() => {
+        setFocus('content')
+      })
+    }
   }
 
   const handleMetadataSheetOpenAutoFocus = (event: Event) => {
@@ -876,11 +921,17 @@ export function ChordSheetForm({
   }
 
   const executeSubmit = (values: ChordSheetFormValues) => {
+    if (submitInFlightRef.current) return
+    submitInFlightRef.current = true
     const input = toChordSheetInput(values)
-    void onSubmit(input, values, {
-      bypassNextNavigation: unsaved.bypassNextNavigation,
-      resetBypass: unsaved.resetBypass,
-      resetForm: (nextValues) => reset(nextValues),
+    void Promise.resolve(
+      onSubmit(input, values, {
+        bypassNextNavigation: unsaved.bypassNextNavigation,
+        resetBypass: unsaved.resetBypass,
+        resetForm: (nextValues) => reset(nextValues),
+      }),
+    ).finally(() => {
+      submitInFlightRef.current = false
     })
   }
 
@@ -925,7 +976,8 @@ export function ChordSheetForm({
       staged.values.key === NO_KEY_VALUE
         ? detectMusicalKey(staged.values.content)
         : null
-    const hadInitialKey = defaultValues.key !== NO_KEY_VALUE
+    const baselineKey = formDefaultValues?.key ?? defaultValues.key
+    const hadInitialKey = baselineKey !== NO_KEY_VALUE
     const shouldPromptOnEdit =
       staged.forceContentDirty || Boolean(dirtyFields.content) || hadInitialKey
     const shouldPrompt =
@@ -992,6 +1044,10 @@ export function ChordSheetForm({
     setTransposeSemitones(0)
     setHoveredChord(null)
     setModalChord(null)
+    hasTouchedContentCursorRef.current = false
+    lastSelectionRef.current = null
+    lastUndoSnapshotRef.current = null
+    dismissActiveUndoToast()
 
     return {
       ...values,
@@ -1018,7 +1074,7 @@ export function ChordSheetForm({
   }
 
   const handleValidSubmit = (values: ChordSheetFormValues) => {
-    if (isSubmitting) return
+    if (isSubmitting || submitInFlightRef.current) return
 
     const activeSubmitTransposeSemitones =
       extractUsedChordSymbols(values.content).length > 0
@@ -1052,7 +1108,8 @@ export function ChordSheetForm({
   }
 
   const handleAcceptUnbracketedDialog = () => {
-    if (!pendingUnbracketedPrompt || isSubmitting) return
+    if (!pendingUnbracketedPrompt || isSubmitting || submitInFlightRef.current)
+      return
     const { staged } = pendingUnbracketedPrompt
     const wrapped = wrapUnbracketedChords(
       staged.values.content,
@@ -1079,7 +1136,8 @@ export function ChordSheetForm({
   }
 
   const handleDeclineUnbracketedDialog = () => {
-    if (!pendingUnbracketedPrompt || isSubmitting) return
+    if (!pendingUnbracketedPrompt || isSubmitting || submitInFlightRef.current)
+      return
     const { staged } = pendingUnbracketedPrompt
     setPendingUnbracketedPrompt(null)
     proceedWithTranspositionAndKeyCheck(staged)
@@ -1090,7 +1148,8 @@ export function ChordSheetForm({
   }
 
   const handleConfirmApplyAndSave = () => {
-    if (!pendingTranspositionSubmit) return
+    if (!pendingTranspositionSubmit || isSubmitting || submitInFlightRef.current)
+      return
     const staged = pendingTranspositionSubmit
     const semitones = staged.activeSubmitTransposeSemitones
     setPendingTranspositionSubmit(null)
@@ -1126,7 +1185,8 @@ export function ChordSheetForm({
   }
 
   const handleKeepOriginalAndSave = () => {
-    if (!pendingTranspositionSubmit) return
+    if (!pendingTranspositionSubmit || isSubmitting || submitInFlightRef.current)
+      return
     const staged = pendingTranspositionSubmit
     setPendingTranspositionSubmit(null)
     proceedWithKeyCheckAndSubmit(staged)
@@ -1160,15 +1220,29 @@ export function ChordSheetForm({
       return
     }
 
-    if (firstField === 'content' && viewMode === 'read') {
-      setHoveredChord(null)
-      setModalChord(null)
-      setViewMode('write')
-      requestAnimationFrame(() => {
+    if (
+      firstField === 'content' &&
+      ((!isDesktop && mobileDrawer !== null) || viewMode === 'read')
+    ) {
+      const closingMobileSheet = !isDesktop && mobileDrawer !== null
+      if (closingMobileSheet) {
+        pendingContentFocusAfterSheetCloseRef.current = true
+        setMobileDrawer(null)
+      }
+      if (viewMode === 'read') {
+        stopChordAudio()
+        setReadViewInstrumentOverride(null)
+        setHoveredChord(null)
+        setModalChord(null)
+        setViewMode('write')
+      }
+      if (!closingMobileSheet) {
         requestAnimationFrame(() => {
-          setFocus('content')
+          requestAnimationFrame(() => {
+            setFocus('content')
+          })
         })
-      })
+      }
       return
     }
 
@@ -1184,7 +1258,7 @@ export function ChordSheetForm({
   }
 
   const handleAcceptDialogKey = (key: MusicalKey) => {
-    if (!pendingKeyPrompt) return
+    if (!pendingKeyPrompt || isSubmitting || submitInFlightRef.current) return
     const { staged } = pendingKeyPrompt
     setPendingKeyPrompt(null)
     commitAndExecuteSubmit({
@@ -1197,7 +1271,7 @@ export function ChordSheetForm({
   }
 
   const handleDeclineDialogKey = () => {
-    if (!pendingKeyPrompt) return
+    if (!pendingKeyPrompt || isSubmitting || submitInFlightRef.current) return
     const { staged } = pendingKeyPrompt
     setPendingKeyPrompt(null)
     commitAndExecuteSubmit(staged)
@@ -1213,14 +1287,14 @@ export function ChordSheetForm({
   const resolvedFallbackTitle =
     pageTitle ??
     (mode === 'edit'
-      ? defaultValues.name || CHORD_SHEET_COPY.editTitle
+      ? CHORD_SHEET_COPY.editTitle
       : CHORD_SHEET_COPY.createTitle)
 
   const transpositionDialogMode: 'apply' | 'submit' =
     pendingTranspositionSubmit !== null ? 'submit' : 'apply'
   const isTranspositionDialogOpen =
-    (pendingTranspositionSubmit !== null && !unsaved.isBlocked) ||
-    applyTranspositionOpen
+    !unsaved.isBlocked &&
+    (pendingTranspositionSubmit !== null || applyTranspositionOpen)
   const transpositionDialogSemitones =
     transpositionDialogMode === 'submit'
       ? (pendingTranspositionSubmit?.activeSubmitTransposeSemitones ?? 0)
@@ -1454,6 +1528,7 @@ export function ChordSheetForm({
               side="right"
               className="gap-3 p-0"
               onOpenAutoFocus={handleMetadataSheetOpenAutoFocus}
+              onCloseAutoFocus={handleMetadataSheetCloseAutoFocus}
             >
               <SheetHeader className="border-b border-border/80 pb-3">
                 <SheetTitle>{CHORD_SHEET_COPY.metadataDrawerTitle}</SheetTitle>
@@ -1491,6 +1566,7 @@ export function ChordSheetForm({
         capo={readingState.effectiveDiagramCapo}
         capoAdaptedFrom={readingState.adaptedFromCapo}
         voicingBySymbol={voicingBySymbol}
+        onDismiss={handleChordHoverEnd}
       />
 
       <ChordDiagramModal
@@ -1505,7 +1581,7 @@ export function ChordSheetForm({
       />
 
       <GuitarToPianoCapoDialog
-        open={pendingCapoConversion !== null}
+        open={pendingCapoConversion !== null && !unsaved.isBlocked}
         capo={pendingCapoConversion?.capo ?? 0}
         sampleChord={pendingCapoConversion?.sampleChord ?? ''}
         currentKey={currentMusicalKey}

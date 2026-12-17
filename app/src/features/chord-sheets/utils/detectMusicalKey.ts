@@ -38,13 +38,37 @@ const NOTE_TO_SEMITONE: Record<string, number> = {
   Cb: 11,
 }
 
+const CHORD_PAREN_ITEM =
+  '(?:[#b♯♭+-](?:5|9|11|13)|add(?:2|4|9|11|13)|sus[24]?|no[35]|alt|(?:maj|Maj|M)(?:7|9|11|13)?|(?:5|6|7|9|11|13))'
+const CHORD_PAREN_GROUP = `\\(${CHORD_PAREN_ITEM}(?:,?${CHORD_PAREN_ITEM})*\\)`
+const CHORD_TRIAD_MOD = `(?:sus[24]?|add(?:2|4|9|11|13)|no[35]|${CHORD_PAREN_GROUP}|[#b♯♭](?:5|9|11|13))`
+const CHORD_EXT_MOD = `(?:sus[24]?|add(?:2|4|9|11|13)|no[35]|alt|${CHORD_PAREN_GROUP}|[#b♯♭-](?:5|9|11|13)|\\+(?:5|9|11|13)?)`
+
+const CHORD_SUFFIX_BRANCHES = [
+  '5',
+  `(?:m|min)(?:Maj|maj|M)(?:13|11|9|7)${CHORD_EXT_MOD}*`,
+  `(?:m(?!aj|Maj)|min|maj|M)?6\\/9${CHORD_EXT_MOD}*`,
+  `(?:m(?!aj|Maj)|min|maj|M|dim|°|ø|aug|\\+)?(?:13|11|9|7|6)${CHORD_EXT_MOD}*`,
+  `(?:m(?!aj|Maj)|min|maj|dim|°|ø|aug|\\+)?${CHORD_TRIAD_MOD}*`,
+].join('|')
+
+const MINOR_MAJOR_PREFIX_REGEX = /^(?:m|min)(?:Maj|maj|M)/
+const SUFFIX_PARTS_REGEX =
+  /^(m(?!aj|Maj)|min|maj|M(?=\d)|dim|°|ø|aug|\+)?(6\/9|13|11|9|7|6)?(.*)$/
+
 /**
  * Case-sensitive American chord symbol regex supporting `#`/`b`/`♯`/`♭`,
- * standard qualities (`m`, `maj7`, `dim`, `°`, `ø`, `aug`, `sus2`, `sus4`,
- * `add9`, power `5`), parenthesized tensions (`(b5)`, `(add9)`), and slash bass.
+ * standard harmonic qualities (`m`, `min`, `maj`, `M7`+, `mMaj7`, `dim`, `°`,
+ * `ø`, `aug`, `+`), valid harmonic numeric extensions (`5`, `6`, `6/9`, `7`,
+ * `9`, `11`, `13`), compound suffixes (`sus`, `sus2`, `sus4`, `add2/4/9/11/13`,
+ * `no3`, `no5`, `alt`), single/multi-tension alterations (`(b5)`, `b5`, `-5`,
+ * `+5`, `+9`, `+`, `#9`, `(b9,#11)`, `(alt)`), and slash bass, while rejecting
+ * non-chord tokens (`A1`, `B2`, `A4`, `E0`, `G99`, `AM`, `FM`, `A-5`, `B-9`,
+ * `F-11`, `Aalt`, `Cm5`, `C5sus4`, `Cdim6/9`).
  */
-const CHORD_TOKEN_REGEX =
-  /^([A-G])([#b♯♭])?(m(?!aj)|maj|M|min|dim|°|ø|aug|\+|sus[24]?|add\d+)?(\d+)?((?:\((?:[#b♯♭]?\d+|add\d+|no\d+|maj\d*)\)|[#b♯♭]\d+)*)(\/[A-G][#b♯♭]?)?$/
+export const CHORD_TOKEN_REGEX = new RegExp(
+  `^([A-G])([#b♯♭])?(${CHORD_SUFFIX_BRANCHES})(\\/[A-G][#b♯♭]?)?$`,
+)
 
 /** Matches non-empty bracketed tokens without whitespace (e.g. `[Am]`, `[D/F#]`, `[Bm7(b5)]`). */
 const BRACKETED_CHORD_REGEX = /\[([^[\]\s]+)\]/g
@@ -56,14 +80,27 @@ function parseChordToken(rawToken: string): ParsedChord | null {
   const letter = match[1]
   const rawAccidental = match[2] ?? ''
   const accidental = rawAccidental.replace('♯', '#').replace('♭', 'b')
-  const rawQuality = match[3] ?? ''
-  const numberPart = match[4] ?? ''
-  const alterations = (match[5] ?? '').replace(/♯/g, '#').replace(/♭/g, 'b')
+  const suffix = match[3] ?? ''
 
   const root = NOTE_TO_SEMITONE[`${letter}${accidental}`]
   if (root === undefined) return null
 
-  const hasFlatFive = /b5/.test(alterations)
+  if (suffix === '5') {
+    return { root, quality: 'neutral', isDominant7: false, isHalfDim: false }
+  }
+
+  if (MINOR_MAJOR_PREFIX_REGEX.test(suffix)) {
+    return { root, quality: 'minor', isDominant7: false, isHalfDim: false }
+  }
+
+  const suffixMatch = SUFFIX_PARTS_REGEX.exec(suffix)
+  const rawQuality = suffixMatch?.[1] ?? ''
+  const numberPart = suffixMatch?.[2] ?? ''
+  const alterations = (suffixMatch?.[3] ?? '')
+    .replace(/♯/g, '#')
+    .replace(/♭/g, 'b')
+
+  const hasFlatFive = /(?:b|-)5/.test(alterations)
   const isHalfDim =
     rawQuality === 'ø' ||
     ((rawQuality === 'm' || rawQuality === 'min') && hasFlatFive)
@@ -73,7 +110,11 @@ function parseChordToken(rawToken: string): ParsedChord | null {
     quality = 'dim'
   } else if (rawQuality === 'm' || rawQuality === 'min') {
     quality = 'minor'
-  } else if (rawQuality.startsWith('sus') || numberPart === '5') {
+  } else if (
+    rawQuality === '' &&
+    numberPart === '' &&
+    /^(?:sus|\(sus)/.test(alterations)
+  ) {
     quality = 'neutral'
   } else {
     quality = 'major'

@@ -250,6 +250,7 @@ export const CHORD_SHEET_COPY = {
   validation: {
     nameRequired: 'El nombre es obligatorio.',
     nameMax: 'El nombre no puede superar los 120 caracteres.',
+    nameSingleLine: 'El nombre debe ser de una sola línea sin tabulaciones.',
     tempoInvalid: 'Ingresa un tempo entero entre 20 y 300 BPM.',
     capoInvalid: 'Selecciona un traste válido (0 a 12).',
     contentRequired: 'El contenido es obligatorio.',
@@ -337,7 +338,6 @@ export const CHORD_SHEET_COPY = {
   contentViewWriteLabel: 'Escritura',
   contentViewReadLabel: 'Lectura',
   sectionsBarAriaLabel: 'Insertar sección de estructura',
-  sectionsBarLabel: 'Insertar Secciones:',
   insertSectionAriaLabel: (section: string) => `Insertar sección ${section}`,
   readerAriaLabel: 'Vista de lectura de la hoja de acordes',
   readerEmptyState:
@@ -377,6 +377,8 @@ export const CHORD_SHEET_COPY = {
   ) => getInstrumentMetadata(instrument).modalDescription(symbol),
   readModeInsertDisabledHint:
     'Cambia a Escritura para insertar acordes en el contenido.',
+  transposeInsertDisabledHint:
+    'Restablece o aplica la transposición para insertar desde esta lista.',
 
   // Piano Instrument Support & Multi-Instrument Reading (Spec 008)
   viewInstrumentGroupLabel: 'Instrumento de visualización',
@@ -461,5 +463,6 @@ export const CHORD_SHEET_COPY = {
     fullscreenExited: 'Pantalla completa desactivada',
     controlsHidden: 'Controles ocultos',
     controlsVisible: 'Controles visibles',
+    alreadyFitsScreen: 'La hoja ya cabe completa en pantalla.',
   },
 } as const

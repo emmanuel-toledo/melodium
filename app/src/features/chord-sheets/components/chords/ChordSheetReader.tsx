@@ -1,4 +1,10 @@
-import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from 'react'
+import {
+  useMemo,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type Ref,
+} from 'react'
 import { cn } from '@/shared/utils/cn'
 import type { ChordSheetReaderFontScale } from '../../types/chordSheet.type'
 import { CHORD_SHEET_COPY } from '../../utils/chordSheetConstants'
@@ -106,7 +112,10 @@ export function ChordSheetReader({
   containerRef,
   className,
 }: ChordSheetReaderProps) {
-  const lines = parseChordSheetDocument(content, transposeSemitones)
+  const lines = useMemo(
+    () => parseChordSheetDocument(content, transposeSemitones),
+    [content, transposeSemitones],
+  )
   const usesScaledTypography = fontScale !== undefined
 
   const handlePointerEnter = (

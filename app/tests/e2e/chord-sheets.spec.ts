@@ -1045,6 +1045,7 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     })
     if (await dismissToast.isVisible()) {
       await dismissToast.click()
+      await expect(dismissToast).toHaveCount(0)
     }
     await page.setViewportSize({ width: 320, height: 640 })
     await page.getByRole('link', { name: 'Editar' }).click()
@@ -1211,6 +1212,7 @@ test.describe('003 Chord Sheets CRUD MVP (E2E + Auth & Firestore Emulators)', ()
     })
     if (await dismissToast.isVisible()) {
       await dismissToast.click()
+      await expect(dismissToast).toHaveCount(0)
     }
     await page.setViewportSize({ width: 375, height: 812 })
     const detailMobileOverflow = await page.evaluate(
