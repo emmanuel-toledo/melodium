@@ -83,7 +83,7 @@ function buildMovableVoicing(
   }
 }
 
-/** Curated open-position voicings for natural guitar chords (100% EADGBE verified). */
+/** Curated open-position voicings for natural guitar chords (100% E-A-D-G-B-E verified). */
 const OPEN_VOICINGS: Partial<Record<string, readonly GuitarChordVoicing[]>> = {
   // Major
   C: [
@@ -463,7 +463,7 @@ const OPEN_VOICINGS: Partial<Record<string, readonly GuitarChordVoicing[]>> = {
   ],
 }
 
-/** Movable CAGED / barre templates per quality (2 templates each, 100% EADGBE verified). */
+/** Movable CAGED / barre templates per quality (2 templates each, 100% E-A-D-G-B-E verified). */
 const MOVABLE_TEMPLATES: Record<ChordQualityId, readonly MovableTemplate[]> = {
   major: [
     {

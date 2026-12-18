@@ -71,7 +71,7 @@ describe('guitarChords catalog, MIDI pitches & music-theory invariants', () => {
     expect(c5Labels).toEqual(['Quinta (5ª cuerda)', 'Quinta (6ª cuerda)'])
   })
 
-  it('mathematically verifies EVERY voicing of all 132 chords produces exact required pitch classes & MIDI notes on standard EADGBE tuning', () => {
+  it('mathematically verifies EVERY voicing of all 132 chords produces exact required pitch classes & MIDI notes on standard E-A-D-G-B-E tuning', () => {
     expect(GUITAR_OPEN_STRINGS_MIDI).toEqual([40, 45, 50, 55, 59, 64])
 
     for (const chord of GUITAR_CHORD_CATALOG) {

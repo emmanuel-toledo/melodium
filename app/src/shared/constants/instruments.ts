@@ -24,7 +24,7 @@ export const INSTRUMENT_REGISTRY: Readonly<
   guitar: {
     id: 'guitar',
     label: 'Guitarra',
-    shortDescription: '6 cuerdas · afinación estándar EADGBE',
+    shortDescription: '6 cuerdas · afinación estándar E-A-D-G-B-E',
     supportsCapo: true,
     supportsLeftHanded: true,
     diagramAspect: 'portrait',
