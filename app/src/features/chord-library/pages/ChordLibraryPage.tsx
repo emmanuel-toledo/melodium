@@ -1,31 +1,31 @@
-import { useCallback, useDeferredValue, useId, useRef, useState } from 'react'
-import { Hand } from 'lucide-react'
-import { Switch } from '@/shared/components/shadcn/ui/switch'
-import { useChordAudio } from '@/shared/hooks/useChordAudio'
+import { useCallback, useDeferredValue, useId, useRef, useState } from "react";
+import { Hand } from "lucide-react";
+import { Switch } from "@/shared/components/shadcn/ui/switch";
+import { useChordAudio } from "@/shared/hooks/useChordAudio";
 import type {
   ChordDefinition,
   ChordLibraryCardItem,
-} from '@/shared/interfaces/chordDiagram.interface'
-import { usePreferencesStore } from '@/shared/stores/preferences.store'
+} from "@/shared/interfaces/chordDiagram.interface";
+import { usePreferencesStore } from "@/shared/stores/preferences.store";
 import type {
   ChordPlaybackMode,
   InstrumentId,
-} from '@/shared/types/music.type'
-import { stopChordAudio } from '@/shared/utils/chordAudio'
+} from "@/shared/types/music.type";
+import { stopChordAudio } from "@/shared/utils/chordAudio";
 import {
   getVoicingStorageKey,
   searchChordLibrary,
-} from '@/shared/utils/chordCatalog'
-import { getInstrumentMetadata } from '@/shared/utils/instruments'
-import { ChordDetailDialog } from '../components/ChordDetailDialog'
-import { ChordLibraryGrid } from '../components/ChordLibraryGrid'
-import { ChordLibraryToolbar } from '../components/ChordLibraryToolbar'
-import { InstrumentSelector } from '../components/InstrumentSelector'
-import { useChordLibraryFilters } from '../hooks/useChordLibraryFilters'
+} from "@/shared/utils/chordCatalog";
+import { getInstrumentMetadata } from "@/shared/utils/instruments";
+import { ChordDetailDialog } from "../components/ChordDetailDialog";
+import { ChordLibraryGrid } from "../components/ChordLibraryGrid";
+import { ChordLibraryToolbar } from "../components/ChordLibraryToolbar";
+import { InstrumentSelector } from "../components/InstrumentSelector";
+import { useChordLibraryFilters } from "../hooks/useChordLibraryFilters";
 import {
   CHORD_LIBRARY_BATCH_SIZE,
   CHORD_LIBRARY_COPY,
-} from '../utils/chordLibraryConstants'
+} from "../utils/chordLibraryConstants";
 
 /**
  * Multi-Instrument Chord Library page (`/chord-library`, `Spec 009`):
@@ -51,45 +51,45 @@ export function ChordLibraryPage() {
     clearFilters,
     openChord,
     closeChord,
-  } = useChordLibraryFilters()
+  } = useChordLibraryFilters();
 
   const leftHandedChords = usePreferencesStore(
     (state) => state.leftHandedChords,
-  )
+  );
   const setLeftHandedChords = usePreferencesStore(
     (state) => state.setLeftHandedChords,
-  )
+  );
 
-  const { playingId, togglePlay } = useChordAudio()
+  const { playingId, togglePlay } = useChordAudio();
 
   const [visibleCount, setVisibleCount] = useState<number>(
     CHORD_LIBRARY_BATCH_SIZE,
-  )
-  const [voicingByKey, setVoicingByKey] = useState<Record<string, number>>({})
-  const [leftHandedAnnouncement, setLeftHandedAnnouncement] = useState('')
-  const [lastClickedChord, setLastClickedChord] = useState<string | null>(null)
-  const leftHandedSwitchId = useId()
-  const lastTriggerElRef = useRef<HTMLElement | null>(null)
+  );
+  const [voicingByKey, setVoicingByKey] = useState<Record<string, number>>({});
+  const [leftHandedAnnouncement, setLeftHandedAnnouncement] = useState("");
+  const [lastClickedChord, setLastClickedChord] = useState<string | null>(null);
+  const leftHandedSwitchId = useId();
+  const lastTriggerElRef = useRef<HTMLElement | null>(null);
 
   // Stable React 19 ref callback cleanup guarantees audio stops on route unmount (zero `useEffect`).
   const pageCleanupRef = useCallback(() => {
     return () => {
-      stopChordAudio()
-    }
-  }, [])
+      stopChordAudio();
+    };
+  }, []);
 
-  const deferredQuery = useDeferredValue(filters.query)
+  const deferredQuery = useDeferredValue(filters.query);
   const searchResult = searchChordLibrary(instrument, {
     query: deferredQuery,
     root: filters.root,
     quality: filters.quality,
-  })
+  });
 
-  const instrumentMeta = getInstrumentMetadata(instrument)
-  const totalCount = searchResult.items.length
+  const instrumentMeta = getInstrumentMetadata(instrument);
+  const totalCount = searchResult.items.length;
   const visibleItemsCount = hasActiveFilters
     ? totalCount
-    : Math.min(visibleCount, totalCount)
+    : Math.min(visibleCount, totalCount);
 
   const statusText =
     totalCount === 0
@@ -102,61 +102,63 @@ export function ChordLibraryPage() {
               totalCount,
               instrumentMeta.label,
             )
-          : CHORD_LIBRARY_COPY.statusTotal(totalCount, instrumentMeta.label)
+          : CHORD_LIBRARY_COPY.statusTotal(totalCount, instrumentMeta.label);
 
   const handleInstrumentChange = (nextInstrument: InstrumentId) => {
-    stopChordAudio()
-    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE)
-    setInstrument(nextInstrument)
-  }
+    stopChordAudio();
+    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE);
+    setInstrument(nextInstrument);
+  };
 
   const handleClearFilters = () => {
-    stopChordAudio()
-    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE)
-    clearFilters()
-  }
+    stopChordAudio();
+    setVisibleCount(CHORD_LIBRARY_BATCH_SIZE);
+    clearFilters();
+  };
 
   const handleQueryChange = (q: string) => {
-    stopChordAudio()
-    setQuery(q)
-  }
+    stopChordAudio();
+    setQuery(q);
+  };
 
   const handleRootChange: typeof setRoot = (root) => {
-    stopChordAudio()
-    setRoot(root)
-  }
+    stopChordAudio();
+    setRoot(root);
+  };
 
   const handleQualityChange: typeof setQuality = (quality) => {
-    stopChordAudio()
-    setQuality(quality)
-  }
+    stopChordAudio();
+    setQuality(quality);
+  };
 
   const handleToggleLeftHanded = (checked: boolean) => {
-    setLeftHandedChords(checked)
+    setLeftHandedChords(checked);
     setLeftHandedAnnouncement(
       checked
         ? CHORD_LIBRARY_COPY.leftHandedEnabledStatus
         : CHORD_LIBRARY_COPY.leftHandedDisabledStatus,
-    )
-  }
+    );
+  };
 
   const handleVoicingChange = (
     targetInstrument: InstrumentId,
     canonicalSymbol: string,
     nextIndex: number,
   ) => {
-    stopChordAudio()
-    const key = getVoicingStorageKey(targetInstrument, canonicalSymbol)
-    setVoicingByKey((previous) => ({ ...previous, [key]: nextIndex }))
-  }
+    stopChordAudio();
+    const key = getVoicingStorageKey(targetInstrument, canonicalSymbol);
+    setVoicingByKey((previous) => ({ ...previous, [key]: nextIndex }));
+  };
 
   const handlePlayGridChord = (
     playId: string,
     item: ChordLibraryCardItem,
     voicingIndex: number,
   ) => {
-    togglePlay(playId, item.definition, voicingIndex, { playbackMode: 'strum' })
-  }
+    togglePlay(playId, item.definition, voicingIndex, {
+      playbackMode: "strum",
+    });
+  };
 
   const handlePlayModalVoicing = (
     playId: string,
@@ -164,34 +166,31 @@ export function ChordLibraryPage() {
     voicingIndex: number,
     playbackMode: ChordPlaybackMode,
   ) => {
-    togglePlay(playId, definition, voicingIndex, { playbackMode })
-  }
+    togglePlay(playId, definition, voicingIndex, { playbackMode });
+  };
 
-  const handleInspectChord = (
-    symbol: string,
-    triggerElement?: HTMLElement,
-  ) => {
+  const handleInspectChord = (symbol: string, triggerElement?: HTMLElement) => {
     lastTriggerElRef.current =
       triggerElement ??
       (document.activeElement instanceof HTMLElement
         ? document.activeElement
-        : null)
-    setLastClickedChord(symbol)
-    openChord(symbol)
-  }
+        : null);
+    setLastClickedChord(symbol);
+    openChord(symbol);
+  };
 
   const handleCloseChord = () => {
-    setLastClickedChord(null)
-    closeChord()
-  }
+    setLastClickedChord(null);
+    closeChord();
+  };
 
   const isSessionCardOpen =
     openedInSession ||
-    (lastClickedChord !== null && lastClickedChord === inspectedChordParam)
+    (lastClickedChord !== null && lastClickedChord === inspectedChordParam);
 
   const handleShowMore = () => {
-    setVisibleCount((previous) => previous + CHORD_LIBRARY_BATCH_SIZE)
-  }
+    setVisibleCount((previous) => previous + CHORD_LIBRARY_BATCH_SIZE);
+  };
 
   return (
     <div
@@ -211,11 +210,6 @@ export function ChordLibraryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <InstrumentSelector
-            value={instrument}
-            onChange={handleInstrumentChange}
-          />
-
           {instrumentMeta.supportsLeftHanded && (
             <div
               data-slot="chord-library-left-handed-control"
@@ -239,6 +233,10 @@ export function ChordLibraryPage() {
               />
             </div>
           )}
+          <InstrumentSelector
+            value={instrument}
+            onChange={handleInstrumentChange}
+          />
         </div>
       </header>
 
@@ -293,7 +291,7 @@ export function ChordLibraryPage() {
         onClose={handleCloseChord}
       />
     </div>
-  )
+  );
 }
 
-export default ChordLibraryPage
+export default ChordLibraryPage;
