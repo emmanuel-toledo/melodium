@@ -21,7 +21,7 @@ shared/utils/instruments.ts       (pure helpers: formatInstrument, getInstrument
       ▲
 shared/utils/chordTheory.ts       (11 qualities, theoryIntervals, flat-preserving getChordTheoryInfo, transposeChordSymbol)
       ▲
-      ├── shared/utils/guitarChords.ts  (132 EADGBE voicings + getGuitarVoicingMidiNotes)
+      ├── shared/utils/guitarChords.ts  (132 E-A-D-G-B-E voicings + getGuitarVoicingMidiNotes)
       └── shared/utils/pianoChords.ts   (132 2-octave inversions + 1–5 MD solver + 2-hand slash builder + getPianoVoicingMidiNotes)
                 ▲
                 └── shared/utils/chordCatalog.ts  (CHORD_CATALOG_BY_INSTRUMENT, resolveChordDiagram, searchChordLibrary, getVoicingStorageKey)

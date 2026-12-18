@@ -15,7 +15,7 @@
 
 ## Phase 2 — Guitarra & Piano Catalogs + Search Facade
 - [x] **T2.1** Implement `app/src/shared/utils/guitarChords.ts` with all `132` canonical Guitarra chords (`2–3` open + movable CAGED voicings), `getVoicingMaxFret`, `GUITAR_OPEN_STRINGS_MIDI`, and capo-aware `getGuitarVoicingMidiNotes`.  
-  Refs: FR-3 (D2). Done when: `tests/shared/guitarChords.test.ts` mathematically verifies EADGBE pitch-class invariants across all 132 chords and capo shifts `0–12`.
+  Refs: FR-3 (D2). Done when: `tests/shared/guitarChords.test.ts` mathematically verifies E-A-D-G-B-E pitch-class invariants across all 132 chords and capo shifts `0–12`.
 - [x] **T2.2** Implement `app/src/shared/utils/pianoChords.ts` with all `132` canonical Piano chords (`0..23` octave-normalized inversions), deterministic `MD` `1–5` ergonomic fingering solver, real two-hand slash-bass builder (`MI 5` + complete `MD`), and `getPianoVoicingMidiNotes`.  
   Refs: FR-4, AC-2 (D2, D4). Done when: `tests/shared/pianoChords.test.ts` exhaustively verifies all `132` canonical chords and all `1,452` slash-bass combinations.
 - [x] **T2.3** Implement `app/src/shared/utils/chordCatalog.ts` (`CHORD_CATALOG_BY_INSTRUMENT`, overloaded `resolveChordDiagram`, `filterChordLibrary`, English flat-preserving + case-insensitive slash `searchChordLibrary` with `hiddenSlashMatch`, `getVoicingMidiNotes`, `getVoicingStorageKey`).  
